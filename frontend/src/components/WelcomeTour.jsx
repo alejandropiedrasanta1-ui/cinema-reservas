@@ -182,7 +182,7 @@ export default function WelcomeTour() {
   return createPortal(
     <AnimatePresence>
       <motion.div key="tour" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-        className="fixed inset-0 z-[200]" data-testid="welcome-tour-overlay">
+        className="fixed inset-0 z-200" data-testid="welcome-tour-overlay">
 
         {/* Backdrop / spotlight */}
         {rect ? (
@@ -212,13 +212,13 @@ export default function WelcomeTour() {
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.2, ease: "easeOut" }}
-                className="fixed pointer-events-none z-[210]"
+                className="fixed pointer-events-none z-210"
                 style={{
                   top: rect.top + rect.height + 12,
                   left: rect.left + rect.width / 2 - 16,
                 }}
               >
-                <div className="w-8 h-8 flex items-center justify-center rounded-full bg-gradient-to-br from-purple-500 to-pink-500 shadow-2xl"
+                <div className="w-8 h-8 flex items-center justify-center rounded-full bg-linear-to-br from-purple-500 to-pink-500 shadow-2xl"
                   style={{ boxShadow: "0 8px 32px rgba(139,92,246,0.6)" }}>
                   <ArrowRight size={16} className="text-white rotate-90" />
                 </div>
@@ -249,7 +249,7 @@ export default function WelcomeTour() {
           data-testid="tour-card"
         >
           {/* Header con gradiente dinámico */}
-          <div className={`relative bg-gradient-to-br ${current.gradient} p-4 sm:p-5 overflow-hidden shrink-0`}>
+          <div className={`relative bg-linear-to-br ${current.gradient} p-4 sm:p-5 overflow-hidden shrink-0`}>
             {/* Brillos decorativos (quietos, con la opacidad media que tenía la animación) */}
             <div
               className="absolute -top-8 -right-8 w-40 h-40 rounded-full bg-white/20"
@@ -272,7 +272,7 @@ export default function WelcomeTour() {
 
             <div className="relative flex items-start gap-3">
               {/* Icono */}
-              <div className="relative flex-shrink-0">
+              <div className="relative shrink-0">
                 <div className="relative w-11 h-11 sm:w-14 sm:h-14 rounded-2xl bg-white/25 flex items-center justify-center">
                   <Icon className="text-white w-[22px] h-[22px] sm:w-7 sm:h-7" strokeWidth={2} />
                 </div>
@@ -283,7 +283,7 @@ export default function WelcomeTour() {
                   key={`title-${step}`}
                   initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }}
                   transition={{ delay: 0.08, duration: 0.2, ease: "easeOut" }}
-                  className="text-lg sm:text-xl font-black leading-tight break-words"
+                  className="text-lg sm:text-xl font-black leading-tight wrap-break-word"
                   style={{ fontFamily: "Cabinet Grotesk, sans-serif" }}
                 >
                   {current.title}
@@ -321,7 +321,7 @@ export default function WelcomeTour() {
             {/* Progress bar con gradiente (transición CSS corta, sin brillo infinito) */}
             <div className="relative h-2 rounded-full bg-slate-100 overflow-hidden">
               <div
-                className={`h-full rounded-full bg-gradient-to-r ${current.gradient} transition-[width] duration-300 ease-out`}
+                className={`h-full rounded-full bg-linear-to-r ${current.gradient} transition-[width] duration-300 ease-out`}
                 style={{ width: `${((step + 1) / total) * 100}%` }}
               />
             </div>
@@ -342,7 +342,7 @@ export default function WelcomeTour() {
                 whileHover={{ scale: 1.06, x: 2 }}
                 whileTap={{ scale: 0.94 }}
                 onClick={next} data-testid="tour-next-btn"
-                className={`flex items-center gap-1.5 px-5 py-3 rounded-xl text-white text-xs font-black bg-gradient-to-r ${current.gradient} shadow-lg`}
+                className={`flex items-center gap-1.5 px-5 py-3 rounded-xl text-white text-xs font-black bg-linear-to-r ${current.gradient} shadow-lg`}
                 style={{ boxShadow: "0 8px 24px rgba(139,92,246,0.35)" }}
               >
                 {isLast ? (

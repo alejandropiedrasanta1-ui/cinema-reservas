@@ -1,8 +1,9 @@
 import React, { useEffect, useState, useCallback } from "react";
 import { motion } from "framer-motion";
 import {
-  ShieldAlert, RefreshCw, CheckCircle2, Trash2, ExternalLink, Github, Loader2, Inbox,
+  ShieldAlert, RefreshCw, CheckCircle2, Trash2, ExternalLink, Loader2, Inbox,
 } from "lucide-react";
+import { Github } from "@/components/icons/Github";
 import { Section } from "@/components/appearance/SectionShell";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -101,7 +102,7 @@ export default function IncidentsPanel() {
           </div>
           <button onClick={toggleAuto} data-testid="incidents-toggle-autoreport"
             className={`relative w-12 h-6 rounded-full transition-all ${autoReport ? "bg-emerald-500" : "bg-slate-300"}`}>
-            <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${autoReport ? "left-6" : "left-0.5"}`} />
+            <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow-sm transition-all ${autoReport ? "left-6" : "left-0.5"}`} />
           </button>
         </div>
 
@@ -124,7 +125,7 @@ export default function IncidentsPanel() {
                       {it.count > 1 && <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-200 text-amber-800">×{it.count}</span>}
                       <span className="text-[11px] text-slate-400">{timeAgo(it.last_seen)}</span>
                     </div>
-                    <p className="text-sm font-semibold text-slate-800 mt-1 break-words">{it.message}</p>
+                    <p className="text-sm font-semibold text-slate-800 mt-1 wrap-break-word">{it.message}</p>
                     {it.github_issue_url && (
                       <a href={it.github_issue_url} target="_blank" rel="noreferrer"
                         data-testid={`incident-issue-${it.id}`}

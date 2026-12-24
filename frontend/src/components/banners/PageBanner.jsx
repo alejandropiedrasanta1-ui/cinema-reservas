@@ -19,7 +19,7 @@ export default function PageBanner({ icon: Icon, title, subtitle, deco, palette,
       {deco}
 
       <div className="relative z-10 flex items-center gap-4 md:gap-5">
-        <div className="relative flex-shrink-0">
+        <div className="relative shrink-0">
           <div className="absolute inset-0 rounded-full blur-2xl opacity-70" style={{ background: p.halo }} />
           <div className="relative w-16 h-16 md:w-20 md:h-20 rounded-3xl flex items-center justify-center shadow-2xl"
             style={{ background: p.icon, boxShadow: p.iconShadow }}>

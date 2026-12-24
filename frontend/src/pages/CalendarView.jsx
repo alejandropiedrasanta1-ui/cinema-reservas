@@ -11,20 +11,12 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useSettings } from "@/context/SettingsContext";
 import ReservationForm from "@/components/ReservationForm";
 import Reservations from "@/pages/Reservations";
-import { getEventConfig } from "@/lib/eventConfig";
+import { getEventConfig, getEventTypeName } from "@/lib/eventConfig";
 import PageHeader from "@/components/PageHeader";
 
-const EVENT_HEX = {
-  "Boda":              { fg: "#be185d", bg: "#fdf2f8", border: "#fbcfe8" },
-  "Quinceañera":       { fg: "#7e22ce", bg: "#faf5ff", border: "#e9d5ff" },
-  "Fiesta Social":     { fg: "#c2410c", bg: "#fff7ed", border: "#fed7aa" },
-  "Evento Corporativo":{ fg: "#1d4ed8", bg: "#eff6ff", border: "#bfdbfe" },
-  "Conferencia":       { fg: "#0f766e", bg: "#f0fdfa", border: "#99f6e4" },
-  "Otro":              { fg: "#475569", bg: "#f8fafc", border: "#e2e8f0" },
-};
-
 const YEAR_RANGE = 10;
-function getColor(type) { return EVENT_HEX[type] || EVENT_HEX["Otro"]; }
+// Nombre, color e icono salen de Ajustes › Tipos de evento (antes: lista fija de fábrica)
+const getColor = getEventConfig;
 const NO_EVENTS = [];
 const pad2 = (n) => String(n).padStart(2, "0");
 
@@ -87,8 +79,8 @@ const MonthGrid = memo(function MonthGrid({ year, month, eventsByDate, nextEvent
         return (
           <div
             key={i}
-            className={`cal-cell-in ${left ? "cal-countdown" : ""} relative min-h-[60px] sm:min-h-[112px] p-1 sm:p-2 rounded-xl sm:rounded-2xl border group/cell overflow-hidden transition-[transform,background-color,border-color,box-shadow] duration-200 ${
-              liftable ? "hover:-translate-y-[3px] hover:scale-[1.035]" : ""
+            className={`cal-cell-in ${left ? "cal-countdown" : ""} relative min-h-[60px] sm:min-h-[112px] p-1 sm:p-2 rounded-xl sm:rounded-2xl border group/cell overflow-hidden transition-[transform,translate,scale,rotate,background-color,border-color,box-shadow] duration-200 ${
+              liftable ? "hover:translate-y-[-3px] hover:scale-[1.035]" : ""
             } ${
               !day ? "bg-transparent border-transparent" :
               past ? "bg-slate-50/40 border-white/30" :
@@ -99,7 +91,7 @@ const MonthGrid = memo(function MonthGrid({ year, month, eventsByDate, nextEvent
               background: `linear-gradient(135deg, ${primaryColor.fg}14, ${primaryColor.fg}05 60%, rgba(255,255,255,0.4))`,
             } : hasEvents && past ? {
               background: `linear-gradient(135deg, ${primaryColor.fg}0a, rgba(248,250,252,0.4))`,
-            } : undefined || {}) }}
+            } : {}) }}
             onClick={() => { if (day && dayEvents.length === 0) onNewEvent(); }}
             data-testid={day ? `calendar-day-${day}` : undefined}
           >
@@ -131,7 +123,7 @@ const MonthGrid = memo(function MonthGrid({ year, month, eventsByDate, nextEvent
               </div>
             )}
             {isSoonHighlight && (
-              <div className="absolute -top-1 -right-1 z-20 flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-gradient-to-r from-red-500 to-orange-500 shadow-md">
+              <div className="absolute -top-1 -right-1 z-20 flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-linear-to-r from-red-500 to-orange-500 shadow-md">
                 <Flame size={9} className="text-white" strokeWidth={2.6} />
               </div>
             )}
@@ -153,7 +145,7 @@ const MonthGrid = memo(function MonthGrid({ year, month, eventsByDate, nextEvent
               </span>
             )}
             {day && (
-              <div className="relative z-[1]">
+              <div className="relative z-1">
                 <div className="flex items-center justify-center sm:justify-between mb-1 sm:mb-1.5">
                   <span
                     className={`inline-flex items-center justify-center min-w-[22px] h-6 px-1 text-xs sm:min-w-[28px] sm:h-7 sm:px-1.5 sm:text-sm rounded-lg sm:rounded-xl font-black transition-all hover:scale-[1.15] ${
@@ -169,15 +161,15 @@ const MonthGrid = memo(function MonthGrid({ year, month, eventsByDate, nextEvent
                   </span>
                   {hasEvents ? (
                     <span
-                      className="hidden sm:inline text-[9px] font-black px-1.5 py-0.5 rounded-full text-white shadow-sm flex-shrink-0 transition-transform duration-200 hover:scale-[1.2] hover:rotate-[5deg]"
+                      className="hidden sm:inline text-[9px] font-black px-1.5 py-0.5 rounded-full text-white shadow-xs shrink-0 transition-transform duration-200 hover:scale-[1.2] hover:rotate-[5deg]"
                       style={{ background: primaryColor.fg }}
                     >
                       {dayEvents.length}
                     </span>
                   ) : (
                     !past && (
-                      <span className="hidden sm:inline opacity-0 group-hover/cell:opacity-100 transition-[opacity,transform] duration-200 hover:scale-[1.3] hover:rotate-90">
-                        <div className="w-5 h-5 rounded-full bg-white/70 flex items-center justify-center shadow-sm">
+                      <span className="hidden sm:inline opacity-0 group-hover/cell:opacity-100 transition-[opacity,transform,translate,scale,rotate] duration-200 hover:scale-[1.3] hover:rotate-90">
+                        <div className="w-5 h-5 rounded-full bg-white/70 flex items-center justify-center shadow-xs">
                           <Plus size={11} className="text-slate-500" strokeWidth={2.5} />
                         </div>
                       </span>
@@ -196,12 +188,13 @@ const MonthGrid = memo(function MonthGrid({ year, month, eventsByDate, nextEvent
                         onMouseEnter={(e) => onChipEnter(ev, e)}
                         onMouseLeave={onChipLeave}
                         style={{ borderLeftColor: c.fg, background: `linear-gradient(90deg, ${c.bg}, ${c.bg}cc)`, "--chip-shadow": `0 4px 14px ${c.fg}44` }}
-                        className="flex items-center justify-center sm:justify-start gap-1 px-0.5 sm:pl-1.5 sm:pr-1.5 py-1 rounded-md sm:rounded-lg border-l-2 sm:border-l-[3px] cursor-pointer shadow-sm transition-[transform,box-shadow] duration-200 hover:scale-[1.06] hover:translate-x-[3px] hover:[box-shadow:var(--chip-shadow)] active:scale-[0.96]"
+                        className="flex items-center justify-center sm:justify-start gap-1 px-0.5 sm:pl-1.5 sm:pr-1.5 py-1 rounded-md sm:rounded-lg border-l-2 sm:border-l-[3px] cursor-pointer shadow-xs transition-[transform,translate,scale,rotate,box-shadow] duration-200 hover:scale-[1.06] hover:translate-x-[3px] hover:[box-shadow:var(--chip-shadow)] active:scale-[0.96]"
                         data-testid={`calendar-event-${ev.id}`}
                       >
-                        <EvIcon size={10} style={{ color: c.fg }} strokeWidth={2.3} className="flex-shrink-0" />
-                        <span className="hidden sm:inline text-[10px] font-black truncate leading-tight" style={{ color: c.fg }}>
-                          {ev.event_time ? `${ev.event_time} ` : ""}{ev.event_type || ev.client_name}
+                        <EvIcon size={10} style={{ color: c.fg }} strokeWidth={2.3} className="shrink-0" />
+                        <span className="hidden sm:block min-w-0 text-[10px] font-black leading-tight" style={{ color: c.fg }}>
+                          <span className="line-clamp-2 wrap-break-word">{ev.event_time ? `${ev.event_time} ` : ""}{getEventTypeName(ev.event_type) || ev.client_name}</span>
+                          {ev.package_type && <span className="block truncate font-bold opacity-75">{ev.package_type}</span>}
                         </span>
                       </div>
                     );
@@ -233,7 +226,7 @@ export default function CalendarView() {
   const [viewMode, setViewMode] = useState("month"); // month | agenda
   const [hover, setHover] = useState(null); // { ev, rect }
   const navigate = useNavigate();
-  const { tr, language, formatCurrency } = useSettings();
+  const { tr, language, formatCurrency, formatMoney } = useSettings();
   const es = language === "es";
 
   useEffect(() => { getCalendarEvents().then(setEvents).catch(console.error); }, []);
@@ -307,14 +300,14 @@ export default function CalendarView() {
             <div className="flex items-center gap-1 glass rounded-full p-1" data-testid="calendar-view-toggle">
               {[{ id: "month", icon: LayoutGrid, label: es ? "Mes" : "Month" }, { id: "list", icon: List, label: es ? "Lista" : "List" }].map(v => (
                 <motion.button key={v.id} whileTap={{ scale: 0.94 }} onClick={() => setViewMode(v.id)} data-testid={`view-${v.id}-btn`}
-                  className={`flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold transition-all ${viewMode === v.id ? "btn-primary text-white shadow" : "text-slate-500 hover:text-slate-700"}`}>
+                  className={`flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold transition-all ${viewMode === v.id ? "btn-primary text-white shadow-sm" : "text-slate-500 hover:text-slate-700"}`}>
                   <v.icon size={13} /> {v.label}
                 </motion.button>
               ))}
             </div>
             <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}
               onClick={() => setViewMode(v => v === "list" ? "month" : "list")} data-testid="calendar-search-toggle"
-              className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-full text-xs font-bold transition-all ${viewMode === "list" ? "btn-primary text-white shadow" : "glass text-slate-600 hover:bg-white/50"}`}>
+              className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-full text-xs font-bold transition-all ${viewMode === "list" ? "btn-primary text-white shadow-sm" : "glass text-slate-600 hover:bg-white/50"}`}>
               <Search size={14} /> {es ? "Buscar" : "Search"}
             </motion.button>
             <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }} onClick={() => setShowForm(true)} data-testid="new-event-btn"
@@ -349,7 +342,7 @@ export default function CalendarView() {
             >
               <div className="relative flex items-center gap-3 px-5 py-3 text-white">
                 {/* campana: aviso real → solo un parpadeo suave de opacidad si es HOY */}
-                <div className="w-10 h-10 rounded-xl bg-white/25 flex items-center justify-center flex-shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-white/25 flex items-center justify-center shrink-0">
                   <Bell size={18} strokeWidth={2.5} className={isToday ? "animate-pulse" : ""} />
                 </div>
                 <div className="flex-1 min-w-0">
@@ -357,15 +350,15 @@ export default function CalendarView() {
                     {isToday ? (es ? "¡Atención! Evento HOY" : "Heads up! Event TODAY") : (es ? "¡Prepárate! Evento mañana" : "Get ready! Event tomorrow")}
                   </p>
                   <p className="text-sm font-black truncate leading-tight">
-                    {es ? "Oye, tienes un evento" : "Hey, you have an event"} · {nextEvent.event_type} · {nextEvent.client_name}
+                    {es ? "Oye, tienes un evento" : "Hey, you have an event"} · {getEventTypeName(nextEvent.event_type)} · {nextEvent.client_name}
                     {nextEvent.event_time ? ` · ${nextEvent.event_time}` : ""}
                   </p>
                 </div>
-                <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/25 text-[11px] font-black flex-shrink-0">
+                <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/25 text-[11px] font-black shrink-0">
                   <GIcon size={12} strokeWidth={2.4} />
                   {nextEvent.venue || fmtDate(nextEvent.event_date)}
                 </div>
-                <ArrowRight size={16} className="flex-shrink-0 opacity-90" />
+                <ArrowRight size={16} className="shrink-0 opacity-90" />
               </div>
             </motion.div>
           );
@@ -413,9 +406,9 @@ export default function CalendarView() {
             <div className="relative glass rounded-[28px] border-white/60 shadow-lg group-hover:shadow-2xl transition-shadow duration-500 px-6 py-5 sm:px-8 sm:py-6">
               <div className="flex flex-col xl:flex-row items-start xl:items-center gap-5 xl:gap-8">
                 {/* Icono + Estado */}
-                <div className="flex items-center gap-4 flex-shrink-0">
+                <div className="flex items-center gap-4 shrink-0">
                   <div
-                    className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-3xl flex items-center justify-center shadow-xl flex-shrink-0"
+                    className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-3xl flex items-center justify-center shadow-xl shrink-0"
                     style={{ background: `linear-gradient(135deg, ${c.fg}, ${c.fg}dd)` }}
                   >
                     <NIcon size={30} className="text-white" strokeWidth={2} />
@@ -438,10 +431,10 @@ export default function CalendarView() {
                       className="text-2xl sm:text-3xl font-black tracking-tight leading-tight text-slate-900"
                       style={{ fontFamily: "Cabinet Grotesk, sans-serif" }}
                     >
-                      {nextEvent.event_type || "Evento"}
+                      {getEventTypeName(nextEvent.event_type) || "Evento"}
                     </h2>
                     <p className="text-sm text-slate-600 font-semibold mt-0.5 truncate">
-                      {nextEvent.client_name}
+                      {nextEvent.package_type ? `${nextEvent.package_type} · ` : ""}{nextEvent.client_name}
                       {nextEvent.venue ? ` · ${nextEvent.venue}` : ""}
                     </p>
                   </div>
@@ -449,7 +442,7 @@ export default function CalendarView() {
 
                 {/* Contador de días */}
                 <div className="flex flex-wrap items-center gap-4 xl:ml-auto">
-                  <div className="flex flex-col items-center px-5 py-3 rounded-2xl bg-white/70 border border-white/80 shadow-sm">
+                  <div className="flex flex-col items-center px-5 py-3 rounded-2xl bg-white/70 border border-white/80 shadow-xs">
                     <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
                       {es ? "Fecha" : "Date"}
                     </span>
@@ -497,7 +490,7 @@ export default function CalendarView() {
                     whileHover={{ scale: 1.06, x: 2 }}
                     whileTap={{ scale: 0.94 }}
                     onClick={(e) => { e.stopPropagation(); jumpToNext(); }}
-                    className="hidden sm:flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-white/80 hover:bg-white text-slate-700 text-xs font-black shadow-sm hover:shadow-md transition-shadow"
+                    className="hidden sm:flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-white/80 hover:bg-white text-slate-700 text-xs font-black shadow-xs hover:shadow-md transition-shadow"
                     data-testid="jump-to-next-event-btn"
                   >
                     {es ? "Ver en calendario" : "View in calendar"} <ArrowRight size={13} />
@@ -568,14 +561,14 @@ export default function CalendarView() {
                 <div className="flex flex-col gap-1">
                   <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{es ? "Mes" : "Month"}</label>
                   <select value={month} onChange={e => goTo(year, parseInt(e.target.value), 0)} data-testid="calendar-month-select"
-                    className="bg-white/70 border border-white/80 rounded-xl px-3 py-2 text-sm font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-300 cursor-pointer">
+                    className="bg-white/70 border border-white/80 rounded-xl px-3 py-2 text-sm font-bold text-slate-700 focus:outline-hidden focus:ring-2 focus:ring-indigo-300 cursor-pointer">
                     {tr.months.map((m, i) => <option key={i} value={i}>{m}</option>)}
                   </select>
                 </div>
                 <div className="flex flex-col gap-1">
                   <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{es ? "Año" : "Year"}</label>
                   <select value={year} onChange={e => goTo(parseInt(e.target.value), month, 0)} data-testid="calendar-year-select"
-                    className="bg-white/70 border border-white/80 rounded-xl px-3 py-2 text-sm font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-300 cursor-pointer">
+                    className="bg-white/70 border border-white/80 rounded-xl px-3 py-2 text-sm font-bold text-slate-700 focus:outline-hidden focus:ring-2 focus:ring-indigo-300 cursor-pointer">
                     {yearList.map(y => <option key={y} value={y}>{y}</option>)}
                   </select>
                 </div>
@@ -653,14 +646,14 @@ export default function CalendarView() {
           if (top < 8) top = 8;
           return (
             <motion.div initial={{ opacity: 0, scale: 0.94, x: -6 }} animate={{ opacity: 1, scale: 1, x: 0 }} exit={{ opacity: 0, scale: 0.94 }} transition={{ duration: 0.14 }}
-              className="fixed z-[9999] w-72 rounded-2xl p-4 pointer-events-none shadow-2xl border"
+              className="fixed z-9999 w-72 rounded-2xl p-4 pointer-events-none shadow-2xl border"
               style={{ left, top, background: "rgba(255,255,255,0.96)", borderColor: c.border }} data-testid="calendar-hover-preview">
               <div className="flex items-center gap-2.5 mb-2.5">
-                <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: c.fg + "18" }}>
+                <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style={{ background: c.fg + "18" }}>
                   <HIcon size={16} style={{ color: c.fg }} strokeWidth={2} />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-sm font-black leading-tight truncate" style={{ color: c.fg }}>{hover.ev.event_type || "Evento"}</p>
+                  <p className="text-sm font-black leading-tight truncate" style={{ color: c.fg }}>{getEventTypeName(hover.ev.event_type) || "Evento"}</p>
                   <p className="text-[11px] text-slate-500 font-semibold truncate">{hover.ev.client_name}</p>
                 </div>
               </div>
@@ -670,8 +663,8 @@ export default function CalendarView() {
                 {hover.ev.package_type && <div className="flex items-center gap-2"><Sparkles size={12} className="text-slate-400" />{hover.ev.package_type}</div>}
                 {hover.ev.total_amount > 0 && (
                   <div className="flex items-center justify-between pt-1.5 mt-1.5 border-t border-slate-200/70">
-                    <span className="flex items-center gap-2"><Wallet size={12} className="text-slate-400" />{formatCurrency(hover.ev.total_amount)}</span>
-                    {balance > 0 ? <span className="text-[11px] font-black text-amber-600">{es ? "Saldo" : "Bal"} {formatCurrency(balance)}</span>
+                    <span className="flex items-center gap-2"><Wallet size={12} className="text-slate-400" />{formatMoney(hover.ev.total_amount)}</span>
+                    {balance > 0 ? <span className="text-[11px] font-black text-amber-600">{es ? "Saldo" : "Bal"} {formatMoney(balance)}</span>
                       : <span className="text-[11px] font-black text-emerald-600">{es ? "Pagado" : "Paid"}</span>}
                   </div>
                 )}

@@ -33,7 +33,7 @@ function Seg({ options, value, onChange, testId }) {
       {options.map((o) => (
         <button key={o.id} type="button" onClick={() => onChange(o.id)}
           className={`relative flex-1 sm:flex-none px-3.5 py-2 rounded-xl text-xs font-bold transition-colors ${value === o.id ? "text-slate-900" : "text-slate-500 hover:text-slate-700"}`}>
-          {value === o.id && <motion.span layoutId={`seg-${testId}`} className="absolute inset-0 rounded-xl bg-white shadow-sm" transition={{ type: "spring", stiffness: 500, damping: 35 }} />}
+          {value === o.id && <motion.span layoutId={`seg-${testId}`} className="absolute inset-0 rounded-xl bg-white shadow-xs" transition={{ type: "spring", stiffness: 500, damping: 35 }} />}
           <span className="relative flex items-center justify-center gap-1.5">{o.icon}{o.name}</span>
         </button>
       ))}
@@ -93,9 +93,9 @@ function LogoBox({ a }) {
 function Preview({ a }) {
   const dark = a.darkMode;
   return (
-    <div className={`rounded-[28px] p-4 border ${dark ? "bg-slate-900 border-slate-700" : "bg-gradient-to-br from-slate-50 to-white border-white"} shadow-inner`}>
+    <div className={`rounded-[28px] p-4 border ${dark ? "bg-slate-900 border-slate-700" : "bg-linear-to-br from-slate-50 to-white border-white"} shadow-inner`}>
       <div className="flex gap-3">
-        <div className={`${a.sidebarCompact ? "w-10" : "w-24"} shrink-0 rounded-2xl p-2 space-y-2 transition-all ${dark ? "bg-slate-800" : "bg-white shadow-sm"}`}>
+        <div className={`${a.sidebarCompact ? "w-10" : "w-24"} shrink-0 rounded-2xl p-2 space-y-2 transition-all ${dark ? "bg-slate-800" : "bg-white shadow-xs"}`}>
           <div className="w-6 h-6 rounded-lg overflow-hidden mx-auto">{a.logoUrl ? <img src={a.logoUrl} alt="" className="w-full h-full object-contain" /> : <div className="w-full h-full btn-primary" />}</div>
           {[0, 1, 2].map((i) => (
             <div key={i} className={`flex items-center gap-1.5 rounded-lg px-1.5 py-1 ${i === 0 ? "btn-primary" : ""}`}>

@@ -2,6 +2,7 @@ import SocioAvatarUpload from "@/components/SocioAvatarUpload";
 import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
+import { getEventTypeName } from "@/lib/eventConfig";
 import {
   X, Camera, Video, Users, CheckCircle, Clock, DollarSign,
   CalendarDays, History, TrendingUp, Wallet, EyeOff, Eye, Phone, Trash2
@@ -57,7 +58,7 @@ function EventCard({ ev, socioId, formatCurrency, onTogglePayment, onRemove }) {
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2">
-            <p className="text-sm font-black text-slate-900 truncate flex-1">{ev.event_type}</p>
+            <p className="text-sm font-black text-slate-900 truncate flex-1">{getEventTypeName(ev.event_type)}</p>
             {rel && <span className="text-[9px] font-bold text-slate-400 whitespace-nowrap">{rel}</span>}
           </div>
           <p className="text-[11px] text-slate-500 truncate">{ev.client_name} · {fmtLong(ev.event_date)}</p>
@@ -71,7 +72,7 @@ function EventCard({ ev, socioId, formatCurrency, onTogglePayment, onRemove }) {
               className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black transition-all ${
                 isPaid
                   ? "bg-emerald-100 text-emerald-700 hover:bg-amber-100 hover:text-amber-700"
-                  : "bg-amber-100 text-amber-700 hover:bg-emerald-500 hover:text-white hover:shadow"
+                  : "bg-amber-100 text-amber-700 hover:bg-emerald-500 hover:text-white hover:shadow-sm"
               }`}
             >
               <CheckCircle size={10} />
@@ -118,7 +119,7 @@ export default function SocioProfileModal({ socio, events, formatCurrency, onTog
       <motion.div
         initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
         transition={{ duration: 0.2 }}
-        className="fixed inset-0 z-[100] flex items-center justify-center p-4"
+        className="fixed inset-0 z-100 flex items-center justify-center p-4"
         style={{ background: "rgba(15,23,42,0.55)", backdropFilter: "blur(4px)" }}
         onClick={onClose}
         data-testid="socio-profile-modal"
@@ -140,7 +141,7 @@ export default function SocioProfileModal({ socio, events, formatCurrency, onTog
             </button>
             <div className="flex items-center gap-4">
               <SocioAvatarUpload socio={socio} size={64} onChanged={onPhotoChanged}
-                badge={<div className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-white flex items-center justify-center shadow pointer-events-none"><RoleIcon size={12} className="text-indigo-600" /></div>} />
+                badge={<div className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-white flex items-center justify-center shadow-sm pointer-events-none"><RoleIcon size={12} className="text-indigo-600" /></div>} />
               <div className="min-w-0">
                 <h2 className="text-xl font-black text-white truncate" style={{ fontFamily: "Cabinet Grotesk, sans-serif" }}>{socio.name}</h2>
                 <span className="inline-block text-[10px] px-2 py-0.5 rounded-full bg-white/25 text-white font-bold mt-1">{socio.role}</span>
@@ -176,7 +177,7 @@ export default function SocioProfileModal({ socio, events, formatCurrency, onTog
               data-testid="profile-hide-paid-toggle"
               disabled={paidCount === 0}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-black transition-all disabled:opacity-40 ${
-                hidePaid ? "bg-indigo-600 text-white shadow" : "bg-slate-100 text-slate-500 hover:bg-slate-200"
+                hidePaid ? "bg-indigo-600 text-white shadow-sm" : "bg-slate-100 text-slate-500 hover:bg-slate-200"
               }`}
             >
               {hidePaid ? <EyeOff size={12} /> : <Eye size={12} />}

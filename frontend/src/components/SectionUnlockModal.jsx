@@ -51,7 +51,7 @@ export default function SectionUnlockModal({ sectionLock, onUnlock, onCancel }) 
       <motion.div
         key="section-lock"
         initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-        className="fixed inset-0 z-[300] flex items-center justify-center p-4"
+        className="fixed inset-0 z-300 flex items-center justify-center p-4"
         style={{
           background: "radial-gradient(circle at 50% 30%, rgba(139,92,246,0.35) 0%, rgba(15,23,42,0.92) 70%)",
           backdropFilter: "blur(4px)",
@@ -69,7 +69,7 @@ export default function SectionUnlockModal({ sectionLock, onUnlock, onCancel }) 
           }}
         >
           {/* Header con gradiente */}
-          <div className="relative bg-gradient-to-br from-purple-600 via-violet-600 to-indigo-600 p-6 overflow-hidden">
+          <div className="relative bg-linear-to-br from-purple-600 via-violet-600 to-indigo-600 p-6 overflow-hidden">
             {/* Brillos decorativos (quietos, con la opacidad media que tenía la animación) */}
             <div
               className="absolute -top-8 -right-8 w-40 h-40 rounded-full bg-white/20"
@@ -91,7 +91,7 @@ export default function SectionUnlockModal({ sectionLock, onUnlock, onCancel }) 
 
             <div className="relative flex items-center gap-4">
               {/* Icono candado */}
-              <div className="relative flex-shrink-0">
+              <div className="relative shrink-0">
                 <div className="relative w-16 h-16 rounded-2xl bg-white/25 flex items-center justify-center">
                   <Lock size={30} className="text-white" strokeWidth={2.2} />
                 </div>
@@ -125,7 +125,7 @@ export default function SectionUnlockModal({ sectionLock, onUnlock, onCancel }) 
                   onChange={(e) => setPassword(e.target.value)}
                   autoFocus
                   data-testid="section-lock-password-input"
-                  className="w-full px-4 py-3 pr-11 rounded-xl bg-slate-50 border-2 border-slate-200 text-sm text-slate-800 focus:outline-none focus:border-purple-500 focus:bg-white transition-all font-medium"
+                  className="w-full px-4 py-3 pr-11 rounded-xl bg-slate-50 border-2 border-slate-200 text-sm text-slate-800 focus:outline-hidden focus:border-purple-500 focus:bg-white transition-all font-medium"
                   placeholder="••••••••"
                 />
                 <button
@@ -149,7 +149,7 @@ export default function SectionUnlockModal({ sectionLock, onUnlock, onCancel }) 
                   className="flex items-center gap-2 bg-red-50 border border-red-200 rounded-xl p-3"
                   data-testid="section-lock-error"
                 >
-                  <ShieldAlert size={14} className="text-red-500 flex-shrink-0" />
+                  <ShieldAlert size={14} className="text-red-500 shrink-0" />
                   <p className="text-[11px] font-bold text-red-600 flex-1">{error}</p>
                 </motion.div>
               )}
@@ -176,7 +176,7 @@ export default function SectionUnlockModal({ sectionLock, onUnlock, onCancel }) 
                 whileTap={{ scale: 0.97 }}
                 disabled={!password || loading}
                 data-testid="section-lock-unlock-btn"
-                className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-gradient-to-r from-purple-600 to-violet-600 text-white text-xs font-black shadow-lg disabled:opacity-40 disabled:cursor-not-allowed"
+                className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-linear-to-r from-purple-600 to-violet-600 text-white text-xs font-black shadow-lg disabled:opacity-40 disabled:cursor-not-allowed"
                 style={{ boxShadow: "0 8px 24px rgba(139,92,246,0.4)" }}
               >
                 {loading ? <Loader2 size={13} className="animate-spin" /> : <Lock size={13} />}

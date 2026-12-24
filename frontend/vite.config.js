@@ -1,5 +1,6 @@
 import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
+import tailwindcss from "@tailwindcss/vite";
 import path from "path";
 
 // Vite config for Cinema Productions frontend (migrated from CRA/react-scripts).
@@ -11,7 +12,7 @@ export default defineConfig(({ mode }) => {
   const backendUrl = env.REACT_APP_BACKEND_URL || "";
 
   return {
-    plugins: [react()],
+    plugins: [react(), tailwindcss()],
     resolve: {
       alias: {
         "@": path.resolve(__dirname, "src"),

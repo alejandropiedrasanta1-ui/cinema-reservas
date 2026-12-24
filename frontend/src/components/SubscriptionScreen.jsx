@@ -23,7 +23,7 @@ function PlanCard({ plan, price, subtitle, badge, features, popular, onPay, disa
       data-testid={testId}
     >
       {popular && (
-        <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-[11px] font-bold px-3 py-1 rounded-full uppercase tracking-wider">
+        <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-linear-to-r from-indigo-600 to-purple-600 text-white text-[11px] font-bold px-3 py-1 rounded-full uppercase tracking-wider">
           Recomendado
         </div>
       )}
@@ -106,9 +106,9 @@ export default function SubscriptionScreen({ reason = "trial_expired" }) {
   const showTrialExpired = reason === "trial_expired" || (!subscription?.is_active);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-purple-50 relative overflow-hidden">
+    <div className="min-h-screen bg-linear-to-br from-slate-50 via-white to-purple-50 relative overflow-hidden">
       <div className="absolute inset-0 pointer-events-none opacity-60">
-        <div className="absolute -top-24 right-1/4 w-[30rem] h-[30rem] rounded-full bg-indigo-200/40 blur-3xl" />
+        <div className="absolute -top-24 right-1/4 w-120 h-120 rounded-full bg-indigo-200/40 blur-3xl" />
         <div className="absolute bottom-0 left-0 w-96 h-96 rounded-full bg-amber-100/40 blur-3xl" />
       </div>
 
@@ -116,7 +116,7 @@ export default function SubscriptionScreen({ reason = "trial_expired" }) {
         <div className="flex items-center justify-between mb-8">
           <div className="flex items-center gap-3">
             {user?.picture && (
-              <img src={user.picture} alt="" className="w-10 h-10 rounded-full ring-2 ring-white shadow" />
+              <img src={user.picture} alt="" className="w-10 h-10 rounded-full ring-2 ring-white shadow-sm" />
             )}
             <div>
               <div className="text-sm text-slate-500">Hola</div>

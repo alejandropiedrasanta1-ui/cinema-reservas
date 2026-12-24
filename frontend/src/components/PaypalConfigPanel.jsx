@@ -44,7 +44,7 @@ export default function PaypalConfigPanel({ password }) {
     } finally { setLoading(false); }
   };
 
-  useEffect(() => { load(); /* eslint-disable-next-line */ }, []);
+  useEffect(() => { load();   }, []);
 
   const handleSave = async () => {
     setSaving(true); setTestResult(null);
@@ -94,9 +94,9 @@ export default function PaypalConfigPanel({ password }) {
   return (
     <div className="space-y-3" data-testid="support-panel-paypal">
       {/* Header card */}
-      <div className={`relative overflow-hidden rounded-2xl p-4 border ${cfg?.configured ? "bg-gradient-to-br from-emerald-50 to-white border-emerald-200" : "bg-gradient-to-br from-indigo-50 via-white to-blue-50 border-indigo-200"}`}>
+      <div className={`relative overflow-hidden rounded-2xl p-4 border ${cfg?.configured ? "bg-linear-to-br from-emerald-50 to-white border-emerald-200" : "bg-linear-to-br from-indigo-50 via-white to-blue-50 border-indigo-200"}`}>
         <div className="flex items-start gap-3">
-          <div className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 shadow-sm ${cfg?.configured ? "bg-emerald-500" : "bg-gradient-to-br from-blue-500 to-indigo-600"}`}>
+          <div className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 shadow-xs ${cfg?.configured ? "bg-emerald-500" : "bg-linear-to-br from-blue-500 to-indigo-600"}`}>
             <CreditCard size={20} className="text-white" />
           </div>
           <div className="flex-1 min-w-0">
@@ -129,7 +129,7 @@ export default function PaypalConfigPanel({ password }) {
             href={loginUrl}
             target="_blank" rel="noopener noreferrer"
             data-testid="paypal-open-login"
-            className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-[#0070ba] hover:bg-[#005ea6] text-white text-xs font-black shadow-sm transition-all"
+            className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-[#0070ba] hover:bg-[#005ea6] text-white text-xs font-black shadow-xs transition-all"
           >
             {/* PayPal wordmark-ish icon */}
             <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -141,7 +141,7 @@ export default function PaypalConfigPanel({ password }) {
             href={developerUrl}
             target="_blank" rel="noopener noreferrer"
             data-testid="paypal-open-developer"
-            className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-white border border-slate-200 hover:border-blue-300 text-slate-700 text-xs font-black shadow-sm transition-all"
+            className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-white border border-slate-200 hover:border-blue-300 text-slate-700 text-xs font-black shadow-xs transition-all"
           >
             <ExternalLink size={13} />
             Abrir Developer Dashboard
@@ -166,7 +166,7 @@ export default function PaypalConfigPanel({ password }) {
                 type="button"
                 onClick={() => setForm(f => ({ ...f, mode: m.id }))}
                 data-testid={`paypal-mode-${m.id}`}
-                className={`px-3 py-1.5 rounded-lg text-[11px] font-black transition-all ${form.mode === m.id ? (m.id === "live" ? "bg-rose-500 text-white shadow-sm" : "bg-white text-slate-900 shadow-sm") : "text-slate-500"}`}
+                className={`px-3 py-1.5 rounded-lg text-[11px] font-black transition-all ${form.mode === m.id ? (m.id === "live" ? "bg-rose-500 text-white shadow-xs" : "bg-white text-slate-900 shadow-xs") : "text-slate-500"}`}
               >
                 {m.label}
               </button>
@@ -184,7 +184,7 @@ export default function PaypalConfigPanel({ password }) {
               onChange={(e) => setForm(f => ({ ...f, client_id: e.target.value }))}
               placeholder="AXX...xxx (empieza con A)"
               data-testid="paypal-client-id-input"
-              className="flex-1 min-w-0 bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono text-slate-800 placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-300"
+              className="flex-1 min-w-0 bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono text-slate-800 placeholder-slate-300 focus:outline-hidden focus:ring-2 focus:ring-indigo-300"
             />
             <button
               type="button" onClick={() => handlePaste("client_id")}
@@ -209,7 +209,7 @@ export default function PaypalConfigPanel({ password }) {
                 onChange={(e) => setForm(f => ({ ...f, secret: e.target.value }))}
                 placeholder={cfg?.has_secret ? cfg.secret_masked : "EPX...xxx"}
                 data-testid="paypal-secret-input"
-                className="w-full bg-white border border-slate-200 rounded-xl px-3 pr-9 py-2 text-xs font-mono text-slate-800 placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-300"
+                className="w-full bg-white border border-slate-200 rounded-xl px-3 pr-9 py-2 text-xs font-mono text-slate-800 placeholder-slate-300 focus:outline-hidden focus:ring-2 focus:ring-indigo-300"
               />
               <button
                 type="button" onClick={() => setShowSecret(v => !v)} tabIndex={-1}
@@ -235,7 +235,7 @@ export default function PaypalConfigPanel({ password }) {
             onClick={handleSave}
             disabled={saving || loading || !form.client_id.trim() || (!form.secret.trim() && !cfg?.has_secret)}
             data-testid="paypal-save-btn"
-            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-600 text-white text-xs font-black shadow-sm hover:shadow disabled:opacity-50"
+            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-linear-to-r from-indigo-500 to-purple-600 text-white text-xs font-black shadow-xs hover:shadow-sm disabled:opacity-50"
           >
             {saving ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />}
             Guardar

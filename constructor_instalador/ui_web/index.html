@@ -90,13 +90,16 @@ let S = {};
 
 // ── INSTALADOR ──────────────────────────────────────────────────
 // instalar / actualizar (habia otra version) / reinstalar (la misma version)
-const setupMode = (s) => (!s.installed ? "install" : s.installed === s.version ? "reinstall" : "update");
+const verCmp = (a, b) => { const [x, y] = [a, b].map((v) => String(v).split(".").map(Number)); for (let i = 0; i < 4; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; } return 0; };
+const setupMode = (s) => (!s.installed ? "install" : s.installed === s.version ? "reinstall" : verCmp(s.version, s.installed) < 0 ? "downgrade" : "update");
 const SETUP_TXT = {
   install:   { verb: "Instalar",   title: "Todo listo para instalar", done: "¡Instalación completa!",
                desc: IS_MAC ? "Se copia a Aplicaciones con Python y todas las librerías incluidas, queda en el Dock y se abre sola."
                             : "Se instala en tu usuario con Python y todas las librerías incluidas. No pide permisos de administrador." },
   update:    { verb: "Actualizar", title: "Lista la actualización", done: "¡Actualización completa!",
-               desc: "Se reemplaza el programa por la versión nueva. Tus reservas, socios, respaldos y licencia se conservan." },
+               desc: "La versión nueva se prueba aparte antes de cambiar nada. Tus reservas, socios, respaldos y licencia se conservan." },
+  downgrade: { verb: "Volver", title: "Tienes una versión más nueva", done: "¡Listo!",
+               desc: "Este instalador es de una versión anterior a la que ya tienes. Solo sigue si quieres volver atrás. Tus datos se conservan." },
   reinstall: { verb: "Reinstalar", title: "Ya tienes esta versión", done: "¡Reinstalación completa!",
                desc: "Vuelve a instalar la misma versión (útil si algo se dañó). Tus reservas, socios, respaldos y licencia se conservan." },
 };
@@ -109,13 +112,13 @@ views.setup = {
   <section class="view-enter flex h-full flex-col px-8 pb-5">
     <div>
       <div class="flex flex-wrap gap-2">
-        <span class="badge text-fg/90">${ic("sparkles", "size-3.5 text-brand")} ${setupMode(s) === "update"
+        <span class="badge text-fg/90">${ic("sparkles", "size-3.5 text-brand")} ${["update", "downgrade"].includes(setupMode(s))
           ? `v${esc(s.installed)} ${ic("arrow", "size-3")} v${esc(s.version)}` : "v" + esc(s.version)}</span>
         <span class="badge">${ic("shield", "size-3.5")} ${IS_MAC ? "Se instala en Aplicaciones" : "Sin permisos de administrador"}</span>
         <span class="badge">${ic("wifiOff", "size-3.5")} No necesita internet</span>
       </div>
       <h1 class="mt-4 font-display text-[40px] leading-[1.05] font-semibold tracking-[-0.035em]">
-        ${SETUP_TXT[setupMode(s)].verb} <span class="text-gradient">Cinema Reservas</span></h1>
+        ${setupMode(s) === "downgrade" ? "Volver a" : SETUP_TXT[setupMode(s)].verb} <span class="text-gradient">${setupMode(s) === "downgrade" ? "la " + esc(s.version) : "Cinema Reservas"}</span></h1>
       <p class="mt-2 text-[15px] text-muted">Gestor de reservas de eventos, 100% local en tu ${IS_MAC ? "Mac" : "PC"}. Todo incluido.</p>
     </div>
 
@@ -135,7 +138,7 @@ views.setup = {
           <p id="st-desc" class="mt-4 text-sm leading-relaxed text-muted">${SETUP_TXT[setupMode(s)].desc}</p>
           <div id="st-alert" hidden></div>
           <div id="st-facts" class="x-facts">
-            ${[["terminal", "Python 3.12", "incluido"],
+            ${[["terminal", "Todo incluido", "Python y librerías"],
                ["drive", "Base de datos", "local, sin internet"],
                setupMode(s) !== "install" ? ["shield", "Tus datos", "se conservan"]
                  : IS_MAC ? ["shield", "En el Dock", "listo para abrir"] : ["shield", "Desinstalable", "desde Windows"]]
@@ -146,6 +149,8 @@ views.setup = {
               <span id="st-time" class="font-mono text-xs text-subtle tabular-nums">0:00</span></div>
             <p id="st-now" class="x-live-line"></p>
           </div>
+          ${setupMode(s) === "update" && s.news?.length ? `<div id="st-news" class="mt-4"><p class="label-caps">Novedades</p>
+            <ul class="mt-2 space-y-1 text-[13px] text-fg/85">${s.news.slice(0, 3).map((n) => `<li class="flex gap-2"><span class="text-brand">•</span><span class="truncate">${esc(n)}</span></li>`).join("")}</ul></div>` : ""}
           <div id="st-opts" class="mt-4 space-y-2.5">
             <label class="flex cursor-pointer items-center gap-2.5 text-[13.5px] text-fg/85 select-none">
               <input id="opt-desktop" type="checkbox" checked class="size-4 cursor-pointer accent-[#a78bfa]">
@@ -182,6 +187,7 @@ views.setup = {
     this.steps = s.steps || [];
     this.mode = setupMode(s);
     this.renderSteps();
+    if ($("#st-news")) $("#st-facts").hidden = true;       // al actualizar interesan más las novedades
     if (s.autoStart) {                 // actualizacion lanzada por la app: empezar sola
       $("#opt-desktop").checked = !!s.desktopExists || !s.installed;
       $("#opt-open").checked = true;
@@ -220,7 +226,7 @@ views.setup = {
   },
   live(on) {
     $("#st-live").hidden = !on;
-    $("#st-facts").hidden = on;
+    $("#st-facts").hidden = on || this.mode === "update" && !!$("#st-news");
     clearInterval(this._timer);
     if (on) { this.t0 = Date.now(); this.tick(); this._timer = setInterval(() => this.tick(), 1000); }
   },
@@ -282,6 +288,7 @@ views.setup = {
       if (p.phase === "installing") {
         btn.disabled = true; btn.innerHTML = spin() + (this.mode === "update" ? " Actualizando…" : " Instalando…");
         title.textContent = "Preparando la instalación…";
+        $("#st-open-old")?.remove();
         desc.textContent = "No cierres esta ventana. Tarda menos de un minuto.";
         $("#st-stepno").textContent = `Paso 1 de ${this.steps.length}`;
         $("#st-now").textContent = "Preparando…";
@@ -304,9 +311,15 @@ views.setup = {
         }
       } else if (p.phase === "error") {
         btn.disabled = false; btn.innerHTML = ic("retry") + " Reintentar";
-        title.textContent = "No se pudo instalar";
+        title.textContent = p.keep ? "No se pudo actualizar" : "No se pudo instalar";
         $("#st-stepno").textContent = "Se detuvo en el paso " + Math.max(1, this.step + 1);
-        desc.textContent = "Revisa «Detalles» para ver qué pasó y vuelve a intentarlo.";
+        desc.textContent = p.keep ? "Tu versión anterior sigue funcionando y tus datos están intactos."
+          : "Revisa «Detalles» para ver qué pasó y vuelve a intentarlo.";
+        if (p.keep) {
+          const log = $("#st-log-open"), old = log.cloneNode(true);
+          old.id = "st-open-old"; old.innerHTML = ic("arrow") + " Abrir la anterior"; old.onclick = () => call("open_app");
+          if (!$("#st-open-old")) log.after(old);
+        }
         setAlert($("#st-alert"), "error", p.error || "Error desconocido");
         $("#st-alert").classList.add("mt-4");
       }

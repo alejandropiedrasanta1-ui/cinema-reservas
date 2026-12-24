@@ -5,8 +5,8 @@ import webbrowser
 
 from PySide6.QtCore import QPointF, QRectF, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPen, QRadialGradient
-from PySide6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QLineEdit, QPushButton,
-                               QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QApplication, QLabel, QLineEdit, QPushButton,
+                               QWidget)
 
 import license_core as lic
 from ui_common import (APP_TITLE, Frameless, GradientButton, RoundWinButton, font, paint_bokeh)

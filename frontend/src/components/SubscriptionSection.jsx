@@ -36,21 +36,21 @@ function StatusBadge({ subscription }) {
 
   if (isLifetime) {
     return (
-      <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gradient-to-r from-amber-400 to-orange-500 text-white text-[11px] font-bold uppercase tracking-wider shadow-lg">
+      <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-linear-to-r from-amber-400 to-orange-500 text-white text-[11px] font-bold uppercase tracking-wider shadow-lg">
         <Crown size={12} /> Para siempre
       </div>
     );
   }
   if (isMonthly) {
     return (
-      <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gradient-to-r from-indigo-500 to-purple-600 text-white text-[11px] font-bold uppercase tracking-wider shadow-lg">
+      <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-linear-to-r from-indigo-500 to-purple-600 text-white text-[11px] font-bold uppercase tracking-wider shadow-lg">
         <Zap size={12} /> Mensual activa
       </div>
     );
   }
   if (isTrial) {
     return (
-      <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gradient-to-r from-emerald-400 to-teal-500 text-white text-[11px] font-bold uppercase tracking-wider shadow-lg">
+      <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-linear-to-r from-emerald-400 to-teal-500 text-white text-[11px] font-bold uppercase tracking-wider shadow-lg">
         <Sparkles size={12} /> Prueba gratis
       </div>
     );
@@ -64,7 +64,7 @@ function StatusBadge({ subscription }) {
 
 function CountdownTile({ label, value }) {
   return (
-    <div className="flex flex-col items-center px-3 py-2 rounded-2xl bg-white/70 backdrop-blur border border-white/70 shadow-sm min-w-[62px]">
+    <div className="flex flex-col items-center px-3 py-2 rounded-2xl bg-white/70 backdrop-blur-sm border border-white/70 shadow-xs min-w-[62px]">
       <div className="text-2xl font-black text-slate-900 tabular-nums" style={{ fontFamily: "Cabinet Grotesk, sans-serif" }}>
         {String(value).padStart(2, "0")}
       </div>
@@ -136,7 +136,7 @@ function PlanCard({
       <div className="relative z-10 flex flex-col h-full text-white">
         {/* Badges */}
         <div className="flex items-center justify-between mb-3">
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/25 backdrop-blur text-[10px] font-black uppercase tracking-widest">
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/25 backdrop-blur-sm text-[10px] font-black uppercase tracking-widest">
             {variant === "lifetime" ? <InfinityIcon size={11} /> : <Sparkles size={11} />}
             {title}
           </div>
@@ -265,7 +265,7 @@ function ReferralCard({ isLifetime }) {
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4 }}
-      className="relative overflow-hidden rounded-3xl p-5 border-2 border-emerald-200/70 bg-gradient-to-br from-emerald-50 via-white to-teal-50"
+      className="relative overflow-hidden rounded-3xl p-5 border-2 border-emerald-200/70 bg-linear-to-br from-emerald-50 via-white to-teal-50"
       data-testid="referral-card"
     >
       <motion.div
@@ -286,7 +286,7 @@ function ReferralCard({ isLifetime }) {
             <motion.div
               animate={{ rotate: [0, -8, 8, 0], scale: [1, 1.08, 1] }}
               transition={{ duration: 3.5, repeat: Infinity, ease: "easeInOut" }}
-              className="w-11 h-11 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center shadow-lg"
+              className="w-11 h-11 rounded-2xl bg-linear-to-br from-emerald-500 to-teal-600 flex items-center justify-center shadow-lg"
             >
               <Gift size={20} className="text-white" />
             </motion.div>
@@ -324,7 +324,7 @@ function ReferralCard({ isLifetime }) {
 
         {/* My code + share */}
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          <div className="flex-1 min-w-[200px] flex items-center gap-2 px-3 py-2.5 rounded-2xl bg-white border border-emerald-200 shadow-sm">
+          <div className="flex-1 min-w-[200px] flex items-center gap-2 px-3 py-2.5 rounded-2xl bg-white border border-emerald-200 shadow-xs">
             <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400 shrink-0">Tu código</span>
             <span className="text-base font-black text-slate-900 tracking-[0.2em] flex-1 truncate" style={{ fontFamily: "Cabinet Grotesk, sans-serif" }} data-testid="referral-code">
               {loading ? "···" : (data?.code || "···")}
@@ -352,7 +352,7 @@ function ReferralCard({ isLifetime }) {
             onClick={handleShare}
             disabled={!data?.code}
             data-testid="referral-share-btn"
-            className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white text-xs font-bold shadow-lg hover:shadow-xl transition-all disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-2xl bg-linear-to-r from-emerald-500 to-teal-600 text-white text-xs font-bold shadow-lg hover:shadow-xl transition-all disabled:opacity-50"
           >
             <Share2 size={14} /> Compartir
           </button>
@@ -370,7 +370,7 @@ function ReferralCard({ isLifetime }) {
                 onChange={(e) => setCode(e.target.value.toUpperCase().slice(0, 12))}
                 placeholder="Ej. 8XK2QP"
                 data-testid="referral-input"
-                className="flex-1 min-w-[160px] px-3 py-2.5 rounded-2xl bg-white border border-slate-200 text-sm font-black tracking-[0.2em] text-slate-800 placeholder:text-slate-300 placeholder:font-normal placeholder:tracking-normal focus:outline-none focus:ring-2 focus:ring-emerald-400/40"
+                className="flex-1 min-w-[160px] px-3 py-2.5 rounded-2xl bg-white border border-slate-200 text-sm font-black tracking-[0.2em] text-slate-800 placeholder:text-slate-300 placeholder:font-normal placeholder:tracking-normal focus:outline-hidden focus:ring-2 focus:ring-emerald-400/40"
                 style={{ fontFamily: "Cabinet Grotesk, sans-serif" }}
               />
               <button
@@ -525,7 +525,7 @@ export default function SubscriptionSection() {
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4 }}
-          className={`relative overflow-hidden rounded-3xl p-5 bg-gradient-to-br ${summary.tint} text-white shadow-xl`}
+          className={`relative overflow-hidden rounded-3xl p-5 bg-linear-to-br ${summary.tint} text-white shadow-xl`}
         >
           <motion.div
             animate={{ scale: [1, 1.15, 1], opacity: [0.4, 0.7, 0.4] }}
@@ -537,7 +537,7 @@ export default function SubscriptionSection() {
               <motion.div
                 animate={{ rotate: [0, -6, 6, 0] }}
                 transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
-                className="w-12 h-12 rounded-2xl bg-white/25 backdrop-blur flex items-center justify-center shrink-0"
+                className="w-12 h-12 rounded-2xl bg-white/25 backdrop-blur-sm flex items-center justify-center shrink-0"
               >
                 <SummaryIcon size={22} className="text-white" />
               </motion.div>
@@ -552,7 +552,7 @@ export default function SubscriptionSection() {
               <LiveCountdown endIso={subscription.trial_end_at} />
             )}
             {isMonthly && subscription?.plan_expires_at && (
-              <div className="inline-flex items-center gap-2 px-3 py-2 rounded-2xl bg-white/20 backdrop-blur text-xs font-bold">
+              <div className="inline-flex items-center gap-2 px-3 py-2 rounded-2xl bg-white/20 backdrop-blur-sm text-xs font-bold">
                 <Calendar size={14} /> Renueva {formatDate(subscription.plan_expires_at)}
               </div>
             )}
@@ -597,7 +597,7 @@ export default function SubscriptionSection() {
                 priceSub="/mes"
                 subtitle="Perfecto para probarlo con calma."
                 features={monthlyFeatures}
-                gradient="bg-gradient-to-br from-indigo-600 via-indigo-500 to-purple-600"
+                gradient="bg-linear-to-br from-indigo-600 via-indigo-500 to-purple-600"
                 popular={false}
                 active={false}
                 containerId="sub-section-paypal-monthly"
@@ -612,7 +612,7 @@ export default function SubscriptionSection() {
               priceSub="una sola vez"
               subtitle={isMonthly ? "Cambia a permanente y olvídate de renovar." : "Un solo pago, para siempre tuyo."}
               features={lifetimeFeatures}
-              gradient="bg-gradient-to-br from-amber-500 via-orange-500 to-rose-500"
+              gradient="bg-linear-to-br from-amber-500 via-orange-500 to-rose-500"
               popular={true}
               active={false}
               containerId="sub-section-paypal-lifetime"
@@ -628,7 +628,7 @@ export default function SubscriptionSection() {
             initial={{ opacity: 0, scale: 0.96 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.4 }}
-            className="relative overflow-hidden rounded-3xl p-6 text-center border-2 border-amber-300 bg-gradient-to-br from-amber-50 via-white to-orange-50"
+            className="relative overflow-hidden rounded-3xl p-6 text-center border-2 border-amber-300 bg-linear-to-br from-amber-50 via-white to-orange-50"
           >
             <motion.div
               animate={{ rotate: 360 }}
@@ -637,7 +637,7 @@ export default function SubscriptionSection() {
               style={{ backgroundImage: "radial-gradient(circle at 30% 30%, #f59e0b 0%, transparent 40%), radial-gradient(circle at 70% 70%, #f97316 0%, transparent 40%)" }}
             />
             <div className="relative z-10">
-              <div className="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center shadow-lg">
+              <div className="w-14 h-14 mx-auto rounded-2xl bg-linear-to-br from-amber-400 to-orange-500 flex items-center justify-center shadow-lg">
                 <Crown size={28} className="text-white" />
               </div>
               <h3 className="mt-3 text-lg font-black text-slate-900" style={{ fontFamily: "Cabinet Grotesk, sans-serif" }}>

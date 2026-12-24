@@ -2,7 +2,7 @@
 
 `build.ps1` genera `CinemaReservas-<versión>-Setup.exe` en `INSTALADOR`.
 Requiere: `py -m pip install PySide6 pyinstaller pywebview` y
-`python-embed\python-3.12.10-embed-amd64.zip`. Node.js es opcional (recompila `ui_web\app.css`).
+`python-embed\python-3.14.11-embed-amd64.zip`. Node.js es opcional (recompila `ui_web\app.css`).
 `build.ps1` elige solo el Python que tenga esas librerías (el `py` por defecto puede ser una versión nueva sin ellas).
 
 ## Interfaz

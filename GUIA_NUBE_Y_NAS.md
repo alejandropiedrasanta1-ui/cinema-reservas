@@ -41,6 +41,29 @@ Con las dos encendidas, la PC funciona aunque no haya internet y se pone al día
 vuelve; lo que hagas en el celular llega a la PC en menos de un minuto (y al revés).
 Si solo dejas **En la nube**, la PC trabaja directo en Atlas y necesita internet.
 
+## 2b. Conectar otra computadora (para que otra persona vea lo mismo)
+
+La app trae estos pasos en **Base de datos → Usar la app en otro equipo**.
+
+1. En tu PC, ya conectada a la nube (paso 2): **Base de datos → Usar la app en otro equipo →
+   Copiar dirección para la otra PC**. Si la app tiene contraseña, te la pide.
+2. Mándale esa dirección a la otra persona. Lleva la clave de la base: quien la tenga puede ver y
+   cambiar todo.
+3. En la otra computadora: instala Cinema Reservas y actívala con la misma licencia (2 equipos).
+4. Ahí: **Base de datos → En la nube**, pega la dirección → **Conectar**. Deja **En esta PC** encendido.
+5. En menos de un minuto aparecen reservas, socios, paquetes, impuesto, mensaje y apariencia. Si tu
+   app tiene contraseña, esa computadora también la pide.
+
+- Al unirse mandan los ajustes de la nube: la PC recién instalada no reemplaza los tuyos.
+  **Las dos PC deben tener la versión 1.21.7 o más nueva** (antes sí podía pasar).
+- Las dos personas pueden ver y editar. Si cambian la misma reserva, queda el cambio más reciente.
+- Las imágenes que vienen del programa *Comprobantes* se guardan solo en la PC donde está instalado;
+  las que subes desde Cinema Reservas sí se ven en las dos.
+
+**Sin crear cuentas:** en **Ajustes → Seguridad** pon una contraseña y enciende *Abrir la app desde el
+celular*. Esa dirección también abre en el navegador de otra computadora, mientras tu PC esté
+encendida con la app abierta. Cambia cada vez que reinicias la app.
+
 ## 3. Publicar la app en Render
 
 1. Entra a <https://render.com> → **Get Started** → entra con tu cuenta de **GitHub**.
@@ -54,7 +77,7 @@ Si solo dejas **En la nube**, la PC trabaja directo en Atlas y necesita internet
 > Root Directory `app_servidor` · Build `pip install -r requirements.txt` ·
 > Start `uvicorn app:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips="*"` ·
 > Instance type **Free** · Variables: `MONGO_URL` (tu dirección de Atlas), `CR_NUBE` = `1`,
-> `PYTHON_VERSION` = `3.12.10`.
+> `PYTHON_VERSION` = `3.14.11`.
 
 ## 4. En el celular
 

@@ -19,7 +19,7 @@ function DecoRocket() {
         <Sparkles key={i} size={i % 2 ? 14 : 18} className="absolute text-amber-400 upd-twinkle" style={{ left: x, top: y, animationDelay: `${d}s` }} />
       ))}
       <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 upd-rocket">
-        <div className="w-24 h-24 rounded-[2rem] flex items-center justify-center text-white shadow-2xl"
+        <div className="w-24 h-24 rounded-4xl flex items-center justify-center text-white shadow-2xl"
           style={{ background: "linear-gradient(135deg,#8b5cf6,#ec4899)", boxShadow: "0 20px 40px -12px rgba(139,92,246,.6)" }}>
           <Rocket size={44} strokeWidth={1.8} />
         </div>

@@ -6,7 +6,7 @@ import { CalendarDays, Clock, CreditCard, TrendingUp, Plus, ArrowRight, BarChart
 import { motion, AnimatePresence } from "framer-motion";
 import { useSettings, STATUS_COLOR_CLASSES } from "@/context/SettingsContext";
 import ReservationForm from "@/components/ReservationForm";
-import { getEventConfig } from "@/lib/eventConfig";
+import { getEventConfig, getEventTypeName } from "@/lib/eventConfig";
 import MonthlyEventsBanner from "@/components/MonthlyEventsBanner";
 import EventNotificationPopup from "@/components/EventNotificationPopup";
 import NextEventReminderPopup from "@/components/NextEventReminderPopup";
@@ -41,7 +41,7 @@ function StatCard({ icon: Icon, label, value, sub, gradient }) {
         <div className="relative w-10 h-10">
           <motion.div
             whileHover={{ rotate: [0, -10, 10, 0], scale: 1.12, transition: { duration: 0.45 } }}
-            className="relative w-10 h-10 rounded-2xl flex items-center justify-center shadow-sm"
+            className="relative w-10 h-10 rounded-2xl flex items-center justify-center shadow-xs"
             style={{ background: gradient }}
           >
             <Icon size={16} strokeWidth={1.5} className="text-white" />
@@ -309,7 +309,7 @@ export default function Dashboard() {
             <div className="relative flex items-center gap-3 px-5 py-3.5 text-white">
               {/* Campana: aviso real de urgencia → pulso CSS (solo opacidad) cuando el evento es HOY */}
               <div
-                className={`w-11 h-11 rounded-xl bg-white/25 flex items-center justify-center flex-shrink-0 ${isEventToday ? "animate-pulse" : ""}`}
+                className={`w-11 h-11 rounded-xl bg-white/25 flex items-center justify-center shrink-0 ${isEventToday ? "animate-pulse" : ""}`}
               >
                 <Bell size={19} strokeWidth={2.5} />
               </div>
@@ -322,15 +322,15 @@ export default function Dashboard() {
                       : (language === "es" ? `Recordatorio · Evento en ${daysToNext} días` : `Reminder · Event in ${daysToNext} days`)}
                 </p>
                 <p className="text-sm sm:text-base font-black truncate leading-tight">
-                  {language === "es" ? "Oye, tienes un evento" : "Hey, you have an event"} · {nextEvent.event_type} · {nextEvent.client_name}
+                  {language === "es" ? "Oye, tienes un evento" : "Hey, you have an event"} · {getEventTypeName(nextEvent.event_type)} · {nextEvent.client_name}
                   {nextEvent.event_time ? ` · ${nextEvent.event_time}` : ""}
                 </p>
               </div>
-              <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/25 text-[11px] font-black flex-shrink-0">
+              <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/25 text-[11px] font-black shrink-0">
                 {NextIcon ? <NextIcon size={12} strokeWidth={2.4} /> : <CalendarDays size={12} />}
                 {nextEvent.venue || formatDate(nextEvent.event_date)}
               </div>
-              <div className="flex flex-col items-center px-3 py-1.5 rounded-xl bg-white/25 text-white flex-shrink-0 min-w-[62px]">
+              <div className="flex flex-col items-center px-3 py-1.5 rounded-xl bg-white/25 text-white shrink-0 min-w-[62px]">
                 <span className="text-[9px] font-black uppercase tracking-widest opacity-90 leading-none">
                   {language === "es" ? "Faltan" : "In"}
                 </span>
@@ -343,7 +343,7 @@ export default function Dashboard() {
                   </span>
                 )}
               </div>
-              <ArrowRight size={17} className="flex-shrink-0 opacity-90" />
+              <ArrowRight size={17} className="shrink-0 opacity-90" />
             </div>
           </motion.div>
         )}
@@ -457,7 +457,7 @@ export default function Dashboard() {
                         <EvIcon size={22} style={{ color: cfg.fg }} strokeWidth={1.8} />
                       </div>
                       <div>
-                        <p className="text-2xl font-black leading-none" style={{ fontFamily: "Cabinet Grotesk, sans-serif", color: cfg.fg }}>{r.event_type || "Evento"}</p>
+                        <p className="text-2xl font-black leading-none" style={{ fontFamily: "Cabinet Grotesk, sans-serif", color: cfg.fg }}>{getEventTypeName(r.event_type) || "Evento"}</p>
                         <p className="text-sm text-slate-500 font-semibold mt-0.5">{formatDate(r.event_date)}</p>
                       </div>
                     </div>
@@ -514,29 +514,29 @@ export default function Dashboard() {
                   testId={`recent-row-${r.id}`}
                 >
                   <motion.div initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 + Math.min(idx, 6) * 0.04, duration: 0.2 }}
-                    className="flex items-center gap-5 px-6 py-5 cursor-pointer transition-colors hover:bg-white/[0.35]">
+                    className="flex items-center gap-5 px-6 py-5 cursor-pointer transition-colors hover:bg-white/35">
                   <div className="flex items-center gap-3 w-[30%] min-w-0">
-                    <div className="w-11 h-11 rounded-2xl flex items-center justify-center flex-shrink-0" style={{ background: cfg.fg + "18" }}>
+                    <div className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0" style={{ background: cfg.fg + "18" }}>
                       <EvIcon size={20} style={{ color: cfg.fg }} strokeWidth={1.8} />
                     </div>
-                    <p className="text-2xl font-black truncate leading-none" style={{ fontFamily: "Cabinet Grotesk, sans-serif", color: cfg.fg }}>{r.event_type || "Evento"}</p>
+                    <p className="text-2xl font-black truncate leading-none" style={{ fontFamily: "Cabinet Grotesk, sans-serif", color: cfg.fg }}>{getEventTypeName(r.event_type) || "Evento"}</p>
                   </div>
                   <div className="flex items-center gap-2.5 flex-1 min-w-0">
                     {firstPartner ? (
                       <>
-                        <Camera size={14} className="text-slate-400 flex-shrink-0" />
+                        <Camera size={14} className="text-slate-400 shrink-0" />
                         <span className="text-base font-bold text-slate-700 truncate">{firstPartner.socio.name}</span>
-                        {firstPartner.payment > 0 && <span className={`text-base font-black flex-shrink-0 ${isPaid ? "text-emerald-600" : "text-amber-600"}`}>{formatCurrency(firstPartner.payment)}</span>}
-                        <span className={`text-xs font-black px-2.5 py-1 rounded-full flex-shrink-0 ${isPaid ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}>{isPaid ? "Pagado" : "Pendiente"}</span>
-                        {partners.length > 1 && <span className="text-xs font-bold text-slate-400 flex-shrink-0">+{partners.length - 1}</span>}
+                        {firstPartner.payment > 0 && <span className={`text-base font-black shrink-0 ${isPaid ? "text-emerald-600" : "text-amber-600"}`}>{formatCurrency(firstPartner.payment)}</span>}
+                        <span className={`text-xs font-black px-2.5 py-1 rounded-full shrink-0 ${isPaid ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}>{isPaid ? "Pagado" : "Pendiente"}</span>
+                        {partners.length > 1 && <span className="text-xs font-bold text-slate-400 shrink-0">+{partners.length - 1}</span>}
                       </>
                     ) : (
-                      <><User size={14} className="text-slate-300 flex-shrink-0" /><span className="text-sm text-slate-300 font-medium">Sin fotógrafo</span></>
+                      <><User size={14} className="text-slate-300 shrink-0" /><span className="text-sm text-slate-300 font-medium">Sin fotógrafo</span></>
                     )}
                   </div>
-                  <div className="flex items-center gap-3 flex-shrink-0">
+                  <div className="flex items-center gap-3 shrink-0">
                     {r.package_type ? (
-                      <span className={`text-xs font-black px-3 py-1.5 rounded-full flex-shrink-0 ${r.package_type === "Completo" ? "bg-amber-100 text-amber-700" : r.package_type === "Intermedio" ? "bg-indigo-100 text-indigo-700" : "bg-slate-100 text-slate-600"}`}>{r.package_type}</span>
+                      <span className={`text-xs font-black px-3 py-1.5 rounded-full shrink-0 ${r.package_type === "Completo" ? "bg-amber-100 text-amber-700" : r.package_type === "Intermedio" ? "bg-indigo-100 text-indigo-700" : "bg-slate-100 text-slate-600"}`}>{r.package_type}</span>
                     ) : <span className="text-sm text-slate-300 font-medium">Sin paquete</span>}
                     <span className="text-base font-bold text-slate-500 whitespace-nowrap">{formatDate(r.event_date)}</span>
                     <span className={`text-xs px-3 py-1.5 rounded-full border font-bold whitespace-nowrap ${statusColors[r.status] || FALLBACK_COLOR}`}>{tr.statuses[r.status] || r.status}</span>
@@ -567,13 +567,13 @@ export default function Dashboard() {
                   testId={`recent-row-${r.id}`}
                 >
                   <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: Math.min(idx, 6) * 0.04, duration: 0.2 }}
-                    className="flex items-center gap-3 px-3 py-2 rounded-xl cursor-pointer transition-colors hover:bg-white/[0.5]">
-                  <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: cfg.fg }} />
-                  <span className="text-sm font-black flex-1 truncate" style={{ color: cfg.fg }}>{r.event_type}</span>
+                    className="flex items-center gap-3 px-3 py-2 rounded-xl cursor-pointer transition-colors hover:bg-white/50">
+                  <div className="w-2 h-2 rounded-full shrink-0" style={{ background: cfg.fg }} />
+                  <span className="text-sm font-black flex-1 truncate" style={{ color: cfg.fg }}>{getEventTypeName(r.event_type)}</span>
                   {firstPartner && <span className="text-xs text-slate-500 truncate max-w-[100px]">{firstPartner.socio.name} · <span className={isPaid ? "text-emerald-600" : "text-amber-600"}>{formatCurrency(firstPartner.payment)}</span></span>}
-                  {r.total_amount > 0 && <span className="text-xs font-bold text-slate-700 flex-shrink-0">{formatCurrency(r.total_amount)}</span>}
-                  <span className="text-xs text-slate-400 flex-shrink-0">{formatDate(r.event_date)}</span>
-                  <span className={`text-[9px] px-2 py-0.5 rounded-full border font-bold flex-shrink-0 ${statusColors[r.status] || FALLBACK_COLOR}`}>{tr.statuses[r.status] || r.status}</span>
+                  {r.total_amount > 0 && <span className="text-xs font-bold text-slate-700 shrink-0">{formatCurrency(r.total_amount)}</span>}
+                  <span className="text-xs text-slate-400 shrink-0">{formatDate(r.event_date)}</span>
+                  <span className={`text-[9px] px-2 py-0.5 rounded-full border font-bold shrink-0 ${statusColors[r.status] || FALLBACK_COLOR}`}>{tr.statuses[r.status] || r.status}</span>
                   </motion.div>
                 </EventHoverCard>
               );
@@ -601,18 +601,18 @@ export default function Dashboard() {
                   testId={`recent-row-${r.id}`}
                 >
                   <motion.div initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: Math.min(idx, 6) * 0.04, duration: 0.2 }}
-                    className="flex items-stretch cursor-pointer transition-colors overflow-hidden hover:bg-white/[0.35]">
-                  <div className="w-1.5 flex-shrink-0" style={{ background: cfg.fg }} />
+                    className="flex items-stretch cursor-pointer transition-colors overflow-hidden hover:bg-white/35">
+                  <div className="w-1.5 shrink-0" style={{ background: cfg.fg }} />
                   <div className="flex items-center gap-5 px-5 py-4 flex-1">
-                    <p className="text-xl font-black w-[28%] min-w-0 truncate" style={{ fontFamily: "Cabinet Grotesk, sans-serif", color: cfg.fg }}>{r.event_type || "Evento"}</p>
+                    <p className="text-xl font-black w-[28%] min-w-0 truncate" style={{ fontFamily: "Cabinet Grotesk, sans-serif", color: cfg.fg }}>{getEventTypeName(r.event_type) || "Evento"}</p>
                     <div className="flex items-center gap-2.5 flex-1 min-w-0">
                       {firstPartner ? (
-                        <><Camera size={13} className="text-slate-400 flex-shrink-0" /><span className="text-sm font-bold text-slate-700 truncate">{firstPartner.socio.name}</span>
-                        {firstPartner.payment > 0 && <span className={`text-sm font-black flex-shrink-0 ${isPaid ? "text-emerald-600" : "text-amber-600"}`}>{formatCurrency(firstPartner.payment)}</span>}
-                        <span className={`text-[9px] font-black px-2 py-0.5 rounded-full flex-shrink-0 ${isPaid ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}>{isPaid ? "Pagado" : "Pendiente"}</span></>
+                        <><Camera size={13} className="text-slate-400 shrink-0" /><span className="text-sm font-bold text-slate-700 truncate">{firstPartner.socio.name}</span>
+                        {firstPartner.payment > 0 && <span className={`text-sm font-black shrink-0 ${isPaid ? "text-emerald-600" : "text-amber-600"}`}>{formatCurrency(firstPartner.payment)}</span>}
+                        <span className={`text-[9px] font-black px-2 py-0.5 rounded-full shrink-0 ${isPaid ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}>{isPaid ? "Pagado" : "Pendiente"}</span></>
                       ) : <span className="text-sm text-slate-300">Sin fotógrafo</span>}
                     </div>
-                    <div className="flex items-center gap-3 flex-shrink-0">
+                    <div className="flex items-center gap-3 shrink-0">
                       {r.total_amount > 0 && <span className="text-sm font-black text-slate-800">{formatCurrency(r.total_amount)}</span>}
                       <span className="text-sm font-bold text-slate-500">{formatDate(r.event_date)}</span>
                       <span className={`text-xs px-2.5 py-1 rounded-full border font-bold ${statusColors[r.status] || FALLBACK_COLOR}`}>{tr.statuses[r.status] || r.status}</span>
@@ -656,7 +656,7 @@ export default function Dashboard() {
               let urgencyLabel = "";
               let urgencyClass = "bg-slate-100 text-slate-500";
               let UrgencyIcon = Clock;
-              if (isToday) { urgencyLabel = language==="es"?"¡HOY!":"TODAY!"; urgencyClass="bg-gradient-to-r from-rose-500 to-red-500 text-white shadow-md"; UrgencyIcon = Flame; }
+              if (isToday) { urgencyLabel = language==="es"?"¡HOY!":"TODAY!"; urgencyClass="bg-linear-to-r from-rose-500 to-red-500 text-white shadow-md"; UrgencyIcon = Flame; }
               else if (isTomorrow) { urgencyLabel = language==="es"?"Mañana":"Tomorrow"; urgencyClass="bg-amber-100 text-amber-700 border border-amber-200"; UrgencyIcon = Zap; }
               else if (isSoon) { urgencyLabel = language==="es"?`En ${daysUntil}d`:`In ${daysUntil}d`; urgencyClass="bg-indigo-100 text-indigo-700 border border-indigo-200"; UrgencyIcon = Sparkles; }
               else if (daysUntil !== null && daysUntil > 7) { urgencyLabel = language==="es"?`En ${daysUntil}d`:`In ${daysUntil}d`; urgencyClass="bg-slate-100 text-slate-500 border border-slate-200"; }
@@ -690,13 +690,13 @@ export default function Dashboard() {
                   {/* Distintivo si es HOY */}
                   {isToday && (
                     <div className="absolute -top-2 -right-2 z-10">
-                      <div className="w-8 h-8 rounded-full bg-gradient-to-br from-rose-500 to-red-500 shadow-lg flex items-center justify-center border-2 border-white">
+                      <div className="w-8 h-8 rounded-full bg-linear-to-br from-rose-500 to-red-500 shadow-lg flex items-center justify-center border-2 border-white">
                         <Flame size={14} className="text-white" strokeWidth={2.5} />
                       </div>
                     </div>
                   )}
 
-                  <div className="relative bg-white/60 border border-white/70 group-hover:border-white/90 rounded-3xl px-4 py-4 shadow-sm group-hover:shadow-xl transition-all duration-300 overflow-hidden">
+                  <div className="relative bg-white/60 border border-white/70 group-hover:border-white/90 rounded-3xl px-4 py-4 shadow-xs group-hover:shadow-xl transition-all duration-300 overflow-hidden">
                     {/* Barra lateral coloreada del tipo */}
                     <motion.div
                       className="absolute left-0 top-0 bottom-0 w-1"
@@ -711,7 +711,7 @@ export default function Dashboard() {
                       <motion.div
                         whileHover={{ rotate: [0, -6, 6, 0], scale: 1.06 }}
                         transition={{ duration: 0.5 }}
-                        className="relative flex-shrink-0"
+                        className="relative shrink-0"
                       >
                         <div
                           className="relative w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-2xl flex flex-col items-center justify-center shadow-md"
@@ -746,7 +746,7 @@ export default function Dashboard() {
                           <motion.div
                             whileHover={{ rotate: [0, -10, 10, 0] }}
                             transition={{ duration: 0.4 }}
-                            className="w-7 h-7 rounded-xl flex items-center justify-center flex-shrink-0 shadow-sm"
+                            className="w-7 h-7 rounded-xl flex items-center justify-center shrink-0 shadow-xs"
                             style={{ background: cfg.fg + "1f" }}
                           >
                             <EvIcon size={14} style={{ color: cfg.fg }} strokeWidth={2.2} />
@@ -755,7 +755,7 @@ export default function Dashboard() {
                             className="text-lg sm:text-xl font-black truncate leading-tight"
                             style={{ fontFamily: "Cabinet Grotesk, sans-serif", color: cfg.fg }}
                           >
-                            {r.event_type || "Evento"}
+                            {getEventTypeName(r.event_type) || "Evento"}
                           </p>
                           {urgencyLabel && (
                             <motion.span
@@ -785,7 +785,7 @@ export default function Dashboard() {
                             <>
                               <span className="text-slate-300">·</span>
                               <span className="flex items-center gap-1 font-medium truncate max-w-[180px]">
-                                <MapPin size={10} className="text-slate-400 flex-shrink-0" strokeWidth={2.2} />
+                                <MapPin size={10} className="text-slate-400 shrink-0" strokeWidth={2.2} />
                                 {r.venue}
                               </span>
                             </>
@@ -827,7 +827,7 @@ export default function Dashboard() {
                       </div>
 
                       {/* ── DERECHA: monto + progreso + status ── */}
-                      <div className="hidden md:flex flex-col items-end gap-1.5 flex-shrink-0 min-w-[160px]">
+                      <div className="hidden md:flex flex-col items-end gap-1.5 shrink-0 min-w-[160px]">
                         <motion.span
                           initial={{ opacity: 0, scale: 0.96 }}
                           animate={{ opacity: 1, scale: 1 }}
@@ -858,7 +858,7 @@ export default function Dashboard() {
                       </div>
 
                       {/* Flecha CTA hover */}
-                      <div className="flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
+                      <div className="shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
                         <div
                           className="w-8 h-8 rounded-full flex items-center justify-center shadow-md"
                           style={{ background: cfg.fg }}
@@ -949,7 +949,7 @@ export default function Dashboard() {
 
               {/* Segmented filter: Mes / Todos */}
               <div
-                className="flex items-center gap-1 p-1 rounded-full bg-white/70 border border-slate-200/70 shadow-sm"
+                className="flex items-center gap-1 p-1 rounded-full bg-white/70 border border-slate-200/70 shadow-xs"
                 data-testid="event-types-filter"
               >
                 {[

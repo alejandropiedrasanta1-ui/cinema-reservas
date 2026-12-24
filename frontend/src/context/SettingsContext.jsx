@@ -945,7 +945,7 @@ export function SettingsProvider({ children }) {
       } catch {}
       syncReadyRef.current = true;
     })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, []);
 
   // Al cerrar la ventana con un cambio de apariencia aún sin enviar: se envía en ese momento
@@ -961,7 +961,7 @@ export function SettingsProvider({ children }) {
     window.addEventListener("pagehide", flush);
     window.addEventListener("beforeunload", flush);
     return () => { window.removeEventListener("pagehide", flush); window.removeEventListener("beforeunload", flush); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, []);
 
   // Auto-push local appearance changes to the cloud (debounced)
@@ -980,7 +980,7 @@ export function SettingsProvider({ children }) {
       }
     }, 700);
     return () => clearTimeout(pushTimerRef.current);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [theme, preset, animations, radius, pdfTheme, darkMode, fontScale, bgIntensity, sidebarCompact, dateFormat, fontFamily, cardStyle, animSpeed, shadowDepth, pageWidth, btnCorner, scrollbar, customBgEnabled, bgColor1, bgColor2, customAccent, saturation, hoverEffect, glassBlur, layoutDensity, pageTransition, iconSize, sidebarStyle, bgImage, advancedStyle, customLabels, customStatuses, reservationFormDesign, socioFormDesign, swapNameEventType, formFieldsVisibility, socioFieldsVisibility, dashboardWidgets, dashboardRecentStyle, islandMargins, eventConfigs, logoUrl, pdfLogoUrl, logoSize, usePdfLogo, useCustomPdfLogo, logoHidden, navConfig]);
 
   // ── App security (password lock + page protection) ─────────────────────────
@@ -1020,7 +1020,7 @@ export function SettingsProvider({ children }) {
     const onSecUpdate = () => refreshSecurity();
     window.addEventListener("cp:security-updated", onSecUpdate);
     return () => window.removeEventListener("cp:security-updated", onSecUpdate);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, []);
 
   const unlockApp = () => { sessionStorage.setItem("cp_app_unlocked", "true"); setAppLocked(false); };
@@ -1147,6 +1147,15 @@ export function SettingsProvider({ children }) {
     return new Intl.NumberFormat(cur.locale, { style: "currency", currency: cur.code, maximumFractionDigits: 0 });
   }, [currency]);
   const formatCurrency = useCallback((n) => currencyFormatter.format(n || 0), [currencyFormatter]);
+  // Cantidad exacta: muestra los centavos cuando los hay (con impuesto casi siempre los hay)
+  const centsFormatter = useMemo(() => {
+    const cur = CURRENCIES.find(c => c.code === currency) || CURRENCIES[0];
+    return new Intl.NumberFormat(cur.locale, { style: "currency", currency: cur.code, minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }, [currency]);
+  const formatMoney = useCallback((n) => {
+    const v = Math.round((n || 0) * 100) / 100;
+    return (Number.isInteger(v) ? currencyFormatter : centsFormatter).format(v);
+  }, [currencyFormatter, centsFormatter]);
 
   const currencyInfo = CURRENCIES.find(c => c.code === currency) || CURRENCIES[0];
   const currencySymbol = currencyInfo.symbol;
@@ -1155,7 +1164,7 @@ export function SettingsProvider({ children }) {
   // objeto nuevo en cada render y hacía redibujar TODA la app). Las funciones change* solo
   // usan estado incluido en las dependencias, así que nunca quedan desfasadas.
   const value = useMemo(() => ({
-      language, currency, theme, tr, formatCurrency, currencyInfo, currencySymbol,
+      language, currency, theme, tr, formatCurrency, formatMoney, currencyInfo, currencySymbol,
       changeLanguage, changeCurrency, changeTheme,
       preset, animations, radius, pdfTheme,
       changePreset, changeAnimations, changeRadius, changePdfTheme,
@@ -1216,7 +1225,7 @@ export function SettingsProvider({ children }) {
       security, appLocked, unlockApp, refreshSecurity,
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }), [
-      language, currency, theme, tr, formatCurrency, currencyInfo, preset, animations, radius, pdfTheme,
+      language, currency, theme, tr, formatCurrency, formatMoney, currencyInfo, preset, animations, radius, pdfTheme,
       darkMode, fontScale, bgIntensity, cinematic, cinematicPattern, sidebarCompact, dateFormat,
       fontFamily, cardStyle, animSpeed, shadowDepth, pageWidth, btnCorner, scrollbar,
       customBgEnabled, bgColor1, bgColor2, customAccent, saturation, hoverEffect,

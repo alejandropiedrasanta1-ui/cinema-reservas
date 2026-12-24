@@ -227,6 +227,7 @@ export const getDataLocation    = () => api.get("/storage/location").then(r => r
 // ¿Dónde se guardan los datos? (en esta PC, en la nube o en las dos a la vez)
 export const getStorageModes = () => api.get("/storage/modes").then(r => r.data);
 export const setStorageModes = (data) => api.post("/storage/modes", data, { timeout: 120000 }).then(r => r.data);
+export const shareStorageUrl = (password) => api.post("/storage/share", { password }).then(r => r.data);
 export const syncStorageNow = () => api.post("/storage/sync-now", null, { timeout: 120000 }).then(r => r.data);
 export const chooseDataFolder   = () => api.post("/storage/choose-folder", null, { timeout: 0 }).then(r => r.data);
 export const setDataLocation    = (dir, mode) => api.post("/storage/location", { dir, mode }).then(r => r.data);
@@ -336,7 +337,10 @@ export const applyUpdateAndRestart = () => api.post("/updates/apply-and-restart"
 export const runDiagnostic = () => api.get("/diagnostic").then(r => r.data);
 export const fixDiagnosticIssue = (id) => api.post("/diagnostic/fix", { id }).then(r => r.data);
 export const fixAllDiagnosticIssues = () => api.post("/diagnostic/fix-all").then(r => r.data);
-export const checkGithubUpdates = () => api.get("/github/check-updates").then(r => r.data);
+export const checkGithubUpdates = (refresh = false) => api.get("/github/check-updates", { params: refresh ? { refresh: true } : undefined }).then(r => r.data);
+export const downloadUpdate = () => api.post("/updates/download").then(r => r.data);
+export const cancelUpdate = () => api.post("/updates/cancel").then(r => r.data);
+export const installUpdate = () => api.post("/updates/install", null, { timeout: 120000 }).then(r => r.data);
 export const applyGithubUpdate = (force = true) => api.post("/github/apply-update", { force }, { timeout: 600000 }).then(r => r.data);
 export const getUpdateProgress = () => api.get("/github/update-progress").then(r => r.data);
 

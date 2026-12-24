@@ -1,17 +1,23 @@
-"""Instalador de Cinema Reservas (PySide6). Todo incluido, sin internet, sin admin.
+"""Instalador de Cinema Reservas. Todo incluido, sin internet, sin admin.
+
+Seguro ante fallos: la versión nueva se extrae y se prueba en _nuevo\\ con la app todavía abierta;
+solo entonces se cierra la app y se cambian las carpetas (instantáneo). Si algo falla, la versión
+anterior queda como estaba. Ver instalacion.py.
 
 Payload (junto al exe, en _MEIPASS/payload):
-  runtime.zip  -> Python 3.12 embebido + dependencias ya instaladas
+  runtime.zip  -> Python embebido + dependencias ya instaladas
   app.zip      -> servidor + frontend (carpeta SISTEMA sin datos)
-  launcher.exe -> CinemaProductions.exe (activacion de licencia + arranque)
+  launcher.zip -> CinemaProductions.exe + _lanzador\\ (activacion de licencia + arranque)
   version.txt, icono.ico
 """
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import traceback
@@ -20,26 +26,25 @@ import zipfile
 from pathlib import Path
 
 from PySide6.QtCore import QRectF, Qt, QThread, QTimer, Signal
-from PySide6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPixmap
+from PySide6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPixmap
 from PySide6.QtWidgets import (QApplication, QLabel, QPlainTextEdit, QPushButton, QWidget)
 
-from ui_common import (APP_TITLE, Frameless, GradientButton, RoundWinButton, font, paint_bokeh,
+import instalacion as inst
+from ui_common import (Frameless, GradientButton, RoundWinButton, font, paint_bokeh,
                        res_path)
 
 NO_WINDOW = 0x08000000
 EXE_NAME = "CinemaProductions.exe"
 UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\CinemaReservas"
-SERVER_MODULES = ("app", "license_core", "notificador", "ssl_bootstrap", "sync_comprobantes")
-DATA_KEEP = ["cinema_data.json", "ubicacion_datos.json", "backups", "uploads", ".env", "themes", "logs",
-             "server_log.txt", "error_log.txt"]
+SERVER_MODULES = ("app", "actualizador", "license_core", "notificador", "ssl_bootstrap", "sync_comprobantes")
 
 STEPS = [
-    "Carpetas (en tu usuario, sin admin)",
+    "Preparar (en tu usuario, sin admin)",
     "Programa Cinema Reservas",
-    "Python y dependencias (motor)",
-    "Base de datos local",
-    "Acceso directo y desinstalador",
-    "Precalentar el motor",
+    "Python y librerías (motor)",
+    "Probar la versión nueva",
+    "Guardar tus datos e instalar",
+    "Accesos directos y desinstalador",
 ]
 W, H = 900, 640
 TEAL, BRONZE = "#14808a", "#a97a4c"
@@ -58,7 +63,14 @@ def _version() -> str:
         return "1.0.0"
 
 
-LAUNCHER_DIR = "_lanzador"          # librerias del lanzador (junto a CinemaProductions.exe)
+def _news() -> list[str]:
+    """Novedades de esta versión (las escribe build.ps1 desde NOVEDADES.md)."""
+    try:
+        return json.loads(res_path("payload/novedades.json").read_text(encoding="utf-8"))[:4]
+    except (OSError, ValueError):
+        return []
+
+
 RELEASES_URL = "https://github.com/alejandropiedrasanta1-ui/cinema-reservas"
 
 
@@ -81,7 +93,7 @@ def space_needed_mb() -> int:
                 total += sum(i.file_size for i in z.infolist())
         except Exception:
             pass
-    return int(total / 1024 / 1024) + 150      # + precompilado y margen
+    return int(total / 1024 / 1024) + 150      # + precompilado y margen (se prepara aparte, junto a lo instalado)
 
 
 def free_space_mb(t: Path) -> int:
@@ -147,127 +159,129 @@ class InstallJob:
     def _set(self, frac_in_step: float, span: float):
         self.progress(min(100.0, self._base + span * frac_in_step))
 
-    def _extract(self, zf: Path, dest: Path, span: float, skip_existing=()):
-        with zipfile.ZipFile(zf) as z:
-            names = z.namelist()
-            total = len(names) or 1
-            for i, n in enumerate(names):
-                top = n.split("/", 1)[0]
-                out = dest / n
-                if top in skip_existing and out.exists():
-                    continue
-                if n.endswith("/"):
-                    out.mkdir(parents=True, exist_ok=True)
-                else:
-                    out.parent.mkdir(parents=True, exist_ok=True)
-                    with z.open(n) as src, open(out, "wb") as dst:
-                        shutil.copyfileobj(src, dst, 1 << 20)
-                if i % 40 == 0:
-                    self._set(i / total, span)
-        self._set(1, span)
-
     def run(self):
-        t = self.target
-        pay = res_path("payload")
+        t, pay, prep = self.target, res_path("payload"), self.target / "_nuevo"
+        self.registro: list[str] = []
+        antes = installed_version(t)
+        cambio, turno = inst.Cambio(t), inst.Turno(t)
+        if not turno.tomar():
+            self._log("Ya hay otra instalación en marcha.")
+            self.finished_ok(False, "Cinema Reservas ya se está instalando en otra ventana.")
+            return
         try:
-            # 1 ─ carpetas
+            # 1 ─ preparar
             self.step(0)
             self._base = 0
-            self.log("Instalando en %s" % t)
+            self._log("Cinema Reservas %s en %s%s" % (_version(), t, " (antes %s)" % antes if antes else ""))
+            if cambio.recuperar():
+                self._log("Se recuperó una instalación anterior que quedó a medias.")
+            shutil.rmtree(prep, ignore_errors=True)
             need, free = space_needed_mb(), free_space_mb(t)
             if free and free < need:
                 raise RuntimeError("No hay espacio suficiente en el disco: se necesitan %d MB y quedan "
                                    "%d MB libres. Libera espacio y vuelve a intentarlo." % (need, free))
-            # cierra solo los procesos que corren desde la carpeta de instalacion
-            _run(["powershell", "-NoProfile", "-NonInteractive", "-Command",
-                  "$h=%s;Get-Process | Where-Object { $_.Path -and $_.Id -ne %d -and "
-                  "$_.Path.StartsWith($h,[StringComparison]::OrdinalIgnoreCase) } "
-                  "| Stop-Process -Force -ErrorAction SilentlyContinue" % (_q(str(t) + "\\"), os.getpid())])
-            time.sleep(0.6)
-            self._migrate_old(t)
-            for d in ("", "app", "python"):
-                (t / d).mkdir(parents=True, exist_ok=True)
-            self.progress(4)
+            t.mkdir(parents=True, exist_ok=True)
+            self.progress(3)
 
-            # 2 ─ programa (conserva datos del cliente)
+            # 2 ─ programa y 3 ─ motor, en _nuevo\ (la app anterior sigue intacta, incluso abierta)
             self.step(1)
-            self._base = 4
-            self.log("Copiando el programa (conservando tus datos si ya existian)…")
-            # las pantallas se reemplazan enteras (si no, cada version deja sus archivos
-            # viejos en build\assets); build\ no tiene datos del cliente
-            shutil.rmtree(t / "app" / "build", ignore_errors=True)
-            self._extract(pay / "app.zip", t / "app", 22, skip_existing=DATA_KEEP)
+            self._base = 3
+            self._log("Preparando el programa…")
+            programa = inst.extraer(pay / "app.zip", prep / "app", lambda f: self._set(f, 12))
+            self.step(2)
+            self._base = 15
+            self._log("Preparando Python y las librerías (FastAPI, uvicorn…)")
+            inst.extraer(pay / "runtime.zip", prep / "python", lambda f: self._set(f, 30))
+            self._base = 45
+            lanzador = inst.extraer(pay / "launcher.zip", prep, lambda f: self._set(f, 15))
+
+            # 4 ─ probar antes de reemplazar nada
+            self.step(3)
+            self._log("Probando la versión nueva antes de cambiar nada…")
+            py = prep / "python" / "python.exe"
+            if error := inst.probar(py, prep / "app"):
+                raise RuntimeError("La versión nueva no pasó la prueba:\n" + error)
+            self.progress(68)
+            self._log("Prueba correcta. Dejándola lista para abrir rápido…")
+            # -s/-p: las rutas quedan como en su carpeta definitiva
+            _run([str(py), "-m", "compileall", "-q", "-j", "0", "-s", str(prep), "-p", str(t),
+                  str(prep / "python" / "Lib" / "site-packages")])
+            self.progress(80)
+
+            # 5 ─ cerrar la app, copia de los datos y cambio (menos de un segundo)
+            self.step(4)
+            if not inst.cerrar_app(t, self._log):
+                raise RuntimeError("No se pudo cerrar Cinema Reservas. Ciérrala y vuelve a intentarlo.")
+            if copia := inst.copia_de_datos(t / "app"):
+                self._log("Copia de tus datos: " + copia)
+            self._log("Cambiando a la versión %s…" % _version())
+            (prep / "version.txt").write_text(_version(), encoding="utf-8")
+            if (pay / "icono.ico").exists():
+                shutil.copy2(pay / "icono.ico", prep / "icono.ico")
+            try:
+                cambio.poner(prep / "python", "python")
+                for n in programa:                       # los datos del cliente no se tocan
+                    if n not in inst.DATOS or not (t / "app" / n).exists():
+                        cambio.poner(prep / "app" / n, "app/" + n)
+                for n in [*lanzador, "icono.ico", "version.txt"]:
+                    if (prep / n).exists():
+                        cambio.poner(prep / n, n)
+            except Exception:
+                self._log("Algo falló: se devuelve la versión anterior.")
+                cambio.deshacer()
+                raise
+            cambio.confirmar()
+            self._migrate_old(t)
             # el servidor viene compilado (.pyc): quitar el codigo legible de versiones
             # anteriores y cualquier modulo puesto a mano que pudiera suplantar al original
             for mod in SERVER_MODULES:
                 if (t / "app" / (mod + ".pyc")).exists():
                     (t / "app" / (mod + ".py")).unlink(missing_ok=True)
             shutil.rmtree(t / "app" / "__pycache__", ignore_errors=True)
-            if (pay / "launcher.zip").exists():
-                # lanzador "carpeta" (exe + _lanzador\): abre al instante, sin descomprimirse
-                # en cada arranque como el de un solo archivo
-                shutil.rmtree(t / LAUNCHER_DIR, ignore_errors=True)
-                with zipfile.ZipFile(pay / "launcher.zip") as z:
-                    z.extractall(t)
-            else:
-                shutil.copy2(pay / "launcher.exe", t / EXE_NAME)
-            ico = pay / "icono.ico"
-            if ico.exists():
-                shutil.copy2(ico, t / "icono.ico")
-            (t / "version.txt").write_text(_version(), encoding="utf-8")
-
-            # 3 ─ python + dependencias
-            self.step(2)
-            self._base = 26
-            self.log("Extrayendo Python 3.12 y librerias (FastAPI, uvicorn, motor…)")
-            shutil.rmtree(t / "python", ignore_errors=True)
-            (t / "python").mkdir(parents=True, exist_ok=True)
-            self._extract(pay / "runtime.zip", t / "python", 40)
-
-            # 4 ─ base local
-            self.step(3)
-            self._base = 66
             env = t / "app" / ".env"
             if not env.exists():
                 env.write_text("# Cinema Reservas - base de datos local (sin internet).\n"
-                               "# Para usar MongoDB propio: Ajustes > Base de Datos dentro de la app.\n"
+                               "# Para usar MongoDB propio: Base de Datos dentro de la app.\n"
                                "MONGO_URL=embedded\nDB_NAME=cinema_productions\n", encoding="utf-8")
-                self.log("Base de datos local creada (modo embebido).")
-            else:
-                self.log("Se conserva tu configuracion de base de datos.")
             for d in ("backups", "uploads", "logs"):
                 (t / "app" / d).mkdir(exist_ok=True)
-            self.progress(70)
+            inst.quitar_fallo(t / "app")
+            self.progress(92)
 
-            # 5 ─ accesos directos + desinstalador
-            self.step(4)
-            self.log("Creando accesos directos y registrando el desinstalador…")
-            if not os.environ.get("CP_INSTALL_DIR"):
-                self._shortcuts(t)
-                self._register(t)
-            self.progress(80)
-
-            # 6 ─ precalentar
+            # 6 ─ accesos directos + desinstalador (si fallan, el programa ya quedó instalado)
             self.step(5)
-            self._base = 80
-            self.log("Verificando el motor y precompilando (primer arranque mas rapido)…")
-            py = t / "python" / "python.exe"
-            r = _run([str(py), "-c",
-                      "import fastapi,uvicorn,motor,pymongo,pydantic,httpx,openpyxl,certifi,cryptography,"
-                      "mongomock_motor,resend,pyzipper,multipart,dotenv,ssl_bootstrap;print('motor OK')"],
-                     cwd=str(t / "app"))
-            if r.returncode != 0:
-                raise RuntimeError("El motor no arranco:\n" + (r.stderr or r.stdout)[-800:])
-            self.log(r.stdout.strip())
-            self.progress(88)
-            _run([str(py), "-m", "compileall", "-q", "-j", "0", str(t / "app"),
-                  str(t / "python" / "Lib" / "site-packages")], cwd=str(t / "app"))
+            if not os.environ.get("CP_INSTALL_DIR"):
+                self._log("Creando accesos directos y registrando el desinstalador…")
+                try:
+                    self._shortcuts(t)
+                    self._register(t)
+                except OSError as e:
+                    self._log("Aviso: no se pudieron crear todos los accesos (%s)" % e)
             self.progress(100)
-            self.log("Listo.")
+            self._log("Listo.")
+            turno.soltar()                               # antes de abrir la app recién instalada
             self.finished_ok(True, "")
         except Exception as e:
-            self.log(traceback.format_exc())
+            self._log(traceback.format_exc())
+            if antes:
+                inst.anotar_fallo(t / "app", str(e)[:400], self.registro)
+            turno.soltar()
             self.finished_ok(False, str(e))
+        finally:
+            shutil.rmtree(prep, ignore_errors=True)
+            self._guardar_registro()
+
+    def _log(self, texto: str) -> None:
+        self.registro.append(time.strftime("%H:%M:%S ") + texto)
+        self.log(texto)
+
+    def _guardar_registro(self) -> None:
+        """Para soporte: %TEMP%\\CinemaReservas-instalador.log"""
+        try:
+            (Path(tempfile.gettempdir()) / "CinemaReservas-instalador.log").write_text(
+                "\n".join(self.registro), encoding="utf-8")
+        except OSError:
+            pass
 
     # ── helpers de Windows ────────────────────────────────────────
     def _migrate_old(self, t: Path):
@@ -384,6 +398,7 @@ class SetupApi:
                 "installed": installed_version(self._target),
                 "needMB": space_needed_mb(), "freeMB": free_space_mb(self._target),
                 # --auto: lo abre la propia app al actualizarse; empieza sin pedir clic
+                "news": _news(),
                 "autoStart": "--auto" in sys.argv, "desktopExists": desktop_shortcut_exists()}
 
     def install(self, options=None):
@@ -395,8 +410,9 @@ class SetupApi:
 
         def done(ok: bool, err: str):
             self._busy = False
+            keep = bool(not ok and installed_version(self._target))     # la versión anterior sigue sana
             w.push(phase="done" if ok else "error", error=(err or "")[:400],
-                   autoOpen=bool(ok and opts.get("open")))
+                   autoOpen=bool(ok and opts.get("open")), keep=keep)
             if ok and opts.get("open"):
                 threading.Timer(1.6, self.open_app).start()   # "Abrir al terminar"
 

@@ -225,7 +225,7 @@ export default function Layout({ children }) {
 
                   {/* Icono en tile de vidrio con color de acento (glassmorphism) */}
                   <motion.span
-                    className="nav-tile relative flex-shrink-0 flex items-center justify-center"
+                    className="nav-tile relative shrink-0 flex items-center justify-center"
                     style={{
                       "--tile": tile,
                       width: compact ? 38 : 34,
@@ -304,7 +304,7 @@ export default function Layout({ children }) {
                 >
                   {({ isActive }) => (
                     <>
-                      <span className="nav-tile flex items-center justify-center flex-shrink-0" style={{ "--tile": tile, width: 36, height: 36 }} data-active={isActive ? "true" : "false"}>
+                      <span className="nav-tile flex items-center justify-center shrink-0" style={{ "--tile": tile, width: 36, height: 36 }} data-active={isActive ? "true" : "false"}>
                         <Icon size={18} strokeWidth={2} />
                       </span>
                       {label}
@@ -319,7 +319,7 @@ export default function Layout({ children }) {
       </AnimatePresence>
 
       <main
-        className="flex-1 min-w-0 min-h-screen transition-[margin] duration-300 md:ml-[var(--cp-main-ml)]"
+        className="flex-1 min-w-0 min-h-screen transition-[margin] duration-300 md:ml-(--cp-main-ml)"
         style={{ "--cp-main-ml": mainMarginLeft, position: "relative", zIndex: 10 }}
       >
         <div className="pt-16 md:pt-0 min-h-screen">{children}</div>

@@ -206,7 +206,7 @@ export const celebrateTutorial    = () => { fireEpic("tutorial"); };
 
 // ══════════════ Lluvia de dinero — metas alcanzadas ══════════════
 // (durationMs se mantiene por compatibilidad; la lluvia dura como máximo ~1,5 s)
-// eslint-disable-next-line no-unused-vars
+ 
 export const fireMoneyRain = (durationMs = 1500) => {
   if (motionOff() || !allow(3)) return;
   safe(() => {

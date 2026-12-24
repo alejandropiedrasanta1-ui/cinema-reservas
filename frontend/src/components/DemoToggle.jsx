@@ -38,7 +38,7 @@ export default function DemoToggle({ onChanged }) {
       {busy ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} className={on ? "text-amber-500" : "text-slate-400"} />}
       {on ? "Demo activo" : "Activar demo"}
       <span className={`relative w-10 h-6 rounded-full transition-colors ${on ? "bg-amber-500" : "bg-slate-300"}`}>
-        <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${on ? "left-[18px]" : "left-0.5"}`} />
+        <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow-sm transition-all ${on ? "left-[18px]" : "left-0.5"}`} />
       </span>
     </button>
   );

@@ -35,7 +35,7 @@ function DecoSync() {
         </div>
       </div>
       {label && (
-        <span className="text-[11px] font-black px-3 py-1 rounded-full bg-white/80 text-slate-700 flex items-center gap-1.5 shadow-sm">
+        <span className="text-[11px] font-black px-3 py-1 rounded-full bg-white/80 text-slate-700 flex items-center gap-1.5 shadow-xs">
           {both || m?.cloud ? <Check size={12} className="text-emerald-600" /> : null}{label}
         </span>
       )}

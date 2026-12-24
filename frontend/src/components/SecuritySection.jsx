@@ -133,7 +133,7 @@ export function SecuritySection({ children }) {
     } finally { setRemoving(false); }
   };
 
-  const inputCls = "w-full bg-white/70 border border-white/80 rounded-xl px-3 py-2.5 text-sm text-slate-800 placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-300 transition-all";
+  const inputCls = "w-full bg-white/70 border border-white/80 rounded-xl px-3 py-2.5 text-sm text-slate-800 placeholder-slate-300 focus:outline-hidden focus:ring-2 focus:ring-indigo-300 transition-all";
 
   return (
     <Section

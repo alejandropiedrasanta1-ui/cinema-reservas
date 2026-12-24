@@ -30,7 +30,7 @@ export default function EventHoverCard({
       title={isPast ? (language === "es" ? "Este evento ya pasó" : "This event is over") : undefined}
     >
       {isPast && (
-        <span className="absolute -top-2 left-4 z-10 text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-700 text-white shadow-sm pointer-events-none">
+        <span className="absolute -top-2 left-4 z-10 text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-700 text-white shadow-xs pointer-events-none">
           {language === "es" ? "Ya pasó" : "Past"}
         </span>
       )}

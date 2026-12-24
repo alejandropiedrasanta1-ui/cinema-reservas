@@ -69,7 +69,7 @@ export default function ComprobantesCard() {
             onClick={() => run("switch", on ? "/comprobantes/desconectar" : "/comprobantes/conectar", {},
               on ? "Desconectado de Comprobantes" : "Conectado: Reservas y Comprobantes ya están iguales")}
             className={`relative w-[52px] h-[30px] rounded-full transition-colors shrink-0 disabled:opacity-60 ${on ? "bg-white/95" : "bg-white/40"}`}>
-            <span className={`absolute top-[3px] w-6 h-6 rounded-full shadow transition-all flex items-center justify-center ${on ? "left-[25px] bg-orange-500" : "left-[3px] bg-white"}`}>
+            <span className={`absolute top-[3px] w-6 h-6 rounded-full shadow-sm transition-all flex items-center justify-center ${on ? "left-[25px] bg-orange-500" : "left-[3px] bg-white"}`}>
               {busy === "switch" && <Loader2 size={12} className="animate-spin text-white" />}
             </span>
           </button>
@@ -81,7 +81,7 @@ export default function ComprobantesCard() {
       <div className="p-4 space-y-3">
         <p className={`text-xs font-bold flex items-start gap-1.5 ${status.c}`}>
           {!found || st.error ? <AlertTriangle size={13} className="shrink-0 mt-px" /> : on ? <Check size={13} className="shrink-0 mt-px" /> : null}
-          <span className="min-w-0 break-words">{status.t}</span>
+          <span className="min-w-0 wrap-break-word">{status.t}</span>
         </p>
 
         {found && (
@@ -115,7 +115,7 @@ export default function ComprobantesCard() {
             }}>
               <div className="flex gap-2">
                 <input value={path} onChange={(e) => setPath(e.target.value)} autoFocus placeholder="Ruta de historial.db o su carpeta"
-                  className="flex-1 min-w-0 bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-orange-300" />
+                  className="flex-1 min-w-0 bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-orange-300" />
                 <button type="submit" disabled={busy === "path"} className="shrink-0 px-3 rounded-xl btn-primary text-white text-xs font-bold disabled:opacity-60">
                   {busy === "path" ? <Loader2 size={13} className="animate-spin" /> : "Guardar"}
                 </button>

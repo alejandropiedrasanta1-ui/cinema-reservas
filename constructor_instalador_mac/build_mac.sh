@@ -24,7 +24,7 @@ rm -rf _app_src && mkdir -p _app_src
 import py_compile, sys
 from pathlib import Path
 src, out = Path(sys.argv[1]), Path(sys.argv[2])
-for n in ("app", "notificador", "sync_comprobantes"):
+for n in ("app", "actualizador", "notificador", "sync_comprobantes"):
     py_compile.compile(str(src / (n + ".py")), cfile=str(out / (n + ".pyc")), dfile=n + ".py", doraise=True,
                        invalidation_mode=py_compile.PycInvalidationMode.UNCHECKED_HASH)
 print("servidor compilado a .pyc")
@@ -40,7 +40,7 @@ echo "[1/4] Empaquetando app + servidor + Python (PyInstaller)…"
   --collect-submodules uvicorn --collect-submodules mongomock_motor --collect-submodules motor \
   --collect-submodules pymongo --collect-submodules dns --collect-data certifi --collect-data tzdata \
   --add-data "$SRV/build:build" --add-data "$SRV/themes:themes" --add-data "$SRV/version.txt:." \
-  --add-data "_app_src/app.pyc:app_src" --add-data "_app_src/notificador.pyc:app_src" \
+  --add-data "_app_src/app.pyc:app_src" --add-data "_app_src/actualizador.pyc:app_src" --add-data "_app_src/notificador.pyc:app_src" \
   --add-data "_app_src/sync_comprobantes.pyc:app_src" --add-data "$SRV/comprobantes_ui.js:." \
   --add-data "$SRV/version.json:." --add-data "$UI/icono.ico:." --add-data "$SRV/build/logo.png:." \
   --exclude-module tkinter --exclude-module matplotlib --exclude-module numpy \

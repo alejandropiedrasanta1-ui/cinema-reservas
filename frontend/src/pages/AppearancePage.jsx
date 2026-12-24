@@ -25,8 +25,8 @@ const stagger = { hidden: { opacity: 0 }, show: { opacity: 1, transition: { dura
 function Toggle({ value, onChange, testId }) {
   return (
     <button onClick={() => onChange(!value)} data-testid={testId}
-      className={`w-12 h-6 rounded-full transition-all duration-300 relative flex-shrink-0 ${value ? "btn-primary" : "bg-slate-200"}`}>
-      <span className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow-sm transition-all duration-300 ${value ? "left-[26px]" : "left-0.5"}`} />
+      className={`w-12 h-6 rounded-full transition-all duration-300 relative shrink-0 ${value ? "btn-primary" : "bg-slate-200"}`}>
+      <span className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow-xs transition-all duration-300 ${value ? "left-[26px]" : "left-0.5"}`} />
     </button>
   );
 }
@@ -50,9 +50,9 @@ function OptionRow({ label, options, current, onChange, testPrefix, cols = 4, de
         {options.map(o => (
           <motion.button key={o.id} whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}
             data-testid={`${testPrefix}-${o.id}`} onClick={() => onChange(o.id)}
-            className={`flex flex-col items-center py-2.5 px-1 rounded-2xl border-2 transition-all gap-1.5 ${current === o.id ? "border-[var(--t-from)] bg-white/80" : "border-slate-200/70 bg-white/40 hover:bg-white/60"}`}>
+            className={`flex flex-col items-center py-2.5 px-1 rounded-2xl border-2 transition-all gap-1.5 ${current === o.id ? "border-(--t-from) bg-white/80" : "border-slate-200/70 bg-white/40 hover:bg-white/60"}`}>
             {o.preview && <div className="flex items-center justify-center">{o.preview}</div>}
-            <span className={`text-[9px] font-bold text-center leading-tight ${current === o.id ? "text-[var(--t-from)]" : "text-slate-500"}`}>{o.label}</span>
+            <span className={`text-[9px] font-bold text-center leading-tight ${current === o.id ? "text-(--t-from)" : "text-slate-500"}`}>{o.label}</span>
             {o.hint && <span className="text-[8px] text-slate-400 text-center leading-tight">{o.hint}</span>}
           </motion.button>
         ))}
@@ -95,7 +95,7 @@ function StyleSlider({ label, value, min, max, step = 1, onChange, unit = "", te
               value={inputVal}
               onChange={handleInputChange}
               data-testid={`${testId}-input`}
-              className="w-10 text-xs font-bold text-slate-700 bg-transparent focus:outline-none text-right"
+              className="w-10 text-xs font-bold text-slate-700 bg-transparent focus:outline-hidden text-right"
             />
             {unit && <span className="text-[9px] text-slate-400">{unit}</span>}
           </div>
@@ -268,7 +268,7 @@ export default function AppearancePage() {
         </div>
 
         <div className="relative z-10 flex items-center gap-5">
-          <div className="relative flex-shrink-0">
+          <div className="relative shrink-0">
             {/* Halo de color (quieto) */}
             <div
               className="absolute inset-0 rounded-full blur-2xl opacity-70"
@@ -357,7 +357,7 @@ export default function AppearancePage() {
               <p className="text-xs font-black text-slate-600 mb-2">{es ? "Color hex personalizado" : "Custom Hex Color"}</p>
               <div className="flex items-center gap-2 sm:gap-3">
                 <input type="color" value={accentColorInput || "#6366f1"} onChange={e => setAccentColorInput(e.target.value)} className="w-10 h-10 rounded-xl cursor-pointer border-2 border-slate-200/60 bg-transparent" />
-                <input type="text" value={accentColorInput} onChange={e => setAccentColorInput(e.target.value)} placeholder="#6366f1" maxLength={7} className="flex-1 min-w-0 w-full bg-white/60 border border-slate-200/80 rounded-xl px-3 py-2 text-sm font-mono text-slate-800 placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-300" />
+                <input type="text" value={accentColorInput} onChange={e => setAccentColorInput(e.target.value)} placeholder="#6366f1" maxLength={7} className="flex-1 min-w-0 w-full bg-white/60 border border-slate-200/80 rounded-xl px-3 py-2 text-sm font-mono text-slate-800 placeholder-slate-300 focus:outline-hidden focus:ring-2 focus:ring-indigo-300" />
                 <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }} onClick={() => { changeCustomAccent(accentColorInput); toast({ title: "Color aplicado ✓" }); }} data-testid="custom-accent-apply" className="shrink-0 px-4 py-2 rounded-xl btn-primary text-white text-xs font-bold">{es ? "Aplicar" : "Apply"}</motion.button>
                 {customAccent && <button onClick={() => { changeCustomAccent(""); setAccentColorInput(""); toast({ title: "Color restablecido" }); }} className="px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition-colors">Reset</button>}
               </div>
@@ -405,7 +405,7 @@ export default function AppearancePage() {
               current={as.btnVariant || "primary"} onChange={v => cs("btnVariant", v)} cols={4}
               options={[
                 { id: "primary",  label: es ? "Relleno" : "Filled",   preview: <div className="w-12 h-4 rounded-full btn-primary" /> },
-                { id: "outline",  label: "Outline",  preview: <div className="w-12 h-4 rounded-full border-2 border-[var(--t-from)]" /> },
+                { id:"outline",  label: "Outline",  preview: <div className="w-12 h-4 rounded-full border-2 border-(--t-from)" /> },
                 { id: "ghost",    label: "Ghost",    preview: <div className="w-12 h-4 rounded-full bg-slate-100" /> },
                 { id: "gradient", label: es ? "Degradado" : "Gradient",  preview: <div className="w-12 h-4 rounded-full" style={{ background: "linear-gradient(90deg,var(--t-from),var(--t-to))" }} /> },
               ]} />
@@ -545,11 +545,11 @@ export default function AppearancePage() {
                 { id:"off",     label: es ? "Apagada" : "Off",       hint: es ? "Sin fondo" : "None",
                   preview: <div className="w-14 h-9 rounded-lg bg-slate-100 flex items-center justify-center"><div className="w-4 h-px bg-slate-300" /></div> },
                 { id:"subtle",  label: es ? "Sutil" : "Subtle",      hint: es ? "Muy tenue" : "Faint",
-                  preview: <div className="w-14 h-9 rounded-lg bg-slate-100 relative overflow-hidden"><div className="absolute right-1.5 bottom-1 w-3.5 h-3.5 rounded-full border border-[var(--t-from)]/30" /></div> },
+                  preview: <div className="w-14 h-9 rounded-lg bg-slate-100 relative overflow-hidden"><div className="absolute right-1.5 bottom-1 w-3.5 h-3.5 rounded-full border border-(--t-from)/30" /></div> },
                 { id:"normal",  label: "Normal",                     hint: es ? "Equilibrada" : "Balanced",
-                  preview: <div className="w-14 h-9 rounded-lg bg-slate-100 relative overflow-hidden"><div className="absolute right-1 bottom-1 w-4 h-4 rounded-full border-2 border-[var(--t-from)]/50" /><div className="absolute left-1.5 top-1.5 w-2.5 h-2.5 rounded-full border border-[var(--t-to)]/50" /></div> },
+                  preview: <div className="w-14 h-9 rounded-lg bg-slate-100 relative overflow-hidden"><div className="absolute right-1 bottom-1 w-4 h-4 rounded-full border-2 border-(--t-from)/50" /><div className="absolute left-1.5 top-1.5 w-2.5 h-2.5 rounded-full border border-(--t-to)/50" /></div> },
                 { id:"intense", label: es ? "Intensa" : "Intense",   hint: es ? "Cine total" : "Full cinema",
-                  preview: <div className="w-14 h-9 rounded-lg bg-slate-100 relative overflow-hidden"><div className="absolute right-1 bottom-0.5 w-5 h-5 rounded-full border-2 border-[var(--t-from)]/70" /><div className="absolute left-1 top-1 w-3 h-3 rounded-full border-2 border-[var(--t-to)]/70" /><div className="absolute left-1/2 -top-1 w-2 h-8 bg-white/60 blur-[2px] -rotate-12" /></div> },
+                  preview: <div className="w-14 h-9 rounded-lg bg-slate-100 relative overflow-hidden"><div className="absolute right-1 bottom-0.5 w-5 h-5 rounded-full border-2 border-(--t-from)/70" /><div className="absolute left-1 top-1 w-3 h-3 rounded-full border-2 border-(--t-to)/70" /><div className="absolute left-1/2 -top-1 w-2 h-8 bg-white/60 blur-[2px] -rotate-12" /></div> },
               ]} />
 
             {cinematic !== "off" && (
@@ -678,12 +678,12 @@ export default function AppearancePage() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.2 }}
-                className="rounded-3xl border border-[var(--t-from)]/25 p-4 sm:p-5 space-y-5 mt-1 overflow-hidden relative"
+                className="rounded-3xl border border-(--t-from)/25 p-4 sm:p-5 space-y-5 mt-1 overflow-hidden relative"
                 style={{ background: "linear-gradient(135deg, rgba(255,255,255,0.7), rgba(255,255,255,0.45))" }}
                 data-testid="island-panel"
               >
                 <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-2xl flex items-center justify-center flex-shrink-0 shadow-lg"
+                  <div className="w-9 h-9 rounded-2xl flex items-center justify-center shrink-0 shadow-lg"
                     style={{ background: "linear-gradient(135deg,var(--t-from),var(--t-to))", boxShadow: "0 8px 20px var(--t-shadow)" }}>
                     <LayoutGrid size={16} className="text-white" strokeWidth={2.2} />
                   </div>
@@ -698,14 +698,14 @@ export default function AppearancePage() {
                   <motion.button whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}
                     onClick={() => { ["top","bottom","side","radius","gap"].forEach(k => changeIslandMargins(k, k === "radius" ? 28 : k === "gap" ? 6 : 14)); toast({ title: es ? "Isla restablecida" : "Island reset" }); }}
                     data-testid="island-reset-all"
-                    className="ml-auto flex items-center gap-1 text-[10px] font-bold text-slate-400 hover:text-[var(--t-from)] transition-colors flex-shrink-0 bg-white/70 px-2.5 py-1 rounded-full border border-white/80"
+                    className="ml-auto flex items-center gap-1 text-[10px] font-bold text-slate-400 hover:text-(--t-from) transition-colors shrink-0 bg-white/70 px-2.5 py-1 rounded-full border border-white/80"
                     title={es ? "Restablecer isla" : "Reset island"}>
                     <RotateCcw size={11} /> {es ? "Restablecer" : "Reset"}
                   </motion.button>
                 </div>
 
                 {/* ── Live preview ── */}
-                <div className="relative w-full rounded-2xl bg-gradient-to-br from-slate-100 to-slate-200/60 border border-white/70 overflow-hidden"
+                <div className="relative w-full rounded-2xl bg-linear-to-br from-slate-100 to-slate-200/60 border border-white/70 overflow-hidden"
                   style={{ height: previewH }} data-testid="island-preview">
                   <span className="absolute top-2 left-3 text-[8px] font-black uppercase tracking-widest text-slate-400">
                     {es ? "Vista previa" : "Preview"}
@@ -788,7 +788,7 @@ export default function AppearancePage() {
                     <motion.button key={p.id} whileHover={{ scale: 1.05, y: -1 }} whileTap={{ scale: 0.96 }}
                       onClick={() => { Object.entries(p.v).forEach(([k, val]) => changeIslandMargins(k, val)); toast({ title: `${es ? "Isla" : "Island"}: ${p.label}` }); }}
                       data-testid={`island-preset-${p.id}`}
-                      className="px-3 py-1.5 rounded-full text-[11px] font-bold bg-white/70 border border-white/80 text-slate-600 hover:text-[var(--t-from)] hover:border-[var(--t-from)]/40 transition-colors">
+                      className="px-3 py-1.5 rounded-full text-[11px] font-bold bg-white/70 border border-white/80 text-slate-600 hover:text-(--t-from) hover:border-(--t-from)/40 transition-colors">
                       {p.label}
                     </motion.button>
                   ))}
@@ -806,9 +806,9 @@ export default function AppearancePage() {
               current={as.navActiveStyle || "background"} onChange={v => cs("navActiveStyle", v)} cols={4}
               options={[
                 { id:"background",  label:es?"Fondo":"Background",  preview: <div className="w-10 h-4 rounded-xl btn-primary" /> },
-                { id:"border-left", label:es?"Borde":"Border",      preview: <div className="w-10 h-4 rounded bg-slate-100 border-l-2 border-[var(--t-from)]" /> },
+                { id:"border-left", label:es?"Borde":"Border",      preview: <div className="w-10 h-4 rounded bg-slate-100 border-l-2 border-(--t-from)" /> },
                 { id:"dot",         label:"Dot",                    preview: <div className="flex items-center gap-1 w-10"><div className="w-2 h-2 rounded-full btn-primary" /><div className="flex-1 h-4 rounded bg-slate-100" /></div> },
-                { id:"underline",   label:es?"Subrayado":"Underline",preview: <div className="w-10 h-4 rounded bg-slate-100 border-b-2 border-[var(--t-from)]" /> },
+                { id:"underline",   label:es?"Subrayado":"Underline",preview: <div className="w-10 h-4 rounded bg-slate-100 border-b-2 border-(--t-from)" /> },
               ]} />
 
             <OptionRow label={es ? "Barra de desplazamiento" : "Scrollbar"} testPrefix="scrollbar" current={scrollbar} onChange={changeScrollbar} cols={3}
@@ -905,7 +905,7 @@ export default function AppearancePage() {
                       <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">{es?"Nombre":"Name"}</p>
                       <input type="text" value={typeNameEdit} onChange={e=>{setTypeNameEdit(e.target.value);updateEventTypeConfig(activeEventType,{name:e.target.value||undefined});}}
                         placeholder={activeEventType} data-testid={`event-type-name-input-${activeEventType?.replace(/\s+/g,"-").toLowerCase()}`}
-                        className="w-full px-3 py-2 rounded-xl bg-white/70 border border-white/60 text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 placeholder-slate-300" />
+                        className="w-full px-3 py-2 rounded-xl bg-white/70 border border-white/60 text-sm font-bold text-slate-800 focus:outline-hidden focus:ring-2 placeholder-slate-300" />
                     </div>
                     <div>
                       <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2.5">{es?"Color":"Color"}</p>
@@ -917,7 +917,7 @@ export default function AppearancePage() {
                               data-testid={`color-swatch-${color.replace("#","")}`} title={color}
                               className="w-full aspect-square rounded-lg transition-all relative"
                               style={{background:color,boxShadow:isSel?`0 0 0 2px white, 0 0 0 4px ${color}`:`0 2px 4px ${color}55`,transform:isSel?"scale(1.15)":undefined}}>
-                              {isSel&&<div className="absolute inset-0 flex items-center justify-center"><CheckCircle size={10} className="text-white drop-shadow" /></div>}
+                              {isSel&&<div className="absolute inset-0 flex items-center justify-center"><CheckCircle size={10} className="text-white drop-shadow-sm" /></div>}
                             </motion.button>
                           );
                         })}
@@ -1078,7 +1078,7 @@ const RECENT_STYLES = [
       <div className="space-y-1.5 pointer-events-none">
         {["Boda","Quinceañera"].map((t,i) => (
           <div key={i} className="flex items-center gap-2 bg-white/70 rounded-xl px-3 py-2">
-            <div className="w-5 h-5 rounded-lg bg-rose-100 flex-shrink-0"/>
+            <div className="w-5 h-5 rounded-lg bg-rose-100 shrink-0"/>
             <span className="text-xs font-black text-rose-500 flex-1">{t}</span>
             <span className="text-[10px] text-emerald-600 font-bold">Q 5,000</span>
             <span className="text-[10px] text-slate-400">15/06</span>
@@ -1096,7 +1096,7 @@ const RECENT_STYLES = [
       <div className="space-y-1.5 pointer-events-none">
         {[{t:"Boda",p:"Completo"},{t:"XV Años",p:"Básico"}].map(({t,p},i) => (
           <div key={i} className="flex items-center gap-2 bg-white/70 rounded-xl px-3 py-2">
-            <div className="w-5 h-5 rounded-lg bg-rose-100 flex-shrink-0"/>
+            <div className="w-5 h-5 rounded-lg bg-rose-100 shrink-0"/>
             <span className="text-xs font-black text-rose-500 flex-1">{t}</span>
             <span className="text-[9px] font-black px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-700">{p}</span>
             <span className="text-[10px] text-slate-400">15/06</span>
@@ -1114,7 +1114,7 @@ const RECENT_STYLES = [
       <div className="space-y-1.5 pointer-events-none">
         {["Boda","XV Años"].map((t,i) => (
           <div key={i} className="bg-white/70 rounded-xl px-3 py-2.5 border border-white/60 flex items-center gap-2.5">
-            <div className="w-7 h-7 rounded-lg bg-rose-100 flex-shrink-0"/>
+            <div className="w-7 h-7 rounded-lg bg-rose-100 shrink-0"/>
             <div className="flex-1">
               <p className="text-xs font-black text-rose-500">{t}</p>
               <p className="text-[9px] text-slate-400">Q 5,000 · 15 Jun</p>
@@ -1133,7 +1133,7 @@ const RECENT_STYLES = [
       <div className="space-y-1 pointer-events-none">
         {["Boda","Quinceañera","Graduación","Corporativo"].map((t,i) => (
           <div key={i} className="flex items-center gap-1.5 px-2 py-1 bg-white/60 rounded-lg">
-            <div className="w-1.5 h-1.5 rounded-full bg-rose-400 flex-shrink-0"/>
+            <div className="w-1.5 h-1.5 rounded-full bg-rose-400 shrink-0"/>
             <span className="text-[10px] font-bold text-slate-700 flex-1 truncate">{t}</span>
             <span className="text-[9px] text-slate-400">15/06</span>
           </div>
@@ -1280,8 +1280,8 @@ function DashboardWidgetsSection({ es, dashboardWidgets, changeDashboardWidgets,
             <button type="button"
               onClick={() => { handleToggle(w.id); toast({ title: `${w.label}: ${!w.enabled ? (es ? "activada ✓" : "enabled ✓") : (es ? "desactivada" : "disabled")}` }); }}
               data-testid={`dash-widget-toggle-${w.id}`}
-              className={`relative w-10 h-5 rounded-full transition-all flex-shrink-0 ${w.enabled ? "btn-primary" : "bg-slate-200"}`}>
-              <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-all ${w.enabled ? "left-[22px]" : "left-0.5"}`} />
+              className={`relative w-10 h-5 rounded-full transition-all shrink-0 ${w.enabled ? "btn-primary" : "bg-slate-200"}`}>
+              <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow-sm transition-all ${w.enabled ? "left-[22px]" : "left-0.5"}`} />
             </button>
           </div>
         ))}
@@ -1354,7 +1354,7 @@ function StatusesEditor({ es, activeStatuses, customStatuses, changeStatusLabel,
               value={s.label}
               onChange={e => changeStatusLabel(s.key, e.target.value)}
               data-testid={`status-label-${s.key}`}
-              className="flex-1 bg-transparent border-b border-slate-200/80 focus:border-[var(--t-from)] focus:outline-none text-sm font-bold text-slate-800 py-0.5 min-w-0 transition-colors"
+              className="flex-1 bg-transparent border-b border-slate-200/80 focus:border-(--t-from) focus:outline-hidden text-sm font-bold text-slate-800 py-0.5 min-w-0 transition-colors"
             />
             {/* Internal key badge */}
             <span className="text-[9px] text-slate-300 font-mono shrink-0 hidden sm:block">{s.key}</span>
@@ -1386,7 +1386,7 @@ function StatusesEditor({ es, activeStatuses, customStatuses, changeStatusLabel,
               onKeyDown={e => e.key === "Enter" && handleAdd()}
               placeholder={es ? "Nombre del estado…" : "Status name…"}
               data-testid="new-status-label-input"
-              className="w-full bg-white/70 border border-white/80 rounded-xl px-3 py-2 text-sm text-slate-800 placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-[var(--t-from)]/40 transition-all"
+              className="w-full bg-white/70 border border-white/80 rounded-xl px-3 py-2 text-sm text-slate-800 placeholder-slate-300 focus:outline-hidden focus:ring-2 focus:ring-(--t-from)/40 transition-all"
             />
           </div>
           <div className="flex items-center gap-1 bg-white/60 border border-white/80 rounded-xl px-2 py-2">
@@ -1491,7 +1491,7 @@ function SiteTitlesSection({ es, customLabels, changeCustomLabel, resetCustomLab
         {LABEL_GROUPS.map(g => (
           <button key={g.id} onClick={() => setExpandedGroup(g.id)}
             data-testid={`labels-tab-${g.id}`}
-            className={`flex-1 py-2 rounded-xl text-[11px] font-bold transition-all ${expandedGroup === g.id ? "btn-primary text-white shadow-sm" : "text-slate-500 hover:text-slate-700 hover:bg-white/50"}`}>
+            className={`flex-1 py-2 rounded-xl text-[11px] font-bold transition-all ${expandedGroup === g.id ? "btn-primary text-white shadow-xs" : "text-slate-500 hover:text-slate-700 hover:bg-white/50"}`}>
             {g.title}
           </button>
         ))}
@@ -1517,7 +1517,7 @@ function SiteTitlesSection({ es, customLabels, changeCustomLabel, resetCustomLab
                           onChange={e => changeCustomLabel(field.key, e.target.value)}
                           placeholder={field.placeholder}
                           data-testid={`label-input-${field.key.replace(".", "-")}`}
-                          className={`flex-1 bg-white/70 border rounded-xl px-3 py-2 text-sm text-slate-800 placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-[var(--t-from)]/40 transition-all ${isModified ? "border-[var(--t-from)]/40 bg-white/90" : "border-white/80"}`}
+                          className={`flex-1 bg-white/70 border rounded-xl px-3 py-2 text-sm text-slate-800 placeholder-slate-300 focus:outline-hidden focus:ring-2 focus:ring-(--t-from)/40 transition-all ${isModified ? "border-(--t-from)/40 bg-white/90" : "border-white/80"}`}
                         />
                         {isModified && (
                           <motion.button whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }}

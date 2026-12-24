@@ -32,9 +32,8 @@ from __future__ import annotations
 import ipaddress
 import os
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 from pathlib import Path
-from typing import Tuple
 
 
 def _cert_dir() -> Path:
@@ -81,7 +80,7 @@ def _generate(cert_path: Path, key_path: Path) -> None:
         x509.IPAddress(ipaddress.IPv6Address("::1")),
     ])
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     cert = (
         x509.CertificateBuilder()
         .subject_name(subject)
@@ -133,13 +132,13 @@ def _is_valid(cert_path: Path) -> bool:
         cert = x509.load_pem_x509_certificate(cert_path.read_bytes())
         not_after = cert.not_valid_after_utc if hasattr(cert, "not_valid_after_utc") else cert.not_valid_after
         if not_after.tzinfo is None:
-            not_after = not_after.replace(tzinfo=timezone.utc)
-        return not_after > datetime.now(timezone.utc) + timedelta(days=30)
+            not_after = not_after.replace(tzinfo=UTC)
+        return not_after > datetime.now(UTC) + timedelta(days=30)
     except Exception:
         return False
 
 
-def ensure_local_certificate() -> Tuple[Path, Path]:
+def ensure_local_certificate() -> tuple[Path, Path]:
     """Devuelve `(cert_path, key_path)`, generando el par si es necesario.
 
     Idempotente: en llamadas siguientes reutiliza los archivos ya cacheados.

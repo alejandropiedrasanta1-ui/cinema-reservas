@@ -5,7 +5,7 @@ import {
   ArrowLeft, X, Sparkles, User, Phone, Mail, Calendar as CalIcon, Clock, MapPin,
   Users, DollarSign, Package, StickyNote, PartyPopper, Heart, Cake, Briefcase,
   Mic2, Star, CheckCircle2, Loader2, Wallet, Tag, Pencil, RotateCcw, Zap,
-  Camera, Video, Check, AlertTriangle, Plus, Trash2, Copy, Sun, Sunrise, Moon, Sunset, ChevronLeft, ChevronRight, ChevronDown
+  Camera, Video, Check, AlertTriangle, Plus, Trash2, Sun, Sunrise, Moon, Sunset, ChevronLeft, ChevronRight, ChevronDown
 } from "lucide-react";
 import { motion, AnimatePresence, MotionConfig, animate as fmAnimate } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
@@ -13,6 +13,8 @@ import { useSettings } from "@/context/SettingsContext";
 import { getEventTypeName, getEventConfig, getEventTypeList } from "@/lib/eventConfig";
 import { celebrateReservation, celebratePayment, celebrateFullPayment } from "@/lib/celebrations";
 import { apiMsg } from "@/lib/apiMsg";
+import { addTax, getOfferSettings, splitTax, taxLabel } from "@/lib/offer";
+import { ClientMessageButtons } from "@/components/ClientMessageSection";
 
 // Tipos de evento visibles (se editan en Ajustes › Tipos de evento y paquetes). El tipo que
 // ya tiene la reserva se muestra aunque esté oculto o se haya eliminado.
@@ -50,7 +52,7 @@ const TeamRows = memo(function TeamRows({ team, socios, currencySymbol, updTeam,
               </div>
               <div className="relative flex-1 min-w-0">
                 <select value={m.socio_id} onChange={(e) => updTeam(m.key, { socio_id: e.target.value })} data-testid={`team-socio-${i}`}
-                  className="cp-rf-input w-full h-11 appearance-none rounded-xl border border-slate-200 bg-white pl-3 pr-8 text-sm text-slate-800 outline-none focus:border-violet-400 focus:ring-4 focus:ring-violet-500/10">
+                  className="cp-rf-input w-full h-11 appearance-none rounded-xl border border-slate-200 bg-white pl-3 pr-8 text-sm text-slate-800 outline-hidden focus:border-violet-400 focus:ring-4 focus:ring-violet-500/10">
                   <option value="">Elegir persona…</option>
                   {socios.filter((x) => !taken.includes(x.id)).map((x) => <option key={x.id} value={x.id}>{x.name}{x.role ? ` · ${x.role}` : ""}</option>)}
                 </select>
@@ -59,7 +61,7 @@ const TeamRows = memo(function TeamRows({ team, socios, currencySymbol, updTeam,
               <div className="w-28 sm:w-32 flex items-center gap-1 h-11 rounded-xl border border-slate-200 bg-white px-3 cp-rf-input">
                 <span className="text-xs font-black text-slate-400">{currencySymbol}</span>
                 <input type="number" min="0" step="0.01" value={m.payment} onChange={(e) => updTeam(m.key, { payment: e.target.value })}
-                  placeholder="Pago" data-testid={`team-pay-${i}`} className="w-full bg-transparent outline-none text-sm font-bold text-slate-800" />
+                  placeholder="Pago" data-testid={`team-pay-${i}`} className="w-full bg-transparent outline-hidden text-sm font-bold text-slate-800" />
               </div>
               <button type="button" onClick={() => delTeam(m.key)} aria-label="Quitar del equipo"
                 className="w-9 h-9 shrink-0 rounded-full grid place-items-center text-slate-400 hover:bg-rose-50 hover:text-rose-500 transition-colors">
@@ -89,7 +91,7 @@ const MemoRTimeField = memo(RTimeField);
 
 export default function ReservationForm({ reservation, onClose, onSaved }) {
   const { toast } = useToast();
-  const { tr, activeStatuses, formFieldsVisibility, currencySymbol, formatCurrency, currencyInfo, animations } = useSettings();
+  const { tr, activeStatuses, formFieldsVisibility, currencySymbol, formatCurrency, formatMoney, animations } = useSettings();
   const f = tr.form;
   const ff = formFieldsVisibility || {};
   const isEdit = !!reservation;
@@ -110,11 +112,15 @@ export default function ReservationForm({ reservation, onClose, onSaved }) {
 
   const [form, setForm] = useState({
     client_name: "", client_phone: "", client_email: "",
-    event_type: "Boda", event_date: "", event_time: "",
+    // el primero de tu lista (antes siempre «Boda», aunque la tuvieras oculta)
+    event_type: getEventTypeList()[0] || "Boda", event_date: "", event_time: "",
     venue: "", guests_count: "", total_amount: "",
     advance_paid: "0", status: "Reservado", notes: "",
     package_type: "",
+    // total_amount es el precio que escribes; con impuesto, lo que se guarda es precio + impuesto
+    tax_rate: 0, tax_name: "",
   });
+  const grandOf = (p) => addTax(p.total_amount, p.tax_rate);
 
   const STATUS_OPTIONS = [
     { key: "Reservado", label: "Reservado" },
@@ -129,7 +135,6 @@ export default function ReservationForm({ reservation, onClose, onSaved }) {
   const delTeam = useCallback((key) => setTeam((t) => t.filter((m) => m.key !== key)), []);
   const [locs, setLocs] = useState({ maquillaje: "", ceremonia: "", fiesta: "" });
   const [showLocs, setShowLocs] = useState(false);
-  const [copied, setCopied] = useState(false);
   const [errors, setErrors] = useState([]);   // campos obligatorios que faltaron al guardar
   const [shake, setShake] = useState(0);
   const [done, setDone] = useState(false);    // animación de «¡Reserva creada!»
@@ -163,11 +168,13 @@ export default function ReservationForm({ reservation, onClose, onSaved }) {
     event_time: r?.event_time || "",
     venue: r?.venue || "",
     guests_count: String(r?.guests_count ?? ""),
-    total_amount: String(r?.total_amount ?? ""),
+    total_amount: r?.total_amount == null ? "" : String(splitTax(r.total_amount, r.tax_rate).base),
     advance_paid: String(r?.advance_paid ?? "0"),
     status: r?.status || "Reservado",
     notes: r?.notes || "",
     package_type: r?.package_type || "",
+    tax_rate: Number(r?.tax_rate) || 0,
+    tax_name: r?.tax_name || "",
   });
 
   const isDirtyField = (field) => {
@@ -185,6 +192,7 @@ export default function ReservationForm({ reservation, onClose, onSaved }) {
     venue:        { label: "Lugar",    icon: MapPin },
     guests_count: { label: "Invitados",icon: Users },
     total_amount: { label: "Total",    icon: DollarSign },
+    tax_rate:     { label: "Impuesto", icon: DollarSign },
     advance_paid: { label: "Anticipo", icon: Wallet },
     status:       { label: "Estado",   icon: Tag },
     package_type: { label: "Paquete",  icon: Package },
@@ -240,6 +248,26 @@ export default function ReservationForm({ reservation, onClose, onSaved }) {
   }));
   const pickedPackage = packages.find((p) => p.key && p.key.toLowerCase() === (form.package_type || "").toLowerCase());
 
+  // Impuesto (Ajustes › Impuesto): si está en automático, las reservas nuevas ya lo llevan
+  const [offer, setOffer] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    getOfferSettings().then((o) => {
+      if (!alive) return;
+      setOffer(o);
+      if (!isEdit && o?.tax?.enabled) setForm((p) => (p.tax_name ? p : { ...p, tax_rate: o.tax.rate, tax_name: o.tax.name }));
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, [isEdit]);
+  const taxRate = Number(form.tax_rate) || 0;
+  // el que ya tiene la reserva manda sobre el de Ajustes (que pudo cambiar después)
+  const savedTax = isEdit && Number(reservation?.tax_rate) > 0 ? { rate: Number(reservation.tax_rate), name: reservation.tax_name } : null;
+  const taxOption = savedTax || (offer?.tax?.rate > 0 ? offer.tax : null);
+  const toggleTax = () => setForm((p) => {
+    const next = { ...p, tax_rate: Number(p.tax_rate) > 0 ? 0 : taxOption.rate, tax_name: taxOption.name || "IVA" };
+    return p.status === "Pagado" && Number(p.total_amount) ? { ...next, advance_paid: String(grandOf(next)) } : next;
+  });
+
   // Lock body scroll while modal open
   useEffect(() => {
     const prev = document.body.style.overflow;
@@ -271,7 +299,7 @@ export default function ReservationForm({ reservation, onClose, onSaved }) {
     setForm(prev => ({
       ...prev,
       total_amount: val,
-      advance_paid: prev.status === "Pagado" ? val : prev.advance_paid,
+      advance_paid: prev.status === "Pagado" ? (val === "" ? val : String(addTax(val, prev.tax_rate))) : prev.advance_paid,
     }));
   };
   const setStatus = (e) => {
@@ -280,7 +308,7 @@ export default function ReservationForm({ reservation, onClose, onSaved }) {
       ...prev,
       status: newStatus,
       advance_paid: newStatus === "Pagado"
-        ? String(prev.total_amount || prev.advance_paid)
+        ? (Number(prev.total_amount) ? String(grandOf(prev)) : prev.advance_paid)
         : prev.advance_paid,
     }));
   };
@@ -303,13 +331,15 @@ export default function ReservationForm({ reservation, onClose, onSaved }) {
     const payload = {
       ...form,
       guests_count: form.guests_count ? parseInt(form.guests_count) : null,
-      total_amount: parseFloat(form.total_amount),
+      total_amount: totalNum,
+      tax_rate: taxRate || null,
+      tax_name: taxRate ? (form.tax_name || "IVA") : null,
       advance_paid: parseFloat(form.advance_paid) || 0,
     };
     // Garantizar que "Pagado" siempre signifique pago completo (anticipo = total),
     // sin importar el orden en que se llenaron los campos.
     if (form.status === "Pagado") {
-      payload.advance_paid = parseFloat(form.total_amount) || 0;
+      payload.advance_paid = totalNum;
     }
     // Al crear: equipo de trabajo y lugares extra
     if (!isEdit) {
@@ -362,7 +392,11 @@ export default function ReservationForm({ reservation, onClose, onSaved }) {
   const noReq = (s) => String(s || "").replace(/\s*\*\s*$/, "");
 
   // Saldo
-  const totalNum = parseFloat(form.total_amount) || 0;
+  const baseNum = parseFloat(form.total_amount) || 0;
+  // editando sin tocar el precio ni el impuesto, el total guardado no se recalcula (ni un centavo)
+  const totalNum = isEdit && originalRef.current && !isDirtyField("total_amount") && !isDirtyField("tax_rate")
+    ? Number(reservation.total_amount) || 0 : addTax(baseNum, taxRate);
+  const taxNum = taxRate ? Math.round((totalNum - baseNum) * 100) / 100 : 0;
   const advNum = parseFloat(form.advance_paid) || 0;
   const balance = Math.max(0, totalNum - advNum);
   const progress = totalNum ? Math.min(100, (advNum / totalNum) * 100) : 0;
@@ -447,32 +481,12 @@ export default function ReservationForm({ reservation, onClose, onSaved }) {
   const filledMap = { client_name: !!form.client_name.trim(), event_date: !!form.event_date, total_amount: !!form.total_amount && !isNaN(Number(form.total_amount)) };
   const errOn = (k) => errors.includes(k) && !filledMap[k];
   const teamCost = team.reduce((acc, m) => acc + (m.socio_id ? (parseFloat(m.payment) || 0) : 0), 0);
-  const profit = totalNum - teamCost;
+  const profit = totalNum - taxNum - teamCost;   // el impuesto no es ganancia
   const countdown = form.event_date ? relDays(form.event_date) : "";
   const clientKey = form.client_name.trim().toLowerCase();
   const clientHist = !isEdit && clientKey.length > 2 ? others.filter((r) => (r.client_name || "").trim().toLowerCase() === clientKey) : [];
   const locCount = Object.values(locs).filter((v) => v.trim()).length;
 
-  const copyConfirm = async () => {
-    const lines = [
-      `¡Hola ${form.client_name.trim()}! Te confirmamos tu reserva:`,
-      `🎉 ${getEventTypeName(form.event_type)}${form.package_type ? ` · Paquete ${form.package_type}` : ""}`,
-      `📅 ${fechaLarga(form.event_date)}${form.event_time ? ` a las ${to12(form.event_time)}` : ""}`,
-      form.venue && `📍 ${form.venue}`,
-      `💰 Total: ${formatCurrency(totalNum)}`,
-      `✅ Anticipo: ${formatCurrency(advNum)}`,
-      `🧾 Saldo pendiente: ${formatCurrency(balance)}`,
-      "",
-      "¡Gracias por confiar en nosotros!",
-    ].filter((x) => x !== false && x !== undefined && x !== null);
-    const text = lines.join("\n");
-    try { await navigator.clipboard.writeText(text); }
-    catch {
-      const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select();
-      try { document.execCommand("copy"); } catch { /* nada */ } ta.remove();
-    }
-    setCopied(true); setTimeout(() => setCopied(false), 1800);
-  };
   const fullyPaid = totalNum > 0 && progress >= 100;
   const summaryBits = [getEventTypeName(form.event_type), form.event_date && fechaCorta(form.event_date)].filter(Boolean).join(" · ");
 
@@ -483,7 +497,7 @@ export default function ReservationForm({ reservation, onClose, onSaved }) {
         key="rf-overlay"
         initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
         transition={{ duration: 0.18 }}
-        className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto py-6 px-4 bg-slate-900/40"
+        className="fixed inset-0 z-100 flex items-start justify-center overflow-y-auto py-6 px-4 bg-slate-900/40"
         onClick={(e) => { if (e.target === e.currentTarget) closeForm(); }}
         data-testid="reservation-form"
       >
@@ -701,9 +715,26 @@ export default function ReservationForm({ reservation, onClose, onSaved }) {
               </div>
               <div className="md:sticky md:top-2 flex flex-col gap-4">
               <motion.p variants={ITEM} className="relative text-[11px] font-black uppercase tracking-wider text-slate-500 h-9 flex items-center">Pago</motion.p>
-              <RField label={noReq(f.totalAmount)} req dirty={isDirtyField("total_amount")} testId="field-total" error={errOn("total_amount")} shake={shake}>
+              <RField label={taxRate > 0 ? `Precio (sin ${form.tax_name || "impuesto"})` : noReq(f.totalAmount)} req dirty={isDirtyField("total_amount") || isDirtyField("tax_rate")} testId="field-total" error={errOn("total_amount")} shake={shake}>
                 <RInput icon={CurrencyGlyph} type="number" min="0" step="0.01" value={form.total_amount} onChange={setTotal} placeholder="5000" required data-testid="input-total" />
               </RField>
+              {(taxOption || taxRate > 0) && (
+                <div className="relative -mt-1.5 rounded-xl bg-white border border-slate-200 px-3.5 py-2.5" data-testid="tax-box">
+                  <button type="button" role="switch" aria-checked={taxRate > 0} onClick={toggleTax} data-testid="tax-toggle"
+                    className="w-full flex items-center justify-between gap-2 text-left">
+                    <span className="text-xs font-bold text-slate-600">Sumar {taxRate > 0 ? taxLabel(form.tax_name, taxRate) : taxLabel(taxOption.name, taxOption.rate)}</span>
+                    <span className={`relative w-10 h-6 shrink-0 rounded-full transition-colors ${taxRate > 0 ? "btn-primary" : "bg-slate-200"}`}>
+                      <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow-sm transition-all ${taxRate > 0 ? "left-[18px]" : "left-0.5"}`} />
+                    </span>
+                  </button>
+                  {taxRate > 0 && baseNum > 0 && (
+                    <div className="mt-2 pt-2 border-t border-slate-100 space-y-1 text-xs tabular-nums">
+                      <div className="flex justify-between text-slate-500"><span>{form.tax_name || "Impuesto"}</span><span data-testid="tax-amount">+ {formatMoney(taxNum)}</span></div>
+                      <div className="flex justify-between font-black text-slate-900"><span>Total a cobrar</span><span data-testid="tax-total">{formatMoney(totalNum)}</span></div>
+                    </div>
+                  )}
+                </div>
+              )}
               {ff.advance !== false && (
                 <motion.div variants={ITEM} className="relative">
                   <RField label={f.advancePaid} dirty={isDirtyField("advance_paid")} testId="field-advance">
@@ -750,7 +781,7 @@ export default function ReservationForm({ reservation, onClose, onSaved }) {
                   </AnimatePresence>
                 </div>
                 <p className="text-3xl font-black text-slate-900 mt-1 tabular-nums" data-testid="balance-value">
-                  <AnimatedMoney value={balance} show={totalNum > 0} format={formatCurrency} />
+                  <AnimatedMoney value={balance} show={totalNum > 0} format={formatMoney} />
                 </p>
                 <div className="mt-3 h-2 rounded-full bg-slate-100 overflow-hidden">
                   <motion.div className={`h-full rounded-full ${fullyPaid ? "cp-rf-shine" : ""}`}
@@ -766,10 +797,11 @@ export default function ReservationForm({ reservation, onClose, onSaved }) {
                   <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.12 } }} transition={{ duration: 0.2 }}
                     className="overflow-hidden" data-testid="profit-card">
                     <div className="rounded-2xl bg-white border border-slate-200 px-4 py-3 text-sm">
-                      <div className="flex justify-between text-slate-500"><span>Pagos al equipo</span><span className="tabular-nums">− {formatCurrency(teamCost)}</span></div>
+                      <div className="flex justify-between text-slate-500"><span>Pagos al equipo</span><span className="tabular-nums">− {formatMoney(teamCost)}</span></div>
+                      {taxNum > 0 && <div className="flex justify-between text-slate-500 mt-1"><span>{form.tax_name || "Impuesto"} por pagar</span><span className="tabular-nums">− {formatMoney(taxNum)}</span></div>}
                       <div className="flex justify-between font-black text-slate-900 mt-1">
                         <span>Te queda</span>
-                        <span className={`tabular-nums ${profit < 0 ? "text-rose-600" : "text-emerald-600"}`}><AnimatedMoney value={profit} show format={formatCurrency} /></span>
+                        <span className={`tabular-nums ${profit < 0 ? "text-rose-600" : "text-emerald-600"}`}><AnimatedMoney value={profit} show format={formatMoney} /></span>
                       </div>
                     </div>
                   </motion.div>
@@ -799,22 +831,10 @@ export default function ReservationForm({ reservation, onClose, onSaved }) {
               </select>
 
               {/* Lo que falta + guardar */}
-              <motion.button variants={ITEM} type="button" onClick={copyConfirm} disabled={!allReady} data-testid="copy-confirmation"
-                whileTap={{ scale: 0.97 }}
-                title={allReady ? "Copia un mensaje listo para mandar por WhatsApp" : "Llena cliente, fecha y monto primero"}
-                className="w-full h-10 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-600 hover:border-slate-400 disabled:opacity-40 flex items-center justify-center gap-1.5 transition-colors">
-                <AnimatePresence mode="wait" initial={false}>
-                  {copied ? (
-                    <motion.span key="ok" className="flex items-center gap-1.5 text-emerald-600" initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ opacity: 0 }}>
-                      <Check size={14} strokeWidth={3} /> Copiado, pégalo en WhatsApp
-                    </motion.span>
-                  ) : (
-                    <motion.span key="copy" className="flex items-center gap-1.5" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                      <Copy size={13} /> Copiar confirmación para el cliente
-                    </motion.span>
-                  )}
-                </AnimatePresence>
-              </motion.button>
+              <motion.div variants={ITEM}>
+                <ClientMessageButtons disabled={!allReady} offer={offer} includes={pickedPackage?.incluye}
+                  reservation={{ ...form, total_amount: totalNum, advance_paid: advNum, tax_rate: taxRate }} />
+              </motion.div>
 
               <motion.div variants={ITEM} className="pt-1">
                 <div className="flex flex-wrap items-center gap-1.5 mb-3" data-testid="required-checklist">
@@ -940,7 +960,7 @@ function EventTypeSlider({ value, onChange }) {
               initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0, scale: active ? 1 : 0.96 }}
               transition={{ opacity: { delay: 0.05 * idx }, x: { delay: 0.05 * idx, type: "spring", stiffness: 300, damping: 26 }, scale: { type: "spring", stiffness: 400, damping: 26 } }}
               whileHover={{ y: -4 }} whileTap={{ scale: 0.94 }}
-              className="relative snap-center shrink-0 w-[138px] h-[104px] rounded-2xl overflow-hidden text-left outline-none focus-visible:ring-4 focus-visible:ring-violet-400/40"
+              className="relative snap-center shrink-0 w-[138px] h-[104px] rounded-2xl overflow-hidden text-left outline-hidden focus-visible:ring-4 focus-visible:ring-violet-400/40"
               style={{
                 background: active ? `linear-gradient(140deg, ${c.fg}, ${c.fg}cc)` : `linear-gradient(140deg, ${c.fg}12, ${c.fg}06)`,
                 border: `1.5px solid ${active ? c.fg : `${c.fg}33`}`,
@@ -1102,7 +1122,7 @@ function RInput({ icon: Icon, className = "", ...p }) {
     <div className="relative group">
       {Icon && <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-violet-500 transition-colors pointer-events-none flex"><Icon size={15} /></span>}
       <input {...p}
-        className={`cp-rf-input w-full h-11 rounded-xl border border-slate-200 bg-white ${Icon ? "pl-9" : "pl-3"} pr-3 text-sm text-slate-800 placeholder:text-slate-400 outline-none focus:border-violet-400 focus:ring-4 focus:ring-violet-500/10 transition ${className}`} />
+        className={`cp-rf-input w-full h-11 rounded-xl border border-slate-200 bg-white ${Icon ? "pl-9" : "pl-3"} pr-3 text-sm text-slate-800 placeholder:text-slate-400 outline-hidden focus:border-violet-400 focus:ring-4 focus:ring-violet-500/10 transition ${className}`} />
     </div>
   );
 }
@@ -1231,7 +1251,7 @@ function RTimeField({ value, onChange }) {
   return (
     <div className="relative" ref={ref}>
       <button type="button" onClick={() => setOpen((o) => !o)} data-testid="input-event-time-pretty"
-        className={`cp-rf-input w-full h-11 rounded-xl border bg-white pl-9 pr-3 flex items-center justify-between text-left text-sm outline-none transition ${open ? "border-violet-400 ring-4 ring-violet-500/10" : "border-slate-200"} ${value ? "text-slate-800" : "text-slate-400"}`}>
+        className={`cp-rf-input w-full h-11 rounded-xl border bg-white pl-9 pr-3 flex items-center justify-between text-left text-sm outline-hidden transition ${open ? "border-violet-400 ring-4 ring-violet-500/10" : "border-slate-200"} ${value ? "text-slate-800" : "text-slate-400"}`}>
         <span className="tabular-nums">{value ? to12(value) : "Elegir hora"}</span>
         <AnimatePresence mode="wait" initial={false}>
           {value && (
@@ -1341,7 +1361,7 @@ function RDateField({ value, busy, onChange }) {
   return (
     <div className="relative" ref={ref}>
       <button type="button" onClick={() => setOpen((o) => !o)} data-testid="input-event-date-pretty"
-        className={`cp-rf-input w-full h-11 rounded-xl border bg-white pl-9 pr-2 flex items-center justify-between gap-2 text-left text-sm outline-none transition ${open ? "border-violet-400 ring-4 ring-violet-500/10" : "border-slate-200"} ${value ? "text-slate-800" : "text-slate-400"}`}>
+        className={`cp-rf-input w-full h-11 rounded-xl border bg-white pl-9 pr-2 flex items-center justify-between gap-2 text-left text-sm outline-hidden transition ${open ? "border-violet-400 ring-4 ring-violet-500/10" : "border-slate-200"} ${value ? "text-slate-800" : "text-slate-400"}`}>
         <span className="truncate" title={value ? fechaLarga(value) : undefined}>{value ? fechaMedia(value) : "Elegir fecha"}</span>
         <AnimatePresence mode="wait" initial={false}>
           {value && (
@@ -1430,7 +1450,7 @@ function PartnerPickerField({ socios, value, onChange, payment, onPaymentChange,
           <div className="flex-1 flex items-center gap-1 h-8 rounded-lg border border-slate-200 bg-white px-2">
             <span className="text-xs font-black text-slate-500">{currencySymbol}</span>
             <input type="number" min="0" step="0.01" value={payment} onChange={(e) => onPaymentChange(e.target.value)} placeholder="0"
-              data-testid="partner-payment-input" className="w-full bg-transparent outline-none text-sm font-bold text-slate-800" />
+              data-testid="partner-payment-input" className="w-full bg-transparent outline-hidden text-sm font-bold text-slate-800" />
           </div>
         </div>
       )}

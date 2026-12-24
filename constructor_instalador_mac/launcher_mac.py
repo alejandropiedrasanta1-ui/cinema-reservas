@@ -63,7 +63,7 @@ def version() -> str:
         return ""
 
 
-SERVER_FILES = ("app", "notificador", "sync_comprobantes")
+SERVER_FILES = ("app", "actualizador", "notificador", "sync_comprobantes")
 
 
 def server_script() -> Path:

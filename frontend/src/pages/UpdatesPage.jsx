@@ -4,9 +4,9 @@ import UpdatesBanner from "@/components/UpdatesBanner";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Upload, Trash2, Download, Star, RefreshCw, Package,
-  Clock, FileArchive, ArrowRight, Monitor, Cloud, CheckCircle2, Database, Globe, Sparkles,
-  Github, GitBranch, GitCommit, ArrowDownCircle, AlertTriangle, Loader2, ExternalLink
+  Clock, FileArchive, ArrowRight, Monitor, Cloud, CheckCircle2, Database, Globe, Sparkles, GitBranch, GitCommit, ArrowDownCircle, AlertTriangle, Loader2, ExternalLink
 } from "lucide-react";
+import { Github } from "@/components/icons/Github";
 import { useToast } from "@/hooks/use-toast";
 import { useSettings } from "@/context/SettingsContext";
 import { getUpdatesHistory, uploadAppUpdate, deleteUpdate, setLatestUpdate, getUpdateDownloadUrl, checkForUpdates,
@@ -332,11 +332,11 @@ export default function UpdatesPage() {
       <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }} className="mb-8">
         <div className="flex items-center gap-3">
           <div
-            className="w-12 h-12 rounded-2xl btn-primary flex items-center justify-center shadow-lg flex-shrink-0"
+            className="w-12 h-12 rounded-2xl btn-primary flex items-center justify-center shadow-lg shrink-0"
           >
             <Package size={22} className="text-white" strokeWidth={2} />
           </div>
-          <h1 className="text-[clamp(1.85rem,9vw,3rem)] font-black gradient-text tracking-tight break-words min-w-0" style={{ fontFamily: "Cabinet Grotesk, sans-serif" }}>
+          <h1 className="text-[clamp(1.85rem,9vw,3rem)] font-black gradient-text tracking-tight wrap-break-word min-w-0" style={{ fontFamily: "Cabinet Grotesk, sans-serif" }}>
             Actualizaciones
           </h1>
         </div>
@@ -354,7 +354,7 @@ export default function UpdatesPage() {
           { label: managed ? `Última versión${newestPublished ? ` (v${newestPublished.version})` : ""}` : "Última subida", value: newestPublished?.created_at ? formatDate(newestPublished.created_at) : "—", icon: Clock, color: "bg-amber-100 text-amber-600" },
         ].map(({ label, value, icon: Icon, color }) => (
           <div key={label} className="glass rounded-3xl p-4 sm:p-5 flex items-center gap-4 min-w-0">
-            <div className={`w-10 h-10 rounded-2xl flex items-center justify-center flex-shrink-0 ${color}`}>
+            <div className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${color}`}>
               <Icon size={18} strokeWidth={1.8} />
             </div>
             <div className="min-w-0">
@@ -370,7 +370,7 @@ export default function UpdatesPage() {
         className="glass rounded-3xl p-6 mb-5">
         <div className="flex flex-col sm:flex-row sm:items-center gap-4">
           <div className="flex items-center gap-3 flex-1">
-            <div className="w-11 h-11 rounded-2xl bg-indigo-100 flex items-center justify-center flex-shrink-0">
+            <div className="w-11 h-11 rounded-2xl bg-indigo-100 flex items-center justify-center shrink-0">
               <Globe size={20} className="text-indigo-600" />
             </div>
             <div>
@@ -384,7 +384,7 @@ export default function UpdatesPage() {
             onClick={handleCheckGithub}
             disabled={ghChecking}
             data-testid="check-updates-btn"
-            className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-2xl btn-primary text-white text-xs font-bold disabled:opacity-60 flex-shrink-0">
+            className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-2xl btn-primary text-white text-xs font-bold disabled:opacity-60 shrink-0">
             {ghChecking
               ? <><RefreshCw size={14} className="animate-spin" /> Buscando…</>
               : <><RefreshCw size={14} /> Buscar actualización</>}
@@ -402,8 +402,8 @@ export default function UpdatesPage() {
             data-testid="auto-check-toggle"
             role="switch"
             aria-checked={autoCheckUpdates}
-            className={`relative w-12 h-6 rounded-full transition-all flex-shrink-0 ${autoCheckUpdates ? "btn-primary" : "bg-slate-200"}`}>
-            <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${autoCheckUpdates ? "left-[26px]" : "left-0.5"}`} />
+            className={`relative w-12 h-6 rounded-full transition-all shrink-0 ${autoCheckUpdates ? "btn-primary" : "bg-slate-200"}`}>
+            <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow-sm transition-all ${autoCheckUpdates ? "left-[26px]" : "left-0.5"}`} />
           </button>
         </div>
 
@@ -419,7 +419,7 @@ export default function UpdatesPage() {
               className="relative overflow-hidden rounded-3xl p-5 mt-4 text-white"
               style={{ background: "linear-gradient(135deg, #4f46e5 0%, #7c3aed 55%, #db2777 100%)" }}>
               <div className="flex flex-col sm:flex-row sm:items-center gap-4 relative z-10">
-                <div className="w-14 h-14 rounded-2xl bg-white/20 flex items-center justify-center flex-shrink-0">
+                <div className="w-14 h-14 rounded-2xl bg-white/20 flex items-center justify-center shrink-0">
                   <RefreshCw size={26} />
                 </div>
                 <div className="flex-1 min-w-0">
@@ -437,7 +437,7 @@ export default function UpdatesPage() {
                   onClick={handleApplyGithub}
                   disabled={ghApplying}
                   data-testid="apply-github-update-btn"
-                  className="flex items-center justify-center gap-1.5 bg-white text-indigo-700 hover:bg-white/90 px-5 py-2.5 rounded-full text-xs font-black transition-colors flex-shrink-0 disabled:opacity-60">
+                  className="flex items-center justify-center gap-1.5 bg-white text-indigo-700 hover:bg-white/90 px-5 py-2.5 rounded-full text-xs font-black transition-colors shrink-0 disabled:opacity-60">
                   {ghApplying
                     ? <><Loader2 size={14} className="animate-spin" /> Aplicando…</>
                     : <><ArrowDownCircle size={14} /> Aplicar ahora</>}
@@ -458,7 +458,7 @@ export default function UpdatesPage() {
               <div className="absolute -right-8 -top-8 w-44 h-44 rounded-full border-4 border-white/20" style={{ opacity: 0.5 }} />
               <div className="absolute -right-2 -top-2 w-24 h-24 rounded-full border-4 border-white/25" style={{ opacity: 0.6 }} />
               <div className="flex items-center gap-4 relative z-10">
-                <div className="w-14 h-14 rounded-2xl bg-white/20 flex items-center justify-center flex-shrink-0">
+                <div className="w-14 h-14 rounded-2xl bg-white/20 flex items-center justify-center shrink-0">
                   <CheckCircle2 size={30} />
                 </div>
                 <div className="flex-1 min-w-0">
@@ -487,7 +487,7 @@ export default function UpdatesPage() {
                     </div>
                   )}
                 </div>
-                <div className="hidden sm:block flex-shrink-0">
+                <div className="hidden sm:block shrink-0">
                   <Sparkles size={26} className="text-white/70" />
                 </div>
               </div>
@@ -503,7 +503,7 @@ export default function UpdatesPage() {
               className="relative overflow-hidden rounded-3xl p-5 mt-4 text-white"
               style={{ background: "linear-gradient(135deg, #0ea5e9, #6366f1)" }}>
               <div className="flex items-center gap-4 relative z-10">
-                <div className="w-14 h-14 rounded-2xl bg-white/20 flex items-center justify-center flex-shrink-0">
+                <div className="w-14 h-14 rounded-2xl bg-white/20 flex items-center justify-center shrink-0">
                   <Download size={26} />
                 </div>
                 <div className="flex-1 min-w-0">
@@ -527,7 +527,7 @@ export default function UpdatesPage() {
               className="relative overflow-hidden rounded-3xl p-5 mt-4 text-white"
               style={{ background: "linear-gradient(135deg, #4f46e5, #7c3aed)" }}>
               <div className="flex flex-col sm:flex-row sm:items-center gap-4 relative z-10">
-                <div className="w-14 h-14 rounded-2xl bg-white/20 flex items-center justify-center flex-shrink-0">
+                <div className="w-14 h-14 rounded-2xl bg-white/20 flex items-center justify-center shrink-0">
                   <RefreshCw size={26} />
                 </div>
                 <div className="flex-1 min-w-0">
@@ -540,7 +540,7 @@ export default function UpdatesPage() {
                 </div>
                 <a href={checkResult.download_url || (checkResult.id ? getUpdateDownloadUrl(checkResult.id) : "#")}
                   target="_blank" rel="noreferrer" data-testid="download-update-banner-btn"
-                  className="flex items-center justify-center gap-1.5 bg-white/20 hover:bg-white/30 px-5 py-2.5 rounded-full text-xs font-bold transition-colors flex-shrink-0">
+                  className="flex items-center justify-center gap-1.5 bg-white/20 hover:bg-white/30 px-5 py-2.5 rounded-full text-xs font-bold transition-colors shrink-0">
                   <Download size={14} /> Descargar
                 </a>
               </div>
@@ -580,7 +580,7 @@ export default function UpdatesPage() {
                 data-testid={`update-row-${v.id}`}>
 
                 {/* Version */}
-                <div className="flex items-center gap-2 sm:w-32 flex-shrink-0">
+                <div className="flex items-center gap-2 sm:w-32 shrink-0">
                   <span className="text-base font-black text-slate-900" style={{ fontFamily: "Cabinet Grotesk, sans-serif" }}>v{v.version}</span>
                   {v.is_latest && (
                     <span className="flex items-center gap-1 text-[9px] font-black px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">
@@ -590,7 +590,7 @@ export default function UpdatesPage() {
                 </div>
 
                 {/* Channel */}
-                <span className={`text-[10px] font-black px-2.5 py-1 rounded-full flex-shrink-0 ${CHANNEL_STYLES[v.channel] || CHANNEL_STYLES.stable}`}>
+                <span className={`text-[10px] font-black px-2.5 py-1 rounded-full shrink-0 ${CHANNEL_STYLES[v.channel] || CHANNEL_STYLES.stable}`}>
                   {CHANNEL_LABELS[v.channel] || v.channel}
                 </span>
 
@@ -598,10 +598,10 @@ export default function UpdatesPage() {
                 <p className="text-xs text-slate-500 font-medium truncate flex-1 min-w-0">{v.filename}</p>
 
                 {/* Size */}
-                <span className="text-xs text-slate-400 font-medium flex-shrink-0 hidden sm:block">{formatBytes(v.file_size)}</span>
+                <span className="text-xs text-slate-400 font-medium shrink-0 hidden sm:block">{formatBytes(v.file_size)}</span>
 
                 {/* Date */}
-                <span className="text-xs text-slate-400 flex-shrink-0 hidden md:block">{formatDate(v.created_at)}</span>
+                <span className="text-xs text-slate-400 shrink-0 hidden md:block">{formatDate(v.created_at)}</span>
 
                 {/* Notes */}
                 {v.notes && (
@@ -610,7 +610,7 @@ export default function UpdatesPage() {
 
                 {/* Actions */}
                 {v.source === "release" ? (
-                  <div className="flex items-center gap-1 flex-shrink-0 w-9 justify-end">
+                  <div className="flex items-center gap-1 shrink-0 w-9 justify-end">
                     {v.url && (
                       <a href={v.url} target="_blank" rel="noreferrer" data-testid={`notes-btn-${v.id}`}
                         className="p-2 rounded-xl hover:bg-indigo-50 text-slate-400 hover:text-indigo-600 transition-colors" title="Ver novedades de esta versión">
@@ -619,7 +619,7 @@ export default function UpdatesPage() {
                     )}
                   </div>
                 ) : (
-                <div className="flex items-center gap-1 flex-shrink-0">
+                <div className="flex items-center gap-1 shrink-0">
                   <a href={getUpdateDownloadUrl(v.id)} target="_blank" rel="noreferrer" data-testid={`download-btn-${v.id}`}>
                     <motion.button whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }}
                       className="p-2 rounded-xl hover:bg-indigo-50 text-slate-400 hover:text-indigo-600 transition-colors" title="Descargar">
@@ -653,7 +653,7 @@ export default function UpdatesPage() {
               data-testid="toggle-history-btn"
               className="flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 transition-all">
               {showAllHistory
-                ? <>Ver menos <ArrowRight size={14} className="rotate-[-90deg]" /></>
+                ? <>Ver menos <ArrowRight size={14} className="-rotate-90" /></>
                 : <>Ver todas ({history.length}) <ArrowRight size={14} className="rotate-90" /></>}
             </motion.button>
           </div>

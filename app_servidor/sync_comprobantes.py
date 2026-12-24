@@ -23,10 +23,9 @@ import time
 import unicodedata
 import uuid
 from contextlib import closing
-from datetime import date, datetime, timezone
+from datetime import date, datetime, UTC
 from pathlib import Path
 
-from bson import ObjectId
 
 logger = logging.getLogger("sync_comprobantes")
 
@@ -335,9 +334,9 @@ def _doc_reserva(f, c):
         "assigned_partners": [], "receipt_images": [],
     }
     try:
-        creado = datetime.fromisoformat(_txt(f["creado"])).astimezone(timezone.utc)
+        creado = datetime.fromisoformat(_txt(f["creado"])).astimezone(UTC)
     except ValueError:
-        creado = datetime.now(timezone.utc)
+        creado = datetime.now(UTC)
     doc["created_at"] = creado.isoformat()
     return doc
 
@@ -394,7 +393,7 @@ async def _adjuntar_recibos(db, oid, reserva, pagos):
         if previo is not None:
             viejos.append(previo)
         nuevos.append({**campos, "filename": ruta.name,
-                       "uploaded_at": datetime.now(timezone.utc).isoformat(),
+                       "uploaded_at": datetime.now(UTC).isoformat(),
                        "comprobante_pago_id": p["id"]})
     if viejos:
         await db.reservations.update_one(
@@ -670,7 +669,7 @@ async def bucle(get_db, guardar=None):
     while True:
         try:
             await asyncio.wait_for(_aviso.wait(), timeout=INTERVALO)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             pass
         forzada = _aviso.is_set()
         if forzada:

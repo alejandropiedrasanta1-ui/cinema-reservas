@@ -6,6 +6,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { HardDrive, Cloud, Check, Loader2, Smartphone, WifiOff, RefreshCw, AlertTriangle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import DataLocation from "@/components/DataLocation";
+import ShareGuide from "@/components/ShareGuide";
 import { apiMsg } from "@/lib/apiMsg";
 import { clearApiCache, getStorageModes, setStorageModes, syncStorageNow } from "@/lib/api";
 
@@ -14,7 +15,7 @@ function Switch({ on, onChange, label, testId, busy }) {
     <button type="button" role="switch" aria-checked={on} aria-label={label} data-testid={testId} disabled={busy}
       onClick={(e) => { e.stopPropagation(); onChange(!on); }}
       className={`relative w-[52px] h-[30px] rounded-full transition-colors shrink-0 disabled:opacity-60 ${on ? "bg-white/95" : "bg-white/40"}`}>
-      <span className={`absolute top-[3px] w-6 h-6 rounded-full shadow transition-all flex items-center justify-center ${on ? "left-[25px] btn-primary" : "left-[3px] bg-white"}`}>
+      <span className={`absolute top-[3px] w-6 h-6 rounded-full shadow-sm transition-all flex items-center justify-center ${on ? "left-[25px] btn-primary" : "left-[3px] bg-white"}`}>
         {busy && <Loader2 size={12} className="animate-spin text-white" />}
       </span>
     </button>
@@ -125,7 +126,7 @@ export default function StorageModes() {
   return (
     <div className="space-y-4" data-testid="storage-modes">
       <div ref={track} onScroll={onScroll}
-        className="flex md:grid md:grid-cols-2 gap-4 overflow-x-auto md:overflow-visible snap-x snap-mandatory pb-2 -mx-4 px-4 md:mx-0 md:px-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        className="flex md:grid md:grid-cols-2 gap-4 overflow-x-auto md:overflow-visible snap-x snap-mandatory pb-2 -mx-4 px-4 md:mx-0 md:px-0 scrollbar-none [&::-webkit-scrollbar]:hidden">
         {cards.map((c) => (
           <div key={c.k} className="snap-center shrink-0 w-[85%] md:w-auto rounded-[28px] overflow-hidden shadow-xl bg-white flex flex-col" data-testid={`storage-card-${c.k}`}>
             <div className="p-5 text-white relative transition-[background] duration-300"
@@ -140,7 +141,7 @@ export default function StorageModes() {
             <div className="p-4 flex-1">
               <p className={`text-xs font-bold flex items-start gap-1.5 ${c.k === "cloud" && cloudBad ? "text-amber-700" : c.on ? "text-emerald-600" : "text-slate-400"}`}>
                 {c.k === "cloud" && cloudBad ? <AlertTriangle size={13} className="shrink-0 mt-px" /> : c.on ? <Check size={13} className="shrink-0 mt-px" /> : null}
-                <span className="min-w-0 break-words">{c.status}</span>
+                <span className="min-w-0 wrap-break-word">{c.status}</span>
               </p>
               {c.k === "local" && (
                 <>
@@ -150,7 +151,7 @@ export default function StorageModes() {
               )}
               {c.k === "cloud" && st.cloud && (
                 <>
-                  <p className="text-[11px] text-slate-500 mt-2 flex items-center gap-1.5"><Smartphone size={12} /> Ábrelo en el celular con tu dirección de Render</p>
+                  <p className="text-[11px] text-slate-500 mt-2 flex items-center gap-1.5"><Smartphone size={12} /> Mira abajo cómo usarla en otro equipo</p>
                   {st.mode === "both" && (
                     <button onClick={syncNow} disabled={busy === "sync"} data-testid="storage-sync-now"
                       className="mt-3 flex items-center gap-1.5 text-xs font-bold text-sky-700 hover:text-sky-900 disabled:opacity-60">
@@ -167,7 +168,7 @@ export default function StorageModes() {
                     <div className="flex gap-2">
                       <input id="atlas-url" value={url} onChange={(e) => { setUrl(e.target.value); setErr(""); }} autoFocus
                         placeholder="mongodb+srv://usuario:clave@cluster0…" data-testid="storage-atlas-url"
-                        className="flex-1 min-w-0 bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-mono text-slate-800 placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-300" />
+                        className="flex-1 min-w-0 bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-mono text-slate-800 placeholder-slate-300 focus:outline-hidden focus:ring-2 focus:ring-sky-300" />
                       <button type="submit" disabled={!url.trim() || busy === "cloud"} data-testid="storage-connect"
                         className="shrink-0 px-4 rounded-xl btn-primary text-white text-xs font-bold flex items-center gap-1.5 disabled:opacity-60">
                         {busy === "cloud" && <Loader2 size={13} className="animate-spin" />} Conectar
@@ -188,6 +189,7 @@ export default function StorageModes() {
             className={`h-2 rounded-full transition-all ${idx === i ? "w-6 btn-primary" : "w-2 bg-slate-300"}`} />
         ))}
       </div>
+      <ShareGuide st={st} />
     </div>
   );
 }

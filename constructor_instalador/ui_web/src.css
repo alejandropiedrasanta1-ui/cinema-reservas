@@ -110,7 +110,7 @@
 }
 
 /* ── barra de progreso ─────────────────────────────────────────── */
-.progress { position: relative; height: 8px; overflow: hidden; border-radius: 99px; background: rgb(255 255 255 / 0.06); }
+.progress { position: relative; height: 8px; flex-shrink: 0; overflow: hidden; border-radius: 99px; background: rgb(255 255 255 / 0.06); }
 .progress-fill {
   position: relative; height: 100%; width: 0; border-radius: inherit; overflow: hidden;
   background: linear-gradient(90deg, #7c3aed, #a78bfa 55%, #f7c6a8);

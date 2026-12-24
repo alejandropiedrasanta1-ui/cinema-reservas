@@ -1,7 +1,7 @@
 import { memo, useEffect, useRef, useState, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { CalendarDays, Sparkles, Zap, ArrowRight, Flame, Plus, ChevronDown, CalendarClock } from "lucide-react";
-import { getEventConfig } from "@/lib/eventConfig";
+import { getEventConfig, getEventTypeName } from "@/lib/eventConfig";
 import { localDate } from "@/lib/apiMsg";
 
 /**
@@ -86,7 +86,7 @@ const MonthTicker = memo(function MonthTicker({ monthEvents, onViewAll }) {
         >
           {TickerIcon && (
             <div
-              className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0"
+              className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
               style={{ background: tickerCfg.fg }}
             >
               <TickerIcon size={16} className="text-white" />
@@ -94,7 +94,7 @@ const MonthTicker = memo(function MonthTicker({ monthEvents, onViewAll }) {
           )}
           <div className="flex-1 min-w-0">
             <p className="text-white font-black text-sm truncate" style={{ fontFamily: "Cabinet Grotesk, sans-serif" }}>
-              {tickerEvent.event_type || "Evento"}
+              {getEventTypeName(tickerEvent.event_type) || "Evento"}
               {tickerEvent.client_name ? ` · ${tickerEvent.client_name}` : ""}
             </p>
             <p className="text-white/60 text-xs font-semibold">
@@ -105,7 +105,7 @@ const MonthTicker = memo(function MonthTicker({ monthEvents, onViewAll }) {
               })()}
             </p>
           </div>
-          <ArrowRight size={16} className="text-white/70 flex-shrink-0" />
+          <ArrowRight size={16} className="text-white/70 shrink-0" />
         </motion.button>
       </AnimatePresence>
     </div>
@@ -349,7 +349,7 @@ export default function MonthlyEventsBanner({
               aria-expanded={upcomingOpen}
             >
               <div
-                className="w-12 h-12 rounded-2xl flex items-center justify-center flex-shrink-0"
+                className="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0"
                 style={{
                   background: "linear-gradient(135deg,#f472b6,#a78bfa)",
                   boxShadow: "0 8px 20px -6px rgba(168,85,247,0.55)",
@@ -378,7 +378,7 @@ export default function MonthlyEventsBanner({
               <motion.div
                 animate={{ rotate: upcomingOpen ? 180 : 0 }}
                 transition={{ duration: 0.2 }}
-                className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0"
+                className="w-9 h-9 rounded-full flex items-center justify-center shrink-0"
                 style={{ background: "rgba(255,255,255,0.12)", border: "1px solid rgba(255,255,255,0.22)" }}
               >
                 <ChevronDown size={18} className="text-white" />
@@ -418,7 +418,7 @@ export default function MonthlyEventsBanner({
                         >
                           {Icon && (
                             <div
-                              className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0"
+                              className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
                               style={{ background: cfg.fg }}
                             >
                               <Icon size={14} className="text-white" />
@@ -426,14 +426,14 @@ export default function MonthlyEventsBanner({
                           )}
                           <div className="flex-1 min-w-0">
                             <p className="text-white font-bold text-sm truncate">
-                              {ev.event_type || (language === "es" ? "Evento" : "Event")}
+                              {getEventTypeName(ev.event_type) || (language === "es" ? "Evento" : "Event")}
                               {ev.client_name ? ` · ${ev.client_name}` : ""}
                             </p>
                             <p className="text-white/60 text-xs font-semibold">{dateLabel}</p>
                           </div>
                           <ArrowRight
                             size={14}
-                            className="text-white/50 group-hover:text-white group-hover:translate-x-0.5 transition-all flex-shrink-0"
+                            className="text-white/50 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0"
                           />
                         </motion.button>
                       );

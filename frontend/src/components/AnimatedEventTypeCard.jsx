@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { getEventConfig } from "@/lib/eventConfig";
+import { getEventConfig, getEventTypeName } from "@/lib/eventConfig";
 
 // Sin animaciones (ajuste «Animaciones» apagado o el sistema pide menos movimiento) o con la
 // ventana oculta, el número aparece directamente: el contador re-renderiza la tarjeta en cada frame.
@@ -90,7 +90,7 @@ export default function AnimatedEventTypeCard({ type, count, total, paidCount = 
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.2, ease: "easeOut", delay: 0.05 + Math.min(index, 6) * 0.04 }}
             whileHover={{ rotate: [0, -8, 8, 0], transition: { duration: 0.5 } }}
-            className="relative w-11 h-11 rounded-2xl flex items-center justify-center flex-shrink-0"
+            className="relative w-11 h-11 rounded-2xl flex items-center justify-center shrink-0"
             style={{
               background: `linear-gradient(135deg, ${cfg.fg}, ${hexA(cfg.fg, 0.75)})`,
               boxShadow: `0 6px 16px -4px ${hexA(cfg.fg, 0.5)}`,
@@ -101,9 +101,9 @@ export default function AnimatedEventTypeCard({ type, count, total, paidCount = 
           <p
             className="text-base font-black text-slate-900 leading-tight flex-1 truncate"
             style={{ fontFamily: "Cabinet Grotesk, sans-serif" }}
-            title={type}
+            title={getEventTypeName(type)}
           >
-            {type}
+            {getEventTypeName(type)}
           </p>
         </div>
 

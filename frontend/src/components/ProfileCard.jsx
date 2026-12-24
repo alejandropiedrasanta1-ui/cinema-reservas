@@ -77,7 +77,7 @@ export default function ProfileCard() {
         <div className="relative shrink-0">
           <motion.div
             whileHover={{ scale: 1.04 }}
-            className="w-20 h-20 rounded-2xl overflow-hidden bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white text-2xl font-black shadow-lg ring-4 ring-white"
+            className="w-20 h-20 rounded-2xl overflow-hidden bg-linear-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white text-2xl font-black shadow-lg ring-4 ring-white"
             style={{ fontFamily: "Cabinet Grotesk, sans-serif" }}
           >
             {showPhoto ? (
@@ -94,12 +94,12 @@ export default function ProfileCard() {
             )}
           </motion.div>
           {user.auth_provider === "password" && (
-            <div className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-white shadow border border-slate-100 flex items-center justify-center">
+            <div className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-white shadow-sm border border-slate-100 flex items-center justify-center">
               <User size={12} className="text-slate-500" />
             </div>
           )}
           {(!user.auth_provider || user.auth_provider === "google" || user.picture) && user.auth_provider !== "password" && (
-            <div className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-white shadow border border-slate-100 flex items-center justify-center">
+            <div className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-white shadow-sm border border-slate-100 flex items-center justify-center">
               <svg width="12" height="12" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
             </div>
           )}
@@ -130,14 +130,14 @@ export default function ProfileCard() {
                   maxLength={80}
                   disabled={saving}
                   data-testid="profile-name-input"
-                  className="flex-1 min-w-0 bg-white border border-indigo-300 rounded-xl px-3 py-2 text-base font-black text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-400/50"
+                  className="flex-1 min-w-0 bg-white border border-indigo-300 rounded-xl px-3 py-2 text-base font-black text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-indigo-400/50"
                   style={{ fontFamily: "Cabinet Grotesk, sans-serif" }}
                 />
                 <button
                   onClick={handleSave}
                   disabled={saving}
                   data-testid="profile-name-save"
-                  className="w-9 h-9 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white flex items-center justify-center shadow-sm disabled:opacity-60"
+                  className="w-9 h-9 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white flex items-center justify-center shadow-xs disabled:opacity-60"
                 >
                   {saving ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />}
                 </button>
@@ -168,7 +168,7 @@ export default function ProfileCard() {
                 <button
                   onClick={() => setEditing(true)}
                   data-testid="profile-name-edit"
-                  className="w-8 h-8 rounded-lg bg-white border border-slate-200 hover:border-indigo-300 hover:text-indigo-600 text-slate-400 flex items-center justify-center shrink-0 shadow-sm"
+                  className="w-8 h-8 rounded-lg bg-white border border-slate-200 hover:border-indigo-300 hover:text-indigo-600 text-slate-400 flex items-center justify-center shrink-0 shadow-xs"
                   title="Editar nombre"
                 >
                   <Pencil size={13} />
@@ -188,7 +188,7 @@ export default function ProfileCard() {
           onClick={handleLogout}
           data-testid="profile-logout-btn"
           title="Cerrar sesión"
-          className="hidden sm:flex w-10 h-10 rounded-2xl bg-white border border-slate-200 hover:border-red-300 hover:text-red-500 text-slate-400 items-center justify-center shrink-0 shadow-sm"
+          className="hidden sm:flex w-10 h-10 rounded-2xl bg-white border border-slate-200 hover:border-red-300 hover:text-red-500 text-slate-400 items-center justify-center shrink-0 shadow-xs"
         >
           <LogOut size={16} />
         </button>

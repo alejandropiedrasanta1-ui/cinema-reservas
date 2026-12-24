@@ -108,7 +108,7 @@ export default function SocioForm({ socio, onClose, onSaved }) {
         key="ultra-socio-overlay"
         initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
         transition={{ duration: 0.2 }}
-        className="fixed inset-0 z-[100] flex items-center justify-center px-4 py-6 overflow-y-auto ultra-scroll"
+        className="fixed inset-0 z-100 flex items-center justify-center px-4 py-6 overflow-y-auto ultra-scroll"
         style={{
           background: "radial-gradient(1000px 600px at 15% 20%, rgba(6,182,212,0.28), transparent 60%), radial-gradient(900px 500px at 85% 80%, rgba(236,72,153,0.28), transparent 60%), rgba(3, 6, 23, 0.75)",
           backdropFilter: "blur(4px)",
@@ -180,7 +180,7 @@ export default function SocioForm({ socio, onClose, onSaved }) {
             <div className="flex flex-col md:flex-row gap-4 items-start">
               {/* PHOTO */}
               {sf.photo !== false && (
-                <motion.div variants={stagger} initial="hidden" animate="visible" custom={0} className="flex flex-col items-center gap-3 flex-shrink-0">
+                <motion.div variants={stagger} initial="hidden" animate="visible" custom={0} className="flex flex-col items-center gap-3 shrink-0">
                   <label className="ultra-photo" data-testid="socio-photo-label">
                     {photoPreview
                       ? <img src={photoPreview} alt="foto" decoding="async" />

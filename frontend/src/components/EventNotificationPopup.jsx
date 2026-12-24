@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, CalendarDays, Bell, Sparkles, ArrowRight, Clock } from "lucide-react";
-import { getEventConfig } from "@/lib/eventConfig";
+import { getEventConfig, getEventTypeName } from "@/lib/eventConfig";
 
 /**
  * Popup modal that fires on Dashboard mount when the user has events this month.
@@ -52,7 +52,7 @@ export default function EventNotificationPopup({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.2 }}
-          className="fixed inset-0 z-[110] flex items-center justify-center p-4"
+          className="fixed inset-0 z-110 flex items-center justify-center p-4"
           style={{ background: "rgba(15,23,42,0.55)", backdropFilter: "blur(4px)" }}
           onClick={close}
           data-testid="event-popup-backdrop"
@@ -107,7 +107,7 @@ export default function EventNotificationPopup({
                   initial={{ opacity: 0, scale: 0.96 }}
                   animate={{ opacity: 1, scale: 1 }}
                   transition={{ duration: 0.2, ease: "easeOut", delay: 0.08 }}
-                  className="relative w-14 h-14 rounded-2xl flex items-center justify-center flex-shrink-0"
+                  className="relative w-14 h-14 rounded-2xl flex items-center justify-center shrink-0"
                   style={{
                     background: "linear-gradient(135deg,#ec4899,#a855f7)",
                     boxShadow: "0 10px 30px -8px rgba(168,85,247,0.6)",
@@ -171,14 +171,14 @@ export default function EventNotificationPopup({
                       data-testid={`popup-event-${ev.id || i}`}
                     >
                       <div
-                        className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
+                        className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
                         style={{ background: cfg.fg }}
                       >
                         <Icon size={16} className="text-white" />
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="text-white font-black text-sm truncate" style={{ fontFamily: "Cabinet Grotesk, sans-serif" }}>
-                          {ev.event_type || "Evento"}
+                          {getEventTypeName(ev.event_type) || "Evento"}
                           {ev.client_name ? ` · ${ev.client_name}` : ""}
                         </p>
                         <p className="text-white/60 text-xs font-semibold flex items-center gap-1.5 mt-0.5">
@@ -192,7 +192,7 @@ export default function EventNotificationPopup({
                       </div>
                       {dLeft !== null && (
                         <div
-                          className="px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider flex-shrink-0"
+                          className="px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider shrink-0"
                           style={{
                             background:
                               dLeft === 0

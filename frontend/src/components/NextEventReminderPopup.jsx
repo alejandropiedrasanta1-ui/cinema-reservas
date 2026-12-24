@@ -2,7 +2,7 @@ import { useEffect, useState, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, PartyPopper, Bell, Sparkles, ArrowRight, Clock, MapPin, Flame, CalendarDays } from "lucide-react";
-import { getEventConfig } from "@/lib/eventConfig";
+import { getEventConfig, getEventTypeName } from "@/lib/eventConfig";
 
 /**
  * One-time popup reminder for the next upcoming event.
@@ -84,7 +84,7 @@ export default function NextEventReminderPopup({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.2 }}
-          className="fixed inset-0 z-[120] flex items-center justify-center p-4"
+          className="fixed inset-0 z-120 flex items-center justify-center p-4"
           style={{ background: "rgba(15,23,42,0.6)", backdropFilter: "blur(4px)" }}
           onClick={close}
           data-testid="reminder-popup-backdrop"
@@ -150,7 +150,7 @@ export default function NextEventReminderPopup({
                   initial={{ opacity: 0, scale: 0.96 }}
                   animate={{ opacity: 1, scale: 1 }}
                   transition={{ duration: 0.2, ease: "easeOut", delay: 0.1 }}
-                  className="relative w-16 h-16 rounded-2xl flex items-center justify-center flex-shrink-0"
+                  className="relative w-16 h-16 rounded-2xl flex items-center justify-center shrink-0"
                   style={{
                     background: "linear-gradient(135deg,#fff,#fed7aa)",
                     boxShadow: "0 12px 34px -8px rgba(0,0,0,0.4)",
@@ -209,14 +209,14 @@ export default function NextEventReminderPopup({
                 <div className="flex items-center gap-3">
                   <motion.div
                     whileHover={{ rotate: [0, -8, 8, 0], scale: 1.08 }}
-                    className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 shadow-md"
+                    className="w-12 h-12 rounded-xl flex items-center justify-center shrink-0 shadow-md"
                     style={{ background: cfg.fg }}
                   >
                     <Icon size={20} className="text-white" strokeWidth={2.2} />
                   </motion.div>
                   <div className="flex-1 min-w-0">
                     <p className="text-white font-black text-base leading-tight truncate" style={{ fontFamily: "Cabinet Grotesk, sans-serif" }}>
-                      {event.event_type || "Evento"}
+                      {getEventTypeName(event.event_type) || "Evento"}
                     </p>
                     <p className="text-white/85 text-sm font-bold truncate mt-0.5">
                       {event.client_name}

@@ -39,7 +39,7 @@ function hashPalette(seed = "") {
 // degradado radial (antes: blur-3xl = filter: blur(64px) animado en cada tarjeta).
 function AmbientBlobs({ from, to }) {
   return (
-    <div className="absolute inset-0 pointer-events-none overflow-hidden rounded-[2rem]">
+    <div className="absolute inset-0 pointer-events-none overflow-hidden rounded-4xl">
       <div
         className="absolute -top-20 -right-20 w-64 h-64 rounded-full opacity-40"
         style={{ background: `radial-gradient(closest-side, ${from} 30%, transparent 100%)`, transform: "scale(1.5)" }}
@@ -90,7 +90,7 @@ export function Section({ icon: Icon, title, desc, children, badge, isNew, keywo
             ? `0 22px 55px -20px ${palette.accent}45, 0 12px 30px -15px rgba(0,0,0,0.12)`
             : `0 15px 45px -15px ${palette.accent}30, 0 8px 20px -8px rgba(0,0,0,0.08)`,
         }}
-        className="relative rounded-[2rem] overflow-hidden border border-white/60 transition-shadow duration-500"
+        className="relative rounded-4xl overflow-hidden border border-white/60 transition-shadow duration-500"
       >
         {/* Blobs ambientales */}
         <AmbientBlobs from={palette.from} to={palette.accent + "88"} />
@@ -107,7 +107,7 @@ export function Section({ icon: Icon, title, desc, children, badge, isNew, keywo
         >
           <div className="flex items-center gap-3 sm:gap-4 min-w-0 flex-1">
             {/* Icono flotante con órbita */}
-            <div className="relative flex-shrink-0">
+            <div className="relative shrink-0">
               {/* halo de color (quieto; antes giraba sin parar) */}
               <div
                 className="absolute inset-0 rounded-full"
@@ -140,7 +140,7 @@ export function Section({ icon: Icon, title, desc, children, badge, isNew, keywo
                 </motion.h2>
                 {isNew && (
                   <span
-                    className="text-[9px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider text-white shadow-sm"
+                    className="text-[9px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider text-white shadow-xs"
                     style={{ background: `linear-gradient(135deg, ${palette.accent}, ${palette.text})` }}
                   >
                     NUEVO
@@ -185,7 +185,7 @@ export function Section({ icon: Icon, title, desc, children, badge, isNew, keywo
               className="overflow-hidden relative z-10"
             >
               <div
-                className="mx-2 sm:mx-3 mb-2 sm:mb-3 rounded-[1.5rem] bg-white/85 border border-white/70 shadow-inner"
+                className="mx-2 sm:mx-3 mb-2 sm:mb-3 rounded-3xl bg-white/85 border border-white/70 shadow-inner"
               >
                 <div className="px-4 py-4 sm:px-5 sm:py-5">{children}</div>
               </div>
@@ -229,7 +229,7 @@ export function SectionSearchBar({ value, onChange, placeholder, testId }) {
           onBlur={() => setFocused(false)}
           placeholder={placeholder}
           data-testid={testId}
-          className="w-full pl-14 pr-12 py-4 bg-transparent text-sm font-bold text-slate-800 placeholder-slate-400 focus:outline-none"
+          className="w-full pl-14 pr-12 py-4 bg-transparent text-sm font-bold text-slate-800 placeholder-slate-400 focus:outline-hidden"
         />
         {value && (
           <motion.button

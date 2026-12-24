@@ -54,15 +54,15 @@ export default function LoginScreen() {
   };
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center p-6 relative overflow-hidden bg-gradient-to-br from-slate-50 via-white to-indigo-50">
+    <div className="min-h-screen w-full flex items-center justify-center p-6 relative overflow-hidden bg-linear-to-br from-slate-50 via-white to-indigo-50">
       <div className="absolute inset-0 pointer-events-none opacity-70">
         <div className="absolute -top-20 -left-20 w-96 h-96 rounded-full bg-indigo-200/50 blur-3xl" />
-        <div className="absolute -bottom-24 -right-24 w-[28rem] h-[28rem] rounded-full bg-rose-200/40 blur-3xl" />
+        <div className="absolute -bottom-24 -right-24 w-md h-112 rounded-full bg-rose-200/40 blur-3xl" />
       </div>
 
       <div className="relative z-10 w-full max-w-md bg-white/80 backdrop-blur-xl border border-white/60 shadow-2xl rounded-3xl p-8">
         <div className="flex items-center gap-3 mb-6">
-          <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white shadow-lg">
+          <div className="w-11 h-11 rounded-2xl bg-linear-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white shadow-lg">
             <CalendarDays className="w-5 h-5" />
           </div>
           <div>
@@ -124,7 +124,7 @@ export default function LoginScreen() {
             type="button"
             onClick={() => { setMode("login"); setErr(null); }}
             data-testid="login-tab-signin"
-            className={`px-3 py-2 rounded-xl text-xs font-black transition-all ${mode === "login" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500"}`}
+            className={`px-3 py-2 rounded-xl text-xs font-black transition-all ${mode === "login" ? "bg-white text-slate-900 shadow-xs" : "text-slate-500"}`}
           >
             Iniciar sesión
           </button>
@@ -132,7 +132,7 @@ export default function LoginScreen() {
             type="button"
             onClick={() => { setMode("register"); setErr(null); }}
             data-testid="login-tab-signup"
-            className={`px-3 py-2 rounded-xl text-xs font-black transition-all ${mode === "register" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500"}`}
+            className={`px-3 py-2 rounded-xl text-xs font-black transition-all ${mode === "register" ? "bg-white text-slate-900 shadow-xs" : "text-slate-500"}`}
           >
             Crear cuenta
           </button>
@@ -157,7 +157,7 @@ export default function LoginScreen() {
                     placeholder="Tu nombre"
                     autoComplete="name"
                     data-testid="signup-name-input"
-                    className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-white border border-slate-200 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-300 focus:border-indigo-300"
+                    className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-white border border-slate-200 text-sm text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-indigo-300 focus:border-indigo-300"
                   />
                 </div>
               </motion.div>
@@ -176,7 +176,7 @@ export default function LoginScreen() {
                 autoComplete="email"
                 required
                 data-testid="auth-email-input"
-                className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-white border border-slate-200 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-300 focus:border-indigo-300"
+                className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-white border border-slate-200 text-sm text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-indigo-300 focus:border-indigo-300"
               />
             </div>
           </div>
@@ -194,7 +194,7 @@ export default function LoginScreen() {
                 required
                 minLength={mode === "register" ? 6 : undefined}
                 data-testid="auth-password-input"
-                className="w-full pl-9 pr-10 py-2.5 rounded-xl bg-white border border-slate-200 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-300 focus:border-indigo-300"
+                className="w-full pl-9 pr-10 py-2.5 rounded-xl bg-white border border-slate-200 text-sm text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-indigo-300 focus:border-indigo-300"
               />
               <button
                 type="button"
@@ -223,7 +223,7 @@ export default function LoginScreen() {
             whileHover={{ scale: 1.01 }}
             whileTap={{ scale: 0.98 }}
             data-testid="auth-submit-btn"
-            className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-gradient-to-r from-indigo-500 to-purple-600 text-white text-sm font-black shadow-lg hover:shadow-xl transition-all disabled:opacity-60"
+            className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-linear-to-r from-indigo-500 to-purple-600 text-white text-sm font-black shadow-lg hover:shadow-xl transition-all disabled:opacity-60"
           >
             {busy ? <Loader2 size={16} className="animate-spin" /> : (mode === "register" ? <Sparkles size={16} /> : <Lock size={16} />)}
             {mode === "register" ? "Crear cuenta y empezar" : "Iniciar sesión"}

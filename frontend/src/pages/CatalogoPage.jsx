@@ -144,7 +144,7 @@ function Lightbox({ items, index, onClose, onNav }) {
   const it = items[index];
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-      className="fixed inset-0 z-[100] bg-black/85 backdrop-blur-md flex items-center justify-center p-6"
+      className="fixed inset-0 z-100 bg-black/85 backdrop-blur-md flex items-center justify-center p-6"
       onClick={onClose} data-testid="lightbox">
       <button onClick={onClose} className="absolute top-6 right-6 w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center" data-testid="lightbox-close"><X size={20} /></button>
       <div className="absolute top-6 left-6 text-white/70 text-sm font-bold">{index + 1} / {items.length}</div>
@@ -159,7 +159,7 @@ function Lightbox({ items, index, onClose, onNav }) {
             className="max-w-[90vw] max-h-[85vh] object-contain rounded-2xl shadow-2xl cursor-grab active:cursor-grabbing" />
         )}
       </div>
-      <div className="absolute bottom-6 left-1/2 -translate-x-1/2 flex items-center gap-2 bg-black/50 backdrop-blur rounded-full px-4 py-2">
+      <div className="absolute bottom-6 left-1/2 -translate-x-1/2 flex items-center gap-2 bg-black/50 backdrop-blur-sm rounded-full px-4 py-2">
         <button onClick={(e) => { e.stopPropagation(); CL.downloadMedia(it.id, it.filename); }}
           className="inline-flex items-center gap-1.5 text-xs font-bold text-white/90 hover:text-white">
           <Download size={13} /> Descargar
@@ -213,7 +213,7 @@ function MediaTile({ media, onDelete, onPreview, index }) {
               data-testid={`media-img-${media.id}`} />
             {isVideo && (
               <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                <div className="w-12 h-12 rounded-full bg-black/60 backdrop-blur flex items-center justify-center shadow-2xl">
+                <div className="w-12 h-12 rounded-full bg-black/60 backdrop-blur-sm flex items-center justify-center shadow-2xl">
                   <Play size={22} className="text-white ml-0.5" fill="white" />
                 </div>
               </div>
@@ -222,18 +222,18 @@ function MediaTile({ media, onDelete, onPreview, index }) {
               onClick={(e) => { e.stopPropagation(); onPreview(media); }}
               className="absolute inset-0 flex items-center justify-center bg-black/0 group-hover:bg-black/30 transition-colors"
               data-testid={`media-preview-${media.id}`} aria-label="Ver en grande">
-              <span className="opacity-0 group-hover:opacity-100 transition-opacity bg-white/90 backdrop-blur rounded-full px-3 py-1.5 text-xs font-black text-slate-800 inline-flex items-center gap-1.5">
+              <span className="opacity-0 group-hover:opacity-100 transition-opacity bg-white/90 backdrop-blur-sm rounded-full px-3 py-1.5 text-xs font-black text-slate-800 inline-flex items-center gap-1.5">
                 <Maximize2 size={12} /> Ver
               </span>
             </button>
           </>
         )}
         <button onClick={() => onDelete(media)} data-testid={`media-delete-${media.id}`}
-          className="absolute top-2 right-2 w-8 h-8 rounded-full bg-white/90 backdrop-blur flex items-center justify-center text-rose-500 opacity-0 group-hover:opacity-100 hover:bg-rose-500 hover:text-white transition-all shadow z-10">
+          className="absolute top-2 right-2 w-8 h-8 rounded-full bg-white/90 backdrop-blur-sm flex items-center justify-center text-rose-500 opacity-0 group-hover:opacity-100 hover:bg-rose-500 hover:text-white transition-all shadow-sm z-10">
           <Trash2 size={15} />
         </button>
         {/* Etiqueta de tipo */}
-        <span className={`absolute top-2 left-2 text-[9px] font-black uppercase tracking-wider rounded-full px-2 py-0.5 backdrop-blur ${
+        <span className={`absolute top-2 left-2 text-[9px] font-black uppercase tracking-wider rounded-full px-2 py-0.5 backdrop-blur-sm ${
           isVideo ? "bg-purple-500/90 text-white" : isPdf ? "bg-rose-500/90 text-white" : "bg-white/90 text-slate-700"
         }`}>
           {isVideo ? "Video" : isPdf ? "PDF" : "Foto"}
@@ -295,7 +295,7 @@ function MediaBanner({ media, onDelete, onOpenLightbox, onFilesDrop, uploading, 
       <AnimatePresence>
         {drag && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="absolute inset-0 z-30 bg-indigo-500/20 backdrop-blur-sm rounded-2xl flex items-center justify-center pointer-events-none">
+            className="absolute inset-0 z-30 bg-indigo-500/20 backdrop-blur-xs rounded-2xl flex items-center justify-center pointer-events-none">
             <div className="bg-white rounded-full px-5 py-3 shadow-xl inline-flex items-center gap-2">
               <UploadCloud size={20} className="text-indigo-500" />
               <span className="text-sm font-black text-slate-800">Suelta para agregar</span>
@@ -308,7 +308,7 @@ function MediaBanner({ media, onDelete, onOpenLightbox, onFilesDrop, uploading, 
       <AnimatePresence>
         {uploading && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="absolute inset-0 z-30 bg-black/40 backdrop-blur-sm rounded-2xl flex flex-col items-center justify-center gap-3">
+            className="absolute inset-0 z-30 bg-black/40 backdrop-blur-xs rounded-2xl flex flex-col items-center justify-center gap-3">
             <Loader2 size={32} className="text-white animate-spin" />
             <p className="text-sm font-black text-white">Guardando… {progress}%</p>
             <div className="w-48 h-1.5 bg-white/25 rounded-full overflow-hidden">
@@ -349,7 +349,7 @@ function MediaBanner({ media, onDelete, onOpenLightbox, onFilesDrop, uploading, 
                   <img src={m.thumbUrl || m.url} alt="" draggable={false}
                     className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" />
                 ) : (
-                  <div className="w-full h-full bg-gradient-to-br from-rose-50 to-rose-100 flex flex-col items-center justify-center gap-1 text-rose-500">
+                  <div className="w-full h-full bg-linear-to-br from-rose-50 to-rose-100 flex flex-col items-center justify-center gap-1 text-rose-500">
                     <FileText size={30} strokeWidth={1.6} />
                     <span className="text-[10px] font-black uppercase tracking-wide">PDF</span>
                   </div>
@@ -358,18 +358,18 @@ function MediaBanner({ media, onDelete, onOpenLightbox, onFilesDrop, uploading, 
                 {/* Icono de play para video */}
                 {m.kind === "video" && (
                   <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                    <div className="w-11 h-11 rounded-full bg-black/50 backdrop-blur flex items-center justify-center">
+                    <div className="w-11 h-11 rounded-full bg-black/50 backdrop-blur-sm flex items-center justify-center">
                       <Play size={18} className="text-white ml-0.5" fill="white" />
                     </div>
                   </div>
                 )}
 
                 {/* Overlay hover + eliminar */}
-                <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" />
+                <div className="absolute inset-0 bg-linear-to-t from-black/40 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" />
                 <button
                   onClick={(e) => { e.stopPropagation(); onDelete(m); }}
                   data-testid={`feed-delete-${i}`}
-                  className="absolute top-1.5 right-1.5 w-7 h-7 rounded-full bg-black/50 hover:bg-rose-500 backdrop-blur text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all"
+                  className="absolute top-1.5 right-1.5 w-7 h-7 rounded-full bg-black/50 hover:bg-rose-500 backdrop-blur-sm text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all"
                   title="Eliminar">
                   <Trash2 size={13} />
                 </button>
@@ -488,7 +488,7 @@ function ScriptCard({ script, index, open, onToggle, onChange, onDelete, onSelec
           onChange={(e) => setTitle(e.target.value)}
           data-testid={`script-title-${script.id}`}
           placeholder={`Guion ${index + 1}`}
-          className="flex-1 min-w-0 text-sm font-black text-slate-800 bg-transparent outline-none border-b border-transparent focus:border-indigo-300"
+          className="flex-1 min-w-0 text-sm font-black text-slate-800 bg-transparent outline-hidden border-b border-transparent focus:border-indigo-300"
         />
         <span className="text-[10px] font-bold text-slate-400 tabular-nums whitespace-nowrap">
           {words}p · {chars}c
@@ -542,7 +542,7 @@ function ScriptCard({ script, index, open, onToggle, onChange, onDelete, onSelec
                 onChange={(e) => setText(e.target.value)}
                 data-testid={`script-text-${script.id}`}
                 placeholder="Escribe el mensaje que le mandas al cliente…"
-                className="w-full min-h-[160px] bg-white/70 border border-slate-200 focus:border-emerald-300 rounded-xl p-3 text-sm text-slate-700 leading-relaxed outline-none focus:ring-2 focus:ring-emerald-200 resize-y"
+                className="w-full min-h-[160px] bg-white/70 border border-slate-200 focus:border-emerald-300 rounded-xl p-3 text-sm text-slate-700 leading-relaxed outline-hidden focus:ring-2 focus:ring-emerald-200 resize-y"
               />
               <div className="flex items-center gap-2 mt-3 flex-wrap">
                 <CopyBtn text={text} disabled={!text.trim()} compact />
@@ -646,7 +646,7 @@ function MobilePreview({ service, script }) {
               {step >= 1 && (
                 <motion.div
                   initial={{ opacity: 0, y: 6, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }}
-                  className="self-start max-w-[80%] rounded-2xl rounded-tl-md bg-white px-3 py-1.5 shadow-sm"
+                  className="self-start max-w-[80%] rounded-2xl rounded-tl-md bg-white px-3 py-1.5 shadow-xs"
                 >
                   <p className="text-[12px] text-slate-700 leading-snug">¡Hola! Me interesa {service.name}</p>
                   <p className="text-[9px] text-slate-400 text-right">{hh}:{mm}</p>
@@ -660,7 +660,7 @@ function MobilePreview({ service, script }) {
                 {step >= 2 + i && (
                   <motion.div
                     initial={{ opacity: 0, y: 8, scale: 0.94 }} animate={{ opacity: 1, y: 0, scale: 1 }}
-                    className="self-end max-w-[80%] rounded-2xl rounded-tr-md p-1 shadow-sm"
+                    className="self-end max-w-[80%] rounded-2xl rounded-tr-md p-1 shadow-xs"
                     style={{ background: "#dcf8c6" }}
                   >
                     <div className="relative w-40 h-40 rounded-xl overflow-hidden bg-slate-200">
@@ -684,7 +684,7 @@ function MobilePreview({ service, script }) {
               {step >= 2 + images.length && scriptText.trim() && (
                 <motion.div
                   initial={{ opacity: 0, y: 8, scale: 0.94 }} animate={{ opacity: 1, y: 0, scale: 1 }}
-                  className="self-end max-w-[85%] rounded-2xl rounded-tr-md px-3 py-2 shadow-sm"
+                  className="self-end max-w-[85%] rounded-2xl rounded-tr-md px-3 py-2 shadow-xs"
                   style={{ background: "#dcf8c6" }}
                 >
                   <p className="text-[12px] text-slate-800 leading-relaxed whitespace-pre-wrap">{scriptText}</p>
@@ -697,7 +697,7 @@ function MobilePreview({ service, script }) {
             {playing && step > 0 && step < totalSteps && (
               <motion.div
                 initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-                className="self-end bg-white/70 rounded-full px-3 py-1 shadow-sm inline-flex items-center gap-1"
+                className="self-end bg-white/70 rounded-full px-3 py-1 shadow-xs inline-flex items-center gap-1"
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-slate-400 animate-bounce" style={{ animationDelay: "0ms" }} />
                 <span className="w-1.5 h-1.5 rounded-full bg-slate-400 animate-bounce" style={{ animationDelay: "150ms" }} />
@@ -732,12 +732,12 @@ function MobilePreview({ service, script }) {
 function SectionBanner({ icon: Icon, label, count, gradient }) {
   return (
     <div className="flex items-center gap-2.5 mt-5 mb-2.5 first:mt-0" data-testid={`section-banner-${label}`}>
-      <div className="w-7 h-7 rounded-xl flex items-center justify-center shadow-sm shrink-0" style={{ background: gradient }}>
+      <div className="w-7 h-7 rounded-xl flex items-center justify-center shadow-xs shrink-0" style={{ background: gradient }}>
         <Icon size={14} className="text-white" strokeWidth={2.4} />
       </div>
       <h4 className="text-[11px] font-black uppercase tracking-[0.15em] text-slate-600">{label}</h4>
       <span className="text-[10px] font-black text-slate-400 bg-slate-100 rounded-full px-2 py-0.5">{count}</span>
-      <div className="flex-1 h-px bg-gradient-to-r from-slate-200 to-transparent" />
+      <div className="flex-1 h-px bg-linear-to-r from-slate-200 to-transparent" />
     </div>
   );
 }
@@ -765,7 +765,7 @@ function FeedThumb({ m, active, onSelect, onDelete, isCover, onSetCover, isSelec
       className={`group relative aspect-square rounded-xl overflow-hidden bg-slate-900 cursor-pointer transition-all ${
         isSelected ? "ring-[3px] ring-emerald-500 ring-offset-2 ring-offset-white scale-[0.97]" :
         active ? "ring-[3px] ring-indigo-500 ring-offset-2 ring-offset-white" : "hover:ring-2 hover:ring-indigo-300"
-      } ${isCover ? "outline outline-2 outline-amber-400 outline-offset-1" : ""}`}
+      } ${isCover ? "outline-solid outline-2 outline-amber-400 outline-offset-1" : ""}`}
       data-testid={`feed-thumb-${m.id}`}
       draggable={m.kind === "image" || m.kind === "video"}
       onDragStart={onDragStartTile}
@@ -783,14 +783,14 @@ function FeedThumb({ m, active, onSelect, onDelete, isCover, onSetCover, isSelec
           className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
           style={{ objectPosition: "center center" }} />
       ) : (
-        <div className="w-full h-full bg-gradient-to-br from-rose-50 to-rose-100 flex flex-col items-center justify-center gap-1 text-rose-500">
+        <div className="w-full h-full bg-linear-to-br from-rose-50 to-rose-100 flex flex-col items-center justify-center gap-1 text-rose-500">
           <FileText size={26} strokeWidth={1.6} />
           <span className="text-[9px] font-black uppercase tracking-wide">PDF</span>
         </div>
       )}
       {m.kind === "video" && (
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-          <div className="w-9 h-9 rounded-full bg-black/50 backdrop-blur flex items-center justify-center">
+          <div className="w-9 h-9 rounded-full bg-black/50 backdrop-blur-sm flex items-center justify-center">
             <Play size={15} className="text-white ml-0.5" fill="white" />
           </div>
         </div>
@@ -798,7 +798,7 @@ function FeedThumb({ m, active, onSelect, onDelete, isCover, onSetCover, isSelec
 
       {/* Badge de portada */}
       {isCover && (
-        <div className="absolute top-1.5 left-1.5 z-10 inline-flex items-center gap-1 rounded-full bg-amber-400 text-amber-950 px-2 py-0.5 text-[9px] font-black uppercase tracking-wide shadow">
+        <div className="absolute top-1.5 left-1.5 z-10 inline-flex items-center gap-1 rounded-full bg-amber-400 text-amber-950 px-2 py-0.5 text-[9px] font-black uppercase tracking-wide shadow-sm">
           <Star size={9} fill="currentColor" /> Portada
         </div>
       )}
@@ -812,7 +812,7 @@ function FeedThumb({ m, active, onSelect, onDelete, isCover, onSetCover, isSelec
           className={`absolute top-1.5 ${isCover ? "left-[74px]" : "left-1.5"} w-6 h-6 rounded-full flex items-center justify-center transition-all ${
             isSelected
               ? "bg-emerald-500 text-white opacity-100 scale-100"
-              : "bg-black/50 backdrop-blur text-white opacity-0 group-hover:opacity-100 scale-90 group-hover:scale-100"
+              : "bg-black/50 backdrop-blur-sm text-white opacity-0 group-hover:opacity-100 scale-90 group-hover:scale-100"
           }`}
         >
           {isSelected ? <Check size={13} strokeWidth={3} /> : <Circle size={11} />}
@@ -825,7 +825,7 @@ function FeedThumb({ m, active, onSelect, onDelete, isCover, onSetCover, isSelec
           <button
             onClick={(e) => { e.stopPropagation(); onSetCover(m); }}
             data-testid={`feed-setcover-${m.id}`}
-            className="w-6 h-6 rounded-full bg-black/60 hover:bg-amber-400 hover:text-amber-950 backdrop-blur text-white flex items-center justify-center"
+            className="w-6 h-6 rounded-full bg-black/60 hover:bg-amber-400 hover:text-amber-950 backdrop-blur-sm text-white flex items-center justify-center"
             title="Usar como portada"
           >
             <Star size={12} />
@@ -836,7 +836,7 @@ function FeedThumb({ m, active, onSelect, onDelete, isCover, onSetCover, isSelec
       <button
         onClick={(e) => { e.stopPropagation(); onDelete(m); }}
         data-testid={`feed-delete-${m.id}`}
-        className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/50 hover:bg-rose-500 backdrop-blur text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all"
+        className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/50 hover:bg-rose-500 backdrop-blur-sm text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all"
         title="Eliminar">
         <Trash2 size={12} />
       </button>
@@ -893,11 +893,11 @@ function BigPreview({ media, onOpenLightbox, onDownload, onDelete }) {
               onDragStart={onDragStart}
               className="w-full max-h-[520px] object-contain cursor-grab active:cursor-grabbing select-none" />
           )}
-          <span className={`absolute top-3 left-3 text-[10px] font-black uppercase tracking-wider rounded-full px-2.5 py-1 backdrop-blur ${
+          <span className={`absolute top-3 left-3 text-[10px] font-black uppercase tracking-wider rounded-full px-2.5 py-1 backdrop-blur-sm ${
             isVideo ? "bg-purple-500/90 text-white" : "bg-white/90 text-slate-700"
           }`}>{isVideo ? "Video" : "Foto"}</span>
           <button onClick={() => onOpenLightbox(media)} data-testid="big-preview-expand"
-            className="absolute top-3 right-3 w-9 h-9 rounded-full bg-white/90 hover:bg-white backdrop-blur flex items-center justify-center text-slate-700 shadow transition-colors" title="Ampliar">
+            className="absolute top-3 right-3 w-9 h-9 rounded-full bg-white/90 hover:bg-white backdrop-blur-sm flex items-center justify-center text-slate-700 shadow-sm transition-colors" title="Ampliar">
             <Maximize2 size={16} />
           </button>
         </div>
@@ -946,7 +946,7 @@ function MediaWorkspace({ media, selectedMedia, onSelect, onDelete, onOpenLightb
   const { toast } = useToast();
 
   // Reset selección cuando cambia el servicio (media referencia cambia)
-  useEffect(() => { setSelectedIds(new Set()); /* eslint-disable-next-line */ }, [media.length === 0]);
+  useEffect(() => { setSelectedIds(new Set());   }, [media.length === 0]);
 
   const toggleSelect = useCallback((m) => {
     setSelectedIds((prev) => {
@@ -1164,7 +1164,7 @@ function MediaWorkspace({ media, selectedMedia, onSelect, onDelete, onOpenLightb
           <AnimatePresence>
             {drag && (
               <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-                className="absolute inset-0 z-30 bg-indigo-500/20 backdrop-blur-sm rounded-2xl flex items-center justify-center pointer-events-none">
+                className="absolute inset-0 z-30 bg-indigo-500/20 backdrop-blur-xs rounded-2xl flex items-center justify-center pointer-events-none">
                 <div className="bg-white rounded-full px-5 py-3 shadow-xl inline-flex items-center gap-2">
                   <UploadCloud size={20} className="text-indigo-500" />
                   <span className="text-sm font-black text-slate-800">Suelta para agregar</span>
@@ -1175,7 +1175,7 @@ function MediaWorkspace({ media, selectedMedia, onSelect, onDelete, onOpenLightb
           <AnimatePresence>
             {uploading && (
               <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-                className="absolute inset-0 z-30 bg-black/40 backdrop-blur-sm rounded-2xl flex flex-col items-center justify-center gap-3">
+                className="absolute inset-0 z-30 bg-black/40 backdrop-blur-xs rounded-2xl flex flex-col items-center justify-center gap-3">
                 <Loader2 size={30} className="text-white animate-spin" />
                 <p className="text-sm font-black text-white">Guardando… {progress}%</p>
                 <div className="w-44 h-1.5 bg-white/25 rounded-full overflow-hidden">
@@ -1307,7 +1307,7 @@ function MediaWorkspace({ media, selectedMedia, onSelect, onDelete, onOpenLightb
           quedaría desplazado ~240px por la sidebar). */}
       {rubber && (Math.abs(rubber.x1 - rubber.x0) > 3 || Math.abs(rubber.y1 - rubber.y0) > 3) && createPortal(
         <div
-          className="pointer-events-none fixed z-[400] rounded-lg border-2 border-emerald-500 bg-emerald-400/15 backdrop-blur-[1px]"
+          className="pointer-events-none fixed z-400 rounded-lg border-2 border-emerald-500 bg-emerald-400/15 backdrop-blur-[1px]"
           style={{
             left: Math.min(rubber.x0, rubber.x1),
             top: Math.min(rubber.y0, rubber.y1),
@@ -1335,7 +1335,7 @@ function MediaWorkspace({ media, selectedMedia, onSelect, onDelete, onOpenLightb
           <motion.div
             initial={{ y: 80, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 80, opacity: 0 }}
             transition={{ type: "spring", stiffness: 320, damping: 28 }}
-            className="fixed left-1/2 -translate-x-1/2 bottom-6 z-[300] flex items-center gap-2 rounded-full px-3 py-2 shadow-2xl backdrop-blur-xl"
+            className="fixed left-1/2 -translate-x-1/2 bottom-6 z-300 flex items-center gap-2 rounded-full px-3 py-2 shadow-2xl backdrop-blur-xl"
             style={{ background: "linear-gradient(135deg,rgba(15,23,42,0.95),rgba(15,23,42,0.85))" }}
             data-testid="multi-action-bar"
           >
@@ -1416,7 +1416,7 @@ function TemplatesEditorModal({ open, onClose, templates, onSave }) {
                   </span>
                   <input value={t.label} onChange={(e) => update(t.id, { label: e.target.value })}
                     data-testid={`tpl-editor-label-${i}`} placeholder="Nombre del botón (ej: Precios)"
-                    className="flex-1 min-w-0 text-sm font-black text-slate-800 bg-white rounded-lg px-3 py-2 border border-slate-200 focus:border-indigo-400 outline-none" />
+                    className="flex-1 min-w-0 text-sm font-black text-slate-800 bg-white rounded-lg px-3 py-2 border border-slate-200 focus:border-indigo-400 outline-hidden" />
                   <button onClick={() => remove(t.id)} data-testid={`tpl-editor-delete-${i}`}
                     className="w-8 h-8 rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-500 flex items-center justify-center shrink-0" title="Eliminar plantilla">
                     <Trash2 size={15} />
@@ -1424,7 +1424,7 @@ function TemplatesEditorModal({ open, onClose, templates, onSave }) {
                 </div>
                 <textarea value={t.text} onChange={(e) => update(t.id, { text: e.target.value })}
                   data-testid={`tpl-editor-text-${i}`} placeholder="Texto que se insertará…"
-                  className="w-full min-h-[90px] bg-white border border-slate-200 focus:border-indigo-300 rounded-xl p-3 text-sm text-slate-700 leading-relaxed outline-none focus:ring-2 focus:ring-indigo-100 resize-y" />
+                  className="w-full min-h-[90px] bg-white border border-slate-200 focus:border-indigo-300 rounded-xl p-3 text-sm text-slate-700 leading-relaxed outline-hidden focus:ring-2 focus:ring-indigo-100 resize-y" />
               </motion.div>
             ))}
           </AnimatePresence>
@@ -1643,7 +1643,7 @@ function ServiceDetail({ service, onBack, onChanged }) {
           <Icon size={26} className="text-white" strokeWidth={2.2} />
         </motion.div>
         <input value={name} onChange={(e) => setName(e.target.value)} data-testid="detail-name"
-          className="flex-1 min-w-0 text-3xl font-black text-slate-900 bg-transparent border-b-2 border-transparent hover:border-slate-200 focus:border-indigo-400 outline-none transition-colors"
+          className="flex-1 min-w-0 text-3xl font-black text-slate-900 bg-transparent border-b-2 border-transparent hover:border-slate-200 focus:border-indigo-400 outline-hidden transition-colors"
           style={{ fontFamily: "Cabinet Grotesk, sans-serif" }} />
       </div>
 
@@ -1828,17 +1828,17 @@ function ServiceCard({ service, index, onOpen, onQuickSend, onQuickCopy, compact
         </div>
         <div className="absolute top-3 right-3 flex flex-col items-end gap-1.5">
           {imageCount > 0 && (
-            <span className="text-[10px] font-black uppercase tracking-wider bg-white/90 backdrop-blur text-indigo-700 rounded-full px-2.5 py-1 inline-flex items-center gap-1 shadow">
+            <span className="text-[10px] font-black uppercase tracking-wider bg-white/90 backdrop-blur-sm text-indigo-700 rounded-full px-2.5 py-1 inline-flex items-center gap-1 shadow-sm">
               <FileImage size={11} /> {imageCount}
             </span>
           )}
           {videoCount > 0 && (
-            <span className="text-[10px] font-black uppercase tracking-wider bg-purple-500/90 backdrop-blur text-white rounded-full px-2.5 py-1 inline-flex items-center gap-1 shadow">
+            <span className="text-[10px] font-black uppercase tracking-wider bg-purple-500/90 backdrop-blur-sm text-white rounded-full px-2.5 py-1 inline-flex items-center gap-1 shadow-sm">
               <Film size={11} /> {videoCount}
             </span>
           )}
           {pdfCount > 0 && (
-            <span className="text-[10px] font-black uppercase tracking-wider bg-white/90 backdrop-blur text-rose-600 rounded-full px-2.5 py-1 inline-flex items-center gap-1 shadow">
+            <span className="text-[10px] font-black uppercase tracking-wider bg-white/90 backdrop-blur-sm text-rose-600 rounded-full px-2.5 py-1 inline-flex items-center gap-1 shadow-sm">
               <FileType size={11} /> {pdfCount}
             </span>
           )}
@@ -1847,14 +1847,14 @@ function ServiceCard({ service, index, onOpen, onQuickSend, onQuickCopy, compact
           <div className="absolute bottom-3 left-3 right-3 flex items-center gap-1.5 opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-300">
             <button onClick={(e) => { e.stopPropagation(); onQuickSend(firstScript); }} disabled={!hasScript}
               data-testid={`quick-send-${service.id}`}
-              className="flex-1 inline-flex items-center justify-center gap-1.5 text-[11px] font-black text-white rounded-full px-3 py-1.5 backdrop-blur transition-transform hover:scale-[1.02] disabled:opacity-40 disabled:pointer-events-none"
+              className="flex-1 inline-flex items-center justify-center gap-1.5 text-[11px] font-black text-white rounded-full px-3 py-1.5 backdrop-blur-sm transition-transform hover:scale-[1.02] disabled:opacity-40 disabled:pointer-events-none"
               style={{ background: "linear-gradient(135deg,#22c55e,#16a34a)", boxShadow: "0 6px 16px -6px rgba(22,163,74,0.7)" }}
               title={hasScript ? "Enviar guion a WhatsApp" : "Escribe primero un guion"}>
               <Send size={11} /> Enviar
             </button>
             <button onClick={(e) => { e.stopPropagation(); onQuickCopy(firstScript); }} disabled={!hasScript}
               data-testid={`quick-copy-${service.id}`}
-              className="inline-flex items-center justify-center gap-1 text-[11px] font-black text-slate-800 bg-white/90 backdrop-blur rounded-full px-3 py-1.5 hover:bg-white transition-transform hover:scale-[1.02] disabled:opacity-40 disabled:pointer-events-none"
+              className="inline-flex items-center justify-center gap-1 text-[11px] font-black text-slate-800 bg-white/90 backdrop-blur-sm rounded-full px-3 py-1.5 hover:bg-white transition-transform hover:scale-[1.02] disabled:opacity-40 disabled:pointer-events-none"
               title="Copiar guion">
               <Copy size={11} />
             </button>
@@ -2070,11 +2070,11 @@ function ServiceCarousel({ services, onOpen }) {
           {n > 1 && (
             <>
               <button onClick={() => go(-1)} data-testid="carousel-prev"
-                className="absolute left-2 sm:left-6 top-1/2 -translate-y-1/2 z-[200] w-11 h-11 rounded-full bg-white shadow-lg text-slate-700 hover:text-indigo-600 hover:scale-105 flex items-center justify-center transition-all">
+                className="absolute left-2 sm:left-6 top-1/2 -translate-y-1/2 z-200 w-11 h-11 rounded-full bg-white shadow-lg text-slate-700 hover:text-indigo-600 hover:scale-105 flex items-center justify-center transition-all">
                 <ChevronLeft size={22} />
               </button>
               <button onClick={() => go(1)} data-testid="carousel-next"
-                className="absolute right-2 sm:right-6 top-1/2 -translate-y-1/2 z-[200] w-11 h-11 rounded-full bg-white shadow-lg text-slate-700 hover:text-indigo-600 hover:scale-105 flex items-center justify-center transition-all">
+                className="absolute right-2 sm:right-6 top-1/2 -translate-y-1/2 z-200 w-11 h-11 rounded-full bg-white shadow-lg text-slate-700 hover:text-indigo-600 hover:scale-105 flex items-center justify-center transition-all">
                 <ChevronRight size={22} />
               </button>
             </>
@@ -2103,7 +2103,7 @@ function ServiceCarousel({ services, onOpen }) {
 
         {/* Indicadores tipo ruleta */}
         {n > 1 && (
-          <div className="relative z-[200] flex items-center justify-center gap-1.5 mt-4 flex-wrap px-6">
+          <div className="relative z-200 flex items-center justify-center gap-1.5 mt-4 flex-wrap px-6">
             {services.map((s, i) => (
               <button key={s.id} onClick={() => setActive(i)} data-testid={`carousel-dot-${i}`}
                 className={`rounded-full transition-all ${i === active ? "w-7 h-2 bg-indigo-500" : "w-2 h-2 bg-slate-300 hover:bg-slate-400"}`}
@@ -2172,7 +2172,7 @@ function NewServiceModal({ open, onClose, onCreate }) {
             <input value={name} onChange={(e) => setName(e.target.value)} autoFocus
               placeholder="Ej: Bodas, XV Años, Cabina 360…" onKeyDown={(e) => e.key === "Enter" && create()}
               data-testid="new-service-name"
-              className="w-full mt-1 text-sm font-semibold bg-slate-50 rounded-xl px-3 py-2.5 border border-slate-200 focus:border-indigo-400 outline-none" />
+              className="w-full mt-1 text-sm font-semibold bg-slate-50 rounded-xl px-3 py-2.5 border border-slate-200 focus:border-indigo-400 outline-hidden" />
           </div>
           <div>
             <label className="text-xs font-black text-slate-500 uppercase tracking-wide">Ícono</label>
@@ -2334,7 +2334,7 @@ export default function CatalogoPage() {
                     <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
                     <input value={query} onChange={(e) => setQuery(e.target.value)}
                       placeholder="Buscar servicio o texto del guion…" data-testid="catalogo-search"
-                      className="w-full glass rounded-full pl-11 pr-10 py-3 text-sm font-medium text-slate-700 placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-indigo-300" />
+                      className="w-full glass rounded-full pl-11 pr-10 py-3 text-sm font-medium text-slate-700 placeholder:text-slate-400 outline-hidden focus:ring-2 focus:ring-indigo-300" />
                     {query && (
                       <button onClick={() => setQuery("")} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"><X size={16} /></button>
                     )}

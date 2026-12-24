@@ -7,7 +7,7 @@ import { Section } from "@/components/appearance/SectionShell";
 import { apiMsg } from "@/lib/apiMsg";
 import { getRemoteStatus, setRemoteEnabled, setRemoteNotify, sendRemoteLink, restartRemote, logoutAllRemote } from "@/lib/api";
 
-const inputCls = "w-full bg-white/70 border border-white/80 rounded-xl px-3 py-2.5 text-sm text-slate-800 placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-300 transition-all";
+const inputCls = "w-full bg-white/70 border border-white/80 rounded-xl px-3 py-2.5 text-sm text-slate-800 placeholder-slate-300 focus:outline-hidden focus:ring-2 focus:ring-indigo-300 transition-all";
 
 export default function RemoteAccessSection({ bare = false }) {
   const { toast } = useToast();
@@ -107,8 +107,8 @@ export default function RemoteAccessSection({ bare = false }) {
                 data-testid="remote-toggle"
                 disabled={busy === "enable" || !st.has_password}
                 onClick={() => (on ? disable() : setAskPass(a => !a))}
-                className={`relative w-12 h-6 rounded-full transition-all flex-shrink-0 disabled:opacity-50 ${on ? "btn-primary" : "bg-slate-200"}`}>
-                <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${on ? "left-[26px]" : "left-0.5"}`} />
+                className={`relative w-12 h-6 rounded-full transition-all shrink-0 disabled:opacity-50 ${on ? "btn-primary" : "bg-slate-200"}`}>
+                <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow-sm transition-all ${on ? "left-[26px]" : "left-0.5"}`} />
               </button>
             </div>
 
@@ -176,7 +176,7 @@ export default function RemoteAccessSection({ bare = false }) {
               <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-3">
                 <div className="flex flex-col sm:flex-row gap-4 items-center p-4 rounded-2xl glass border border-white/50">
                   {st.is_local && (
-                    <div className="bg-white p-2.5 rounded-xl shadow-sm shrink-0" data-testid="remote-qr">
+                    <div className="bg-white p-2.5 rounded-xl shadow-xs shrink-0" data-testid="remote-qr">
                       <QRCodeSVG value={st.url} size={148} level="M" />
                     </div>
                   )}

@@ -52,7 +52,7 @@ export default function AuthCallback() {
 
   if (err) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 via-white to-rose-50 px-6">
+      <div className="min-h-screen flex items-center justify-center bg-linear-to-br from-slate-50 via-white to-rose-50 px-6">
         <div className="max-w-md w-full bg-white/90 backdrop-blur-xl border border-white/60 shadow-2xl rounded-3xl p-8 text-center" data-testid="auth-callback-error">
           <div className="w-14 h-14 mx-auto rounded-2xl bg-red-100 flex items-center justify-center">
             <AlertCircle className="w-7 h-7 text-red-600" />
@@ -60,13 +60,13 @@ export default function AuthCallback() {
           <h1 className="mt-4 text-xl font-black text-slate-900" style={{ fontFamily: "Cabinet Grotesk, sans-serif" }}>
             No pudimos iniciar sesión
           </h1>
-          <p className="mt-2 text-sm text-slate-600 break-words">{err}</p>
+          <p className="mt-2 text-sm text-slate-600 wrap-break-word">{err}</p>
           <div className="mt-6 flex flex-col gap-2">
             <button
               onClick={handleRetry}
               disabled={retrying || !sessionIdRef.current}
               data-testid="auth-retry-btn"
-              className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold text-sm shadow-lg hover:shadow-xl transition-all disabled:opacity-50"
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-linear-to-r from-indigo-600 to-purple-600 text-white font-bold text-sm shadow-lg hover:shadow-xl transition-all disabled:opacity-50"
             >
               <RefreshCcw className={`w-4 h-4 ${retrying ? "animate-spin" : ""}`} />
               {retrying ? "Reintentando…" : "Reintentar"}

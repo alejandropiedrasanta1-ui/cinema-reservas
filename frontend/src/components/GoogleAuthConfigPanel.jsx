@@ -42,7 +42,7 @@ export default function GoogleAuthConfigPanel({ password }) {
     } finally { setLoading(false); }
   };
 
-  useEffect(() => { load(); /* eslint-disable-next-line */ }, []);
+  useEffect(() => { load();   }, []);
 
   const handleSave = async () => {
     setSaving(true);
@@ -82,9 +82,9 @@ export default function GoogleAuthConfigPanel({ password }) {
   return (
     <div className="space-y-3" data-testid="support-panel-google-auth">
       {/* Header card */}
-      <div className={`relative overflow-hidden rounded-2xl p-4 border ${cfg?.configured ? "bg-gradient-to-br from-emerald-50 to-white border-emerald-200" : "bg-gradient-to-br from-sky-50 via-white to-indigo-50 border-sky-200"}`}>
+      <div className={`relative overflow-hidden rounded-2xl p-4 border ${cfg?.configured ? "bg-linear-to-br from-emerald-50 to-white border-emerald-200" : "bg-linear-to-br from-sky-50 via-white to-indigo-50 border-sky-200"}`}>
         <div className="flex items-start gap-3">
-          <div className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 shadow-sm ${cfg?.configured ? "bg-emerald-500" : "bg-gradient-to-br from-sky-500 to-indigo-600"}`}>
+          <div className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 shadow-xs ${cfg?.configured ? "bg-emerald-500" : "bg-linear-to-br from-sky-500 to-indigo-600"}`}>
             <KeyRound size={20} className="text-white" />
           </div>
           <div className="flex-1 min-w-0">
@@ -114,7 +114,7 @@ export default function GoogleAuthConfigPanel({ password }) {
             href={consoleUrl}
             target="_blank" rel="noopener noreferrer"
             data-testid="google-auth-open-console"
-            className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-[#1a73e8] hover:bg-[#1662c4] text-white text-xs font-black shadow-sm transition-all"
+            className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-[#1a73e8] hover:bg-[#1662c4] text-white text-xs font-black shadow-xs transition-all"
           >
             <ExternalLink size={13} />
             Abrir Google Cloud Console (Credentials)
@@ -148,7 +148,7 @@ export default function GoogleAuthConfigPanel({ password }) {
               onChange={(e) => setForm(f => ({ ...f, client_id: e.target.value }))}
               placeholder="1234567890-xxxx.apps.googleusercontent.com"
               data-testid="google-auth-client-id-input"
-              className="flex-1 min-w-0 bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono text-slate-800 placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-300"
+              className="flex-1 min-w-0 bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono text-slate-800 placeholder-slate-300 focus:outline-hidden focus:ring-2 focus:ring-indigo-300"
             />
             <button
               type="button" onClick={() => handlePaste("client_id")}
@@ -174,7 +174,7 @@ export default function GoogleAuthConfigPanel({ password }) {
                 onChange={(e) => setForm(f => ({ ...f, client_secret: e.target.value }))}
                 placeholder={cfg?.has_client_secret ? cfg.client_secret_masked : "GOCSPX-xxxx"}
                 data-testid="google-auth-secret-input"
-                className="w-full bg-white border border-slate-200 rounded-xl px-3 pr-9 py-2 text-xs font-mono text-slate-800 placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-300"
+                className="w-full bg-white border border-slate-200 rounded-xl px-3 pr-9 py-2 text-xs font-mono text-slate-800 placeholder-slate-300 focus:outline-hidden focus:ring-2 focus:ring-indigo-300"
               />
               <button
                 type="button" onClick={() => setShowSecret(v => !v)} tabIndex={-1}
@@ -200,7 +200,7 @@ export default function GoogleAuthConfigPanel({ password }) {
             onClick={handleSave}
             disabled={saving || loading || !form.client_id.trim()}
             data-testid="google-auth-save-btn"
-            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 text-white text-xs font-black shadow-sm hover:shadow disabled:opacity-50"
+            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-linear-to-r from-sky-500 to-indigo-600 text-white text-xs font-black shadow-xs hover:shadow-sm disabled:opacity-50"
           >
             {saving ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />}
             Guardar

@@ -12,13 +12,13 @@ import {
   ShieldCheck, Link2, ArrowRight, FolderOpen, Zap, Timer,
   Play, Square, RotateCcw, Folder, FileSpreadsheet, Plus,
   Star, Bookmark, ChevronDown, Sparkles, Scissors,
-  Network, Server, ToggleLeft, ToggleRight, Package, Globe, MonitorSpeaker,
-  Github, BookOpen, Copy, Brain, Key, Eye, EyeOff,
+  Network, Server, ToggleLeft, ToggleRight, Package, Globe, MonitorSpeaker, BookOpen, Copy, Brain, Key, Eye, EyeOff,
   Stethoscope, Wrench, ShieldAlert, LogIn, LogOut, UserCheck, ExternalLink, GitCommit,
   Lock, LifeBuoy, Cloud, Laptop, CloudUpload, FileCheck2, Info, ListChecks,
   GitCompare, FilePlus2, FilePenLine, FileMinus2,
   Users, UserX, Ban, Crown, Gift, CreditCard, KeyRound,
 } from "lucide-react";
+import { Github } from "@/components/icons/Github";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from "@/components/ui/dialog";
@@ -462,7 +462,7 @@ export default function DatabasePage() {
       }
     })();
     return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, []);
 
   useEffect(() => { loadAll(); }, []);
@@ -1347,11 +1347,11 @@ export default function DatabasePage() {
               <div className="p-4 space-y-3">
 
                 {/* ── Encabezado unificado: cuenta conectada / conectar ── */}
-                <div className={`rounded-2xl border p-3 ${ghConfig.username ? "bg-emerald-50/70 border-emerald-200" : "bg-gradient-to-br from-slate-900 to-slate-800 border-slate-700 text-white"}`}>
+                <div className={`rounded-2xl border p-3 ${ghConfig.username ? "bg-emerald-50/70 border-emerald-200" : "bg-linear-to-br from-slate-900 to-slate-800 border-slate-700 text-white"}`}>
                   {ghConfig.username ? (
                     <div className="flex items-center gap-3">
                       {ghConfig.avatar_url ? (
-                        <img src={ghConfig.avatar_url} alt={ghConfig.username} className="w-10 h-10 rounded-full border-2 border-emerald-300 shadow-sm" />
+                        <img src={ghConfig.avatar_url} alt={ghConfig.username} className="w-10 h-10 rounded-full border-2 border-emerald-300 shadow-xs" />
                       ) : (
                         <div className="w-10 h-10 rounded-full bg-emerald-500 text-white flex items-center justify-center font-black">
                           {ghConfig.username[0]?.toUpperCase()}
@@ -1396,7 +1396,7 @@ export default function DatabasePage() {
                     </div>
                   ) : (
                     <div className="flex items-center gap-3">
-                      <div className="w-11 h-11 rounded-2xl bg-white/10 flex items-center justify-center flex-shrink-0">
+                      <div className="w-11 h-11 rounded-2xl bg-white/10 flex items-center justify-center shrink-0">
                         <Github size={20} />
                       </div>
                       <div className="flex-1 min-w-0">
@@ -1429,7 +1429,7 @@ export default function DatabasePage() {
                       data-testid={`support-tab-${t.id}`}
                       className={`flex-1 flex items-center justify-center gap-1.5 px-2 py-2 rounded-xl text-[11px] font-bold transition-all ${
                         supportTab === t.id
-                          ? "bg-white text-slate-900 shadow-sm"
+                          ? "bg-white text-slate-900 shadow-xs"
                           : "text-slate-500 hover:text-slate-700 hover:bg-white/60"
                       }`}
                     >
@@ -1476,7 +1476,7 @@ export default function DatabasePage() {
                       title={!ghConfig.username ? "Conecta tu cuenta de GitHub primero" : "Sube todos los cambios al repositorio"}
                       className={`w-full flex items-center justify-center gap-2 py-4 rounded-2xl text-sm font-black transition-all disabled:opacity-60 ${
                         ghConfig.username
-                          ? "text-white bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 shadow-lg"
+                          ? "text-white bg-linear-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 shadow-lg"
                           : "text-slate-500 bg-slate-100 cursor-not-allowed"
                       }`}
                     >
@@ -1562,7 +1562,7 @@ export default function DatabasePage() {
 
                           <div className="h-2.5 w-full rounded-full bg-emerald-100 overflow-hidden">
                             <motion.div
-                              className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-600"
+                              className="h-full rounded-full bg-linear-to-r from-emerald-500 to-teal-600"
                               initial={{ width: 0 }}
                               animate={{ width: `${Math.max(3, Math.min(100, ghPushProgress))}%` }}
                               transition={{ duration: 0.4, ease: "easeOut" }}
@@ -1945,7 +1945,7 @@ export default function DatabasePage() {
                                 onClick={handleFixAll}
                                 disabled={diagFixingAll}
                                 data-testid="diagnostic-fix-all-btn"
-                                className="w-full flex items-center justify-center gap-2 py-2.5 rounded-2xl text-xs font-black text-white bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 shadow-md disabled:opacity-60"
+                                className="w-full flex items-center justify-center gap-2 py-2.5 rounded-2xl text-xs font-black text-white bg-linear-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 shadow-md disabled:opacity-60"
                               >
                                 {diagFixingAll ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />}
                                 {diagFixingAll ? "Aplicando correcciones…" : "Auto-corregir todo lo posible"}
@@ -1963,9 +1963,9 @@ export default function DatabasePage() {
                     </div>
 
                     {/* Contexto para la próxima IA */}
-                    <div className="rounded-2xl border border-purple-200 bg-gradient-to-br from-purple-50/70 to-indigo-50/60 p-4">
+                    <div className="rounded-2xl border border-purple-200 bg-linear-to-br from-purple-50/70 to-indigo-50/60 p-4">
                       <div className="flex items-start gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-500 to-indigo-600 flex items-center justify-center shrink-0">
+                        <div className="w-10 h-10 rounded-xl bg-linear-to-br from-purple-500 to-indigo-600 flex items-center justify-center shrink-0">
                           <Brain size={18} className="text-white" />
                         </div>
                         <div className="flex-1 min-w-0">
@@ -1980,7 +1980,7 @@ export default function DatabasePage() {
                           whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}
                           onClick={handleOpenContext}
                           data-testid="open-ai-context-btn"
-                          className="px-3.5 py-2 rounded-xl text-xs font-black text-white bg-gradient-to-br from-purple-500 to-indigo-600 hover:from-purple-600 hover:to-indigo-700 flex items-center gap-1.5 shrink-0 shadow-md"
+                          className="px-3.5 py-2 rounded-xl text-xs font-black text-white bg-linear-to-br from-purple-500 to-indigo-600 hover:from-purple-600 hover:to-indigo-700 flex items-center gap-1.5 shrink-0 shadow-md"
                         >
                           <BookOpen size={12} /> Abrir
                         </motion.button>
@@ -2069,7 +2069,7 @@ export default function DatabasePage() {
                                     {u.picture ? (
                                       <img src={u.picture} alt="" className="w-10 h-10 rounded-full object-cover shrink-0" />
                                     ) : (
-                                      <div className="w-10 h-10 rounded-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center text-white text-xs font-black shrink-0">
+                                      <div className="w-10 h-10 rounded-full bg-linear-to-br from-indigo-400 to-purple-500 flex items-center justify-center text-white text-xs font-black shrink-0">
                                         {(u.name || u.email || "?").slice(0, 1).toUpperCase()}
                                       </div>
                                     )}
@@ -2256,7 +2256,7 @@ export default function DatabasePage() {
         {ctxOpen && (
           <motion.div
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4"
+            className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
             onClick={() => !ctxSaving && setCtxOpen(false)}
           >
             <motion.div
@@ -2266,9 +2266,9 @@ export default function DatabasePage() {
               className="w-full max-w-4xl h-[85vh] bg-white rounded-3xl shadow-2xl overflow-hidden flex flex-col"
             >
               {/* Header */}
-              <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-gradient-to-r from-purple-50 to-indigo-50">
+              <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-linear-to-r from-purple-50 to-indigo-50">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-500 to-indigo-600 flex items-center justify-center">
+                  <div className="w-10 h-10 rounded-xl bg-linear-to-br from-purple-500 to-indigo-600 flex items-center justify-center">
                     <Brain size={18} className="text-white" />
                   </div>
                   <div>
@@ -2343,11 +2343,11 @@ export default function DatabasePage() {
                     value={ctxContent}
                     onChange={(e) => setCtxContent(e.target.value)}
                     data-testid="ctx-editor"
-                    className="w-full h-full p-6 bg-white font-mono text-xs text-slate-800 resize-none focus:outline-none border-0"
+                    className="w-full h-full p-6 bg-white font-mono text-xs text-slate-800 resize-none focus:outline-hidden border-0"
                     style={{ fontFamily: "'JetBrains Mono', 'Courier New', monospace" }}
                   />
                 ) : (
-                  <pre className="w-full h-full overflow-auto p-6 font-mono text-xs text-slate-800 whitespace-pre-wrap break-words"
+                  <pre className="w-full h-full overflow-auto p-6 font-mono text-xs text-slate-800 whitespace-pre-wrap wrap-break-word"
                     style={{ fontFamily: "'JetBrains Mono', 'Courier New', monospace" }}
                     data-testid="ctx-viewer">
                     {ctxContent}
@@ -2368,7 +2368,7 @@ export default function DatabasePage() {
           <motion.div
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
             onClick={() => setUploadModal(false)}
-            className="fixed inset-0 z-[200] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4"
+            className="fixed inset-0 z-200 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4"
             data-testid="upload-cloud-modal">
             <motion.div
               onClick={(e) => e.stopPropagation()}
@@ -2434,7 +2434,7 @@ export default function DatabasePage() {
                             variants={{ hidden: { opacity: 0, y: 12 }, show: { opacity: 1, y: 0 } }}
                             whileHover={{ y: -2 }}
                             className={`relative overflow-hidden rounded-2xl p-4 ${bg}`}>
-                            <div className={`absolute -right-3 -top-3 w-16 h-16 rounded-full bg-gradient-to-br ${color} opacity-20 blur-xl`} />
+                            <div className={`absolute -right-3 -top-3 w-16 h-16 rounded-full bg-linear-to-br ${color} opacity-20 blur-xl`} />
                             <div className="relative flex items-start justify-between">
                               <div>
                                 <p className={`text-[10px] font-black uppercase tracking-wider opacity-70 ${text}`}>{label}</p>
@@ -2446,7 +2446,7 @@ export default function DatabasePage() {
                                   {value.toLocaleString()}
                                 </motion.p>
                               </div>
-                              <div className={`w-8 h-8 rounded-xl bg-gradient-to-br ${color} flex items-center justify-center shadow`}>
+                              <div className={`w-8 h-8 rounded-xl bg-linear-to-br ${color} flex items-center justify-center shadow-sm`}>
                                 <Icon size={15} className="text-white" />
                               </div>
                             </div>
@@ -2614,7 +2614,7 @@ export default function DatabasePage() {
           <motion.div
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
             data-testid="restore-preview-modal"
-            className="fixed inset-0 z-[210] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4"
+            className="fixed inset-0 z-210 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4"
             onClick={cancelRestorePreview}>
             <motion.div
               initial={{ scale: 0.96, y: 10, opacity: 0 }} animate={{ scale: 1, y: 0, opacity: 1 }} exit={{ scale: 0.96, opacity: 0, transition: { duration: 0.14 } }}
@@ -2622,7 +2622,7 @@ export default function DatabasePage() {
               onClick={(e) => e.stopPropagation()}
               className="relative w-full max-w-2xl bg-white rounded-[28px] shadow-2xl overflow-hidden border border-slate-200">
               {/* Franja top */}
-              <div className="h-1 bg-gradient-to-r from-indigo-500 via-violet-500 to-fuchsia-500" />
+              <div className="h-1 bg-linear-to-r from-indigo-500 via-violet-500 to-fuchsia-500" />
               <div className="p-6">
                 <div className="flex items-start gap-4 mb-5">
                   <div className="w-12 h-12 rounded-2xl bg-indigo-50 border border-indigo-200 flex items-center justify-center shrink-0">
@@ -2762,7 +2762,7 @@ export default function DatabasePage() {
           <motion.div
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
             data-testid="backup-modal"
-            className="fixed inset-0 z-[200] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm">
+            className="fixed inset-0 z-200 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs">
             <motion.div
               initial={{ scale: 0.96, y: 10 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.96, opacity: 0, transition: { duration: 0.14 } }}
               transition={{ duration: 0.22, ease: "easeOut" }}
@@ -2799,7 +2799,7 @@ export default function DatabasePage() {
           <motion.div
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
             onClick={() => setGhSelectModalOpen(false)}
-            className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
+            className="fixed inset-0 z-100 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
           >
             <motion.div
               onClick={(e) => e.stopPropagation()}
@@ -3031,7 +3031,7 @@ export default function DatabasePage() {
                                 initial={{ opacity: 0, x: -100 }}
                                 animate={{ opacity: [0, 0.4, 0], x: 400 }}
                                 transition={{ duration: 0.7 }}
-                                className="absolute inset-y-0 w-24 bg-gradient-to-r from-transparent via-white to-transparent pointer-events-none"
+                                className="absolute inset-y-0 w-24 bg-linear-to-r from-transparent via-white to-transparent pointer-events-none"
                               />
                             )}
                           </AnimatePresence>
@@ -3040,7 +3040,7 @@ export default function DatabasePage() {
                             type="checkbox"
                             checked={checked}
                             onChange={(e) => setGhInclude(prev => ({ ...prev, [c.id]: e.target.checked }))}
-                            className="w-5 h-5 accent-indigo-600 cursor-pointer flex-shrink-0"
+                            className="w-5 h-5 accent-indigo-600 cursor-pointer shrink-0"
                           />
                           <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${style.bg} ${style.color}`}>
                             {style.icon}
@@ -3268,7 +3268,7 @@ export default function DatabasePage() {
                     initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 }}
                     className="mt-3 flex items-start gap-2 p-3 rounded-xl bg-blue-50 border border-blue-100"
                   >
-                    <Info size={14} className="text-blue-600 mt-0.5 flex-shrink-0" />
+                    <Info size={14} className="text-blue-600 mt-0.5 shrink-0" />
                     <p className="text-[11px] text-blue-900 leading-snug">
                       <strong>Tip:</strong> GitHub Actions compila el <code className="px-1 py-0.5 rounded bg-blue-100">.exe</code> automáticamente
                       cuando se crea el tag. Por eso <em>Compilar frontend</em> viene desmarcado — el push es mucho más rápido.
@@ -3311,7 +3311,7 @@ export default function DatabasePage() {
           <motion.div
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
             onClick={() => setGhPushModalOpen(false)}
-            className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
+            className="fixed inset-0 z-100 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
           >
             <motion.div
               onClick={(e) => e.stopPropagation()}
@@ -3337,7 +3337,7 @@ export default function DatabasePage() {
                 {/* Tarjeta: Versión actual + próxima automática */}
                 <div
                   data-testid="github-push-version-info"
-                  className="rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-teal-50/60 p-3.5"
+                  className="rounded-2xl border border-emerald-200 bg-linear-to-br from-emerald-50 to-teal-50/60 p-3.5"
                 >
                   {ghPushVersionLoading ? (
                     <div className="flex items-center gap-2 text-[11px] text-slate-500">
@@ -3401,7 +3401,7 @@ export default function DatabasePage() {
                         : "ej. 1.1, 2.0 o Navidad — vacío = automático"
                     }
                     data-testid="github-push-version-input"
-                    className="w-full px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 transition-all"
+                    className="w-full px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-sm font-medium text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-emerald-500/30 transition-all"
                   />
                   <p className="text-[10px] text-slate-400">
                     Se publicará como{" "}
@@ -3428,7 +3428,7 @@ export default function DatabasePage() {
                     onChange={(e) => setGhPushCommitMsg(e.target.value)}
                     rows={3}
                     data-testid="github-push-message-input"
-                    className="w-full px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 transition-all resize-none"
+                    className="w-full px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-sm font-medium text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-emerald-500/30 transition-all resize-none"
                   />
                 </div>
 
@@ -3444,7 +3444,7 @@ export default function DatabasePage() {
                     whileHover={{ scale: 1.01 }} whileTap={{ scale: 0.98 }}
                     onClick={runPushToGithub}
                     data-testid="github-push-confirm-btn"
-                    className="flex-[1.4] flex items-center justify-center gap-2 py-3 rounded-2xl text-sm font-black text-white bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 shadow-lg transition-all"
+                    className="flex-[1.4] flex items-center justify-center gap-2 py-3 rounded-2xl text-sm font-black text-white bg-linear-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 shadow-lg transition-all"
                   >
                     <Upload size={15} /> Publicar
                   </motion.button>
@@ -3464,7 +3464,7 @@ export default function DatabasePage() {
           <motion.div
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
             onClick={() => setGhConnectOpen(false)}
-            className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
+            className="fixed inset-0 z-100 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
           >
             <motion.div
               onClick={(e) => e.stopPropagation()}
@@ -3473,7 +3473,7 @@ export default function DatabasePage() {
               className="w-full max-w-lg bg-white rounded-3xl shadow-2xl overflow-hidden"
               data-testid="github-connect-modal"
             >
-              <div className="bg-gradient-to-br from-slate-900 to-slate-800 text-white p-6 flex items-center gap-4">
+              <div className="bg-linear-to-br from-slate-900 to-slate-800 text-white p-6 flex items-center gap-4">
                 <div className="w-14 h-14 rounded-2xl bg-white/10 flex items-center justify-center">
                   <Github size={28} />
                 </div>
@@ -3511,7 +3511,7 @@ export default function DatabasePage() {
                     autoFocus
                     onKeyDown={(e) => e.key === "Enter" && handleConnectGithub()}
                     data-testid="github-connect-token-input"
-                    className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-slate-900/20 focus:bg-white transition-all"
+                    className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-sm font-mono focus:outline-hidden focus:ring-2 focus:ring-slate-900/20 focus:bg-white transition-all"
                   />
                   <p className="text-[10px] text-slate-500">
                     🔒 El token se guarda cifrado en tu base de datos. Solo se usa para push/pull al repositorio.
@@ -3530,7 +3530,7 @@ export default function DatabasePage() {
                     onClick={handleConnectGithub}
                     disabled={ghConnectSaving || !ghConnectToken.trim()}
                     data-testid="github-connect-submit-btn"
-                    className="flex-1 px-4 py-3 rounded-2xl bg-gradient-to-r from-slate-900 to-slate-800 text-white text-sm font-black flex items-center justify-center gap-2 disabled:opacity-50 shadow-lg"
+                    className="flex-1 px-4 py-3 rounded-2xl bg-linear-to-r from-slate-900 to-slate-800 text-white text-sm font-black flex items-center justify-center gap-2 disabled:opacity-50 shadow-lg"
                   >
                     {ghConnectSaving ? <Loader2 size={14} className="animate-spin" /> : <LogIn size={14} />}
                     {ghConnectSaving ? "Conectando..." : "Conectar cuenta"}

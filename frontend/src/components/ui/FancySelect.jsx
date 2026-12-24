@@ -55,7 +55,7 @@ export default function FancySelect({
         data-testid={testId}
         aria-haspopup="listbox"
         aria-expanded={open}
-        className={`w-full flex items-center gap-2 pl-4 pr-3 py-3 rounded-2xl text-sm font-bold cursor-pointer transition-all shadow-sm ${
+        className={`w-full flex items-center gap-2 pl-4 pr-3 py-3 rounded-2xl text-sm font-bold cursor-pointer transition-all shadow-xs ${
           active
             ? "btn-primary text-white shadow-md"
             : "glass text-slate-700 hover:shadow-md"
@@ -70,7 +70,7 @@ export default function FancySelect({
         )}
         {selected?.dot && (
           <span
-            className="w-2 h-2 rounded-full flex-shrink-0"
+            className="w-2 h-2 rounded-full shrink-0"
             style={{ background: selected.dot }}
           />
         )}
@@ -108,7 +108,7 @@ export default function FancySelect({
                     data-testid={testId ? `${testId}-option-${String(opt.value).toLowerCase()}` : undefined}
                     className={`relative w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold text-left transition-colors ${
                       isSel
-                        ? "bg-gradient-to-r from-[var(--t-from)]/12 to-[var(--t-to)]/12 text-slate-900"
+                        ? "bg-linear-to-r from-(--t-from)/12 to-(--t-to)/12 text-slate-900"
                         : "text-slate-600 hover:bg-slate-50"
                     }`}
                     role="option"
@@ -123,7 +123,7 @@ export default function FancySelect({
                       />
                     ) : opt.dot ? (
                       <span
-                        className="w-2 h-2 rounded-full flex-shrink-0"
+                        className="w-2 h-2 rounded-full shrink-0"
                         style={{ background: opt.dot }}
                       />
                     ) : (
@@ -135,7 +135,7 @@ export default function FancySelect({
                         initial={{ opacity: 0, scale: 0.96 }}
                         animate={{ opacity: 1, scale: 1 }}
                         transition={{ duration: 0.2, ease: "easeOut" }}
-                        className="w-5 h-5 rounded-full btn-primary flex items-center justify-center shadow-sm"
+                        className="w-5 h-5 rounded-full btn-primary flex items-center justify-center shadow-xs"
                       >
                         <Check size={11} className="text-white" strokeWidth={3} />
                       </motion.span>

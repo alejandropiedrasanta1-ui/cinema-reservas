@@ -5,9 +5,9 @@ import {
   Download, Globe, DollarSign,
   Bell, BellRing, Database, CheckCircle, XCircle, RefreshCw,
   Wifi, WifiOff, MessageCircle, Mail, Loader2, Monitor,
-  Package, AlertCircle, Zap, Clock, ChevronDown, ChevronRight, Clipboard,
-  Github, GitBranch, GitCommit, AlertTriangle, ArrowDownCircle, ExternalLink, CheckCircle2, Cog,
+  Package, AlertCircle, Zap, Clock, ChevronDown, ChevronRight, Clipboard, GitBranch, GitCommit, AlertTriangle, ArrowDownCircle, ExternalLink, CheckCircle2, Cog,
  Check } from "lucide-react";
+import { Github } from "@/components/icons/Github";
 import { useSettings, CURRENCIES } from "@/context/SettingsContext";
 import { useToast } from "@/hooks/use-toast";
 import { getAppSettings, updateAppSettings, getDbStats, testDbConnection, switchDatabase, resetDatabase, sendTestReminder, testEmailConnection, getBackupHistory, createServerBackup, deleteBackupFile, downloadBackupUrl, restoreBackup, getGithubConfig, saveGithubConfig, checkGithubUpdates, applyGithubUpdate, getDesktopNotifStatus, testDesktopNotif, notifyNextDesktop, openNotifSettings } from "@/lib/api";
@@ -21,6 +21,9 @@ import SettingsBanner from "@/components/SettingsBanner";
 import LicenseSection from "@/components/LicenseSection";
 import IncidentsPanel from "@/components/IncidentsPanel";
 import OfferSettingsSection from "@/components/OfferSettingsSection";
+import TaxSection from "@/components/TaxSection";
+import ClientMessageSection from "@/components/ClientMessageSection";
+import { getEventTypeName } from "@/lib/eventConfig";
 
 const container = { hidden: { opacity: 0 }, show: { opacity: 1, transition: { duration: 0.2, staggerChildren: 0.04 } } };
 
@@ -38,7 +41,7 @@ function buildWhatsappLink(phone, events) {
   const clean = (phone || "").replace(/\D/g, "");
   if (!clean) return null;
   const text = events && events.length > 0
-    ? `Hola! Recordatorio de Cinema Productions:\n${events.map(e => `• ${e.client_name} — ${e.event_type} el ${e.event_date}`).join("\n")}`
+    ? `Hola! Recordatorio de Cinema Productions:\n${events.map(e => `• ${e.client_name} — ${getEventTypeName(e.event_type)} el ${e.event_date}`).join("\n")}`
     : "Hola! Recordatorio de Cinema Productions: Tienes eventos próximos.";
   return `https://wa.me/${clean}?text=${encodeURIComponent(text)}`;
 }
@@ -76,9 +79,8 @@ export default function Settings() {
     // SMS placeholder
     sms_enabled: false,
     // Business config
-    company_name: "",
+    // company_name y company_phone se editan en ClientMessageSection (aquí se pisaban con "")
     company_address: "",
-    company_phone: "",
     company_website: "",
     company_tax_id: "",
     timezone: "America/Guatemala",
@@ -302,9 +304,7 @@ export default function Settings() {
           // SMS
           sms_enabled: data.sms_enabled ?? false,
           // Business config
-          company_name: data.company_name ?? "",
           company_address: data.company_address ?? "",
-          company_phone: data.company_phone ?? "",
           company_website: data.company_website ?? "",
           company_tax_id: data.company_tax_id ?? "",
           timezone: data.timezone ?? "America/Guatemala",
@@ -563,7 +563,7 @@ export default function Settings() {
       const detected = Intl.DateTimeFormat().resolvedOptions().timeZone;
       if (detected && detected !== notif.timezone) setNotif(p => ({ ...p, timezone: detected }));
     } catch { /* sin Intl: se queda la guardada */ }
-  }); // eslint-disable-line react-hooks/exhaustive-deps
+  });  
 
   // ── Guardado automático de Recordatorios (sin tener que pulsar «Guardar») ──
   const [autoSaved, setAutoSaved] = useState("");
@@ -742,6 +742,8 @@ export default function Settings() {
 
         {/* Tipos de evento y paquetes (lo que ofreces) */}
         <OfferSettingsSection />
+        <TaxSection />
+        <ClientMessageSection />
 
         {/* Language */}
         <Section icon={Globe} title={s.langTitle} desc={s.langDesc}>
@@ -962,7 +964,7 @@ export default function Settings() {
                     const active = (notif.reminder_hours_before || 0) === h;
                     return (
                       <button key={h} type="button" onClick={() => setNotif(p => ({ ...p, reminder_hours_before: h }))}
-                        className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all ${active ? "btn-primary text-white shadow-sm" : "bg-white text-slate-500 border border-slate-200 hover:border-slate-300"}`}>
+                        className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all ${active ? "btn-primary text-white shadow-xs" : "bg-white text-slate-500 border border-slate-200 hover:border-slate-300"}`}>
                         {h === 0 ? "No" : `${h} h`}
                       </button>
                     );
@@ -1005,7 +1007,7 @@ export default function Settings() {
                 const badge = !desk?.supported ? "NO DISPONIBLE" : blocked ? "BLOQUEADO" : !deskOn ? "OFF" : notif.reminders_enabled ? "ACTIVO" : "EN PAUSA";
                 const badgeCls = active ? "bg-emerald-100 text-emerald-700" : blocked ? "bg-red-100 text-red-600" : badge === "EN PAUSA" ? "bg-amber-100 text-amber-700" : "bg-slate-100 text-slate-500";
                 return (
-                  <div className={`rounded-2xl border transition-all ${active ? "border-indigo-300/70 bg-gradient-to-br from-indigo-50/70 to-white/40" : "border-slate-200/70 bg-white/40"}`}>
+                  <div className={`rounded-2xl border transition-all ${active ? "border-indigo-300/70 bg-linear-to-br from-indigo-50/70 to-white/40" : "border-slate-200/70 bg-white/40"}`}>
                     <button type="button"
                       data-testid="pc-channel-header"
                       onClick={() => { setOpenChannel(isOpen ? null : "pc"); if (!isOpen) loadDesk(); }}
@@ -1055,7 +1057,7 @@ export default function Settings() {
                                   <button type="button" data-testid="pc-desktop-toggle"
                                     onClick={() => setNotif(p => ({ ...p, desktop_notifications: !deskOn }))}
                                     className={`w-10 h-5 rounded-full transition-all relative ${deskOn ? "btn-primary" : "bg-slate-200"}`}>
-                                    <span className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-all ${deskOn ? "left-[22px]" : "left-0.5"}`} />
+                                    <span className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow-sm transition-all ${deskOn ? "left-[22px]" : "left-0.5"}`} />
                                   </button>
                                 </div>
 
@@ -1131,7 +1133,7 @@ export default function Settings() {
                 const configured = !!(notif.resend_api_key && notif.admin_email);
                 const active = configured && notif.email_enabled !== false;
                 return (
-                  <div className={`rounded-2xl border transition-all ${active ? "border-blue-300/70 bg-gradient-to-br from-blue-50/70 to-white/40" : "border-slate-200/70 bg-white/40"}`}>
+                  <div className={`rounded-2xl border transition-all ${active ? "border-blue-300/70 bg-linear-to-br from-blue-50/70 to-white/40" : "border-slate-200/70 bg-white/40"}`}>
                     <button type="button"
                       data-testid="resend-channel-header"
                       onClick={() => setOpenChannel(isOpen ? null : "resend")}
@@ -1154,7 +1156,7 @@ export default function Settings() {
                         <span role="switch" aria-checked={notif.email_enabled !== false} data-testid="email-toggle"
                           onClick={(e) => { e.stopPropagation(); setNotif(p => ({ ...p, email_enabled: p.email_enabled === false })); }}
                           className={`w-9 h-5 rounded-full transition-all relative shrink-0 cursor-pointer ${notif.email_enabled !== false ? "bg-blue-500" : "bg-slate-200"}`}>
-                          <span className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-all ${notif.email_enabled !== false ? "left-[18px]" : "left-0.5"}`} />
+                          <span className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow-sm transition-all ${notif.email_enabled !== false ? "left-[18px]" : "left-0.5"}`} />
                         </span>
                       )}
                       <ChevronRight size={16} className={`text-slate-400 transition-transform ${isOpen ? "rotate-90" : ""}`} />
@@ -1168,7 +1170,7 @@ export default function Settings() {
                             <div className="grid grid-cols-2 gap-2">
                               <a href="https://resend.com/login" target="_blank" rel="noreferrer"
                                 data-testid="resend-login-btn"
-                                className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-black shadow-sm">
+                                className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-black shadow-xs">
                                 <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M2 12l1.4-1.4 4.6 4.6L18 4l2 2L8 18z"/></svg>
                                 {language === "es" ? "Login Resend (Google)" : "Login (Google)"}
                               </a>
@@ -1190,7 +1192,7 @@ export default function Settings() {
                                   onChange={e => setNotif(p => ({ ...p, resend_api_key: e.target.value }))}
                                   placeholder="re_xxxxxxxxxxxxxxx"
                                   data-testid="notif-resend-key-input"
-                                  className="flex-1 min-w-0 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-300" />
+                                  className="flex-1 min-w-0 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-300" />
                                 <button type="button" onClick={() => pasteInto("resend_api_key")}
                                   data-testid="resend-key-paste"
                                   title="Pegar" className="px-2 rounded-lg bg-white border border-slate-200 text-slate-500 hover:text-blue-600 hover:border-blue-300">
@@ -1205,7 +1207,7 @@ export default function Settings() {
                                   onChange={e => setNotif(p => ({ ...p, admin_email: e.target.value }))}
                                   placeholder="tu@email.com"
                                   data-testid="notif-email-input"
-                                  className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-300" />
+                                  className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-300" />
                               </div>
                               <div>
                                 <label className="text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1 block">Remitente</label>
@@ -1213,7 +1215,7 @@ export default function Settings() {
                                   onChange={e => setNotif(p => ({ ...p, sender_name: e.target.value }))}
                                   placeholder="Cinema Productions"
                                   data-testid="notif-sender-name"
-                                  className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-300" />
+                                  className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-300" />
                               </div>
                             </div>
                             <div>
@@ -1224,7 +1226,7 @@ export default function Settings() {
                                 onChange={e => setNotif(p => ({ ...p, email_subject: e.target.value }))}
                                 placeholder="Recordatorio: eventos próximos"
                                 data-testid="notif-email-subject"
-                                className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-300" />
+                                className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-300" />
                             </div>
                             <div>
                               <label className="text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1 block">CC (coma)</label>
@@ -1232,7 +1234,7 @@ export default function Settings() {
                                 onChange={e => setNotif(p => ({ ...p, cc_emails: e.target.value }))}
                                 placeholder="socio@email.com, asistente@email.com"
                                 data-testid="notif-cc-emails"
-                                className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-300" />
+                                className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-300" />
                             </div>
                             <div className="flex items-center justify-between bg-white/50 rounded-lg px-3 py-2">
                               <div>
@@ -1246,7 +1248,7 @@ export default function Settings() {
                               <button data-testid="notify-client-toggle"
                                 onClick={() => setNotif(p => ({ ...p, notify_client: !p.notify_client }))}
                                 className={`w-9 h-5 rounded-full transition-all relative shrink-0 ${notif.notify_client ? "bg-blue-500" : "bg-slate-200"}`}>
-                                <span className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-all ${notif.notify_client ? "left-[18px]" : "left-0.5"}`} />
+                                <span className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow-sm transition-all ${notif.notify_client ? "left-[18px]" : "left-0.5"}`} />
                               </button>
                             </div>
                             <motion.button whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.97 }}
@@ -1275,7 +1277,7 @@ export default function Settings() {
                 const isOpen = openChannel === "telegram";
                 const active = notif.telegram_enabled && notif.telegram_bot_token && notif.telegram_chat_id;
                 return (
-                  <div className={`rounded-2xl border transition-all ${active ? "border-sky-300/70 bg-gradient-to-br from-sky-50/70 to-white/40" : "border-slate-200/70 bg-white/40"}`}>
+                  <div className={`rounded-2xl border transition-all ${active ? "border-sky-300/70 bg-linear-to-br from-sky-50/70 to-white/40" : "border-slate-200/70 bg-white/40"}`}>
                     <button type="button"
                       data-testid="telegram-channel-header"
                       onClick={() => setOpenChannel(isOpen ? null : "telegram")}
@@ -1295,7 +1297,7 @@ export default function Settings() {
                       <button data-testid="telegram-toggle"
                         onClick={(e) => { e.stopPropagation(); setNotif(p => ({ ...p, telegram_enabled: !p.telegram_enabled })); }}
                         className={`w-9 h-5 rounded-full transition-all relative shrink-0 ${notif.telegram_enabled ? "bg-sky-500" : "bg-slate-200"}`}>
-                        <span className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-all ${notif.telegram_enabled ? "left-[18px]" : "left-0.5"}`} />
+                        <span className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow-sm transition-all ${notif.telegram_enabled ? "left-[18px]" : "left-0.5"}`} />
                       </button>
                       <ChevronRight size={16} className={`text-slate-400 transition-transform ${isOpen ? "rotate-90" : ""}`} />
                     </button>
@@ -1331,7 +1333,7 @@ export default function Settings() {
                                   onChange={e => setNotif(p => ({ ...p, telegram_bot_token: e.target.value }))}
                                   placeholder="1234567890:AAF..."
                                   data-testid="telegram-token-input"
-                                  className="flex-1 min-w-0 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-300" />
+                                  className="flex-1 min-w-0 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-sky-300" />
                                 <button type="button" onClick={() => pasteInto("telegram_bot_token")}
                                   data-testid="telegram-token-paste"
                                   title="Pegar" className="px-2 rounded-lg bg-white border border-slate-200 text-slate-500 hover:text-sky-600 hover:border-sky-300">
@@ -1346,7 +1348,7 @@ export default function Settings() {
                                   onChange={e => setNotif(p => ({ ...p, telegram_chat_id: e.target.value }))}
                                   placeholder="123456789"
                                   data-testid="telegram-chatid-input"
-                                  className="flex-1 min-w-0 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-300" />
+                                  className="flex-1 min-w-0 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-sky-300" />
                                 <button type="button" onClick={() => pasteInto("telegram_chat_id")}
                                   data-testid="telegram-chatid-paste"
                                   title="Pegar" className="px-2 rounded-lg bg-white border border-slate-200 text-slate-500 hover:text-sky-600 hover:border-sky-300">
@@ -1373,7 +1375,7 @@ export default function Settings() {
                 const isOpen = openChannel === "ntfy";
                 const active = notif.ntfy_enabled && notif.ntfy_topic;
                 return (
-                  <div className={`rounded-2xl border transition-all ${active ? "border-orange-300/70 bg-gradient-to-br from-orange-50/70 to-white/40" : "border-slate-200/70 bg-white/40"}`}>
+                  <div className={`rounded-2xl border transition-all ${active ? "border-orange-300/70 bg-linear-to-br from-orange-50/70 to-white/40" : "border-slate-200/70 bg-white/40"}`}>
                     <button type="button"
                       data-testid="ntfy-channel-header"
                       onClick={() => setOpenChannel(isOpen ? null : "ntfy")}
@@ -1393,7 +1395,7 @@ export default function Settings() {
                       <button data-testid="ntfy-toggle"
                         onClick={(e) => { e.stopPropagation(); setNotif(p => ({ ...p, ntfy_enabled: !p.ntfy_enabled })); }}
                         className={`w-9 h-5 rounded-full transition-all relative shrink-0 ${notif.ntfy_enabled ? "bg-orange-500" : "bg-slate-200"}`}>
-                        <span className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-all ${notif.ntfy_enabled ? "left-[18px]" : "left-0.5"}`} />
+                        <span className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow-sm transition-all ${notif.ntfy_enabled ? "left-[18px]" : "left-0.5"}`} />
                       </button>
                       <ChevronRight size={16} className={`text-slate-400 transition-transform ${isOpen ? "rotate-90" : ""}`} />
                     </button>
@@ -1428,7 +1430,7 @@ export default function Settings() {
                                   onChange={e => setNotif(p => ({ ...p, ntfy_topic: e.target.value }))}
                                   placeholder="cinema-alex-2026"
                                   data-testid="ntfy-topic-input"
-                                  className="flex-1 min-w-0 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-orange-300" />
+                                  className="flex-1 min-w-0 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-orange-300" />
                                 <button type="button" onClick={() => pasteInto("ntfy_topic")}
                                   data-testid="ntfy-topic-paste"
                                   title="Pegar" className="px-2 rounded-lg bg-white border border-slate-200 text-slate-500 hover:text-orange-600 hover:border-orange-300">

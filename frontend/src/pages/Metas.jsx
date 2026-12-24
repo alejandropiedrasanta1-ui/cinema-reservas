@@ -88,7 +88,7 @@ function StreakCard({ streak, formatCurrency }) {
       {/* Fondo de color si hay badge (estático: antes latía sin parar) */}
       {badge && (
         <div className="absolute inset-0 opacity-25 pointer-events-none">
-          <div className={`w-full h-full bg-gradient-to-br ${badge.grad}`} />
+          <div className={`w-full h-full bg-linear-to-br ${badge.grad}`} />
         </div>
       )}
 
@@ -97,7 +97,7 @@ function StreakCard({ streak, formatCurrency }) {
         <div className="relative shrink-0">
           <div
             className={`w-16 h-16 rounded-2xl flex items-center justify-center shadow-lg ${
-              badge ? `bg-gradient-to-br ${badge.grad}` : "bg-gradient-to-br from-slate-300 to-slate-400"
+              badge ? `bg-linear-to-br ${badge.grad}` : "bg-linear-to-br from-slate-300 to-slate-400"
             }`}
           >
             <Flame size={28} className="text-white" strokeWidth={2.2} fill={badge ? "white" : "none"} />
@@ -113,7 +113,7 @@ function StreakCard({ streak, formatCurrency }) {
                 initial={{ opacity: 0, scale: 0.96 }}
                 animate={{ opacity: 1, scale: 1 }}
                 transition={{ duration: 0.2, ease: "easeOut" }}
-                className={`inline-flex items-center gap-1 bg-gradient-to-r ${badge.grad} text-white text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full shadow-md`}
+                className={`inline-flex items-center gap-1 bg-linear-to-r ${badge.grad} text-white text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full shadow-md`}
               >
                 <span>{badge.emoji}</span>{badge.label}
               </motion.span>
@@ -206,7 +206,7 @@ function GoalReachedModal({ open, onClose, type, monthLabel, amount, formatCurre
     <AnimatePresence>
       {open && (
         <motion.div
-          className="fixed inset-0 z-[9999] flex items-center justify-center px-4"
+          className="fixed inset-0 z-9999 flex items-center justify-center px-4"
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
           data-testid="goal-reached-modal"
         >
@@ -301,7 +301,7 @@ function MilestoneToast({ milestone, onDone }) {
           animate={{ y: 0, opacity: 1 }}
           exit={{ y: -8, opacity: 0, transition: { duration: 0.15 } }}
           transition={{ duration: 0.22, ease: "easeOut" }}
-          className="fixed top-6 left-1/2 -translate-x-1/2 z-[9998] pointer-events-none"
+          className="fixed top-6 left-1/2 -translate-x-1/2 z-9998 pointer-events-none"
           data-testid="milestone-toast"
         >
           <div className="flex items-center gap-3 px-5 py-3 rounded-full shadow-2xl border-2 border-white/40"
@@ -373,7 +373,7 @@ function MonthCard({ month, data, type, index, formatCurrency, onSave, celebrate
     >
       <div className="relative flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
-          <div className={`w-9 h-9 rounded-2xl bg-gradient-to-br ${typeCfg.grad} flex items-center justify-center shadow-sm`}>
+          <div className={`w-9 h-9 rounded-2xl bg-linear-to-br ${typeCfg.grad} flex items-center justify-center shadow-xs`}>
             <span className="text-[10px] font-black text-white tracking-wider">{MONTHS_SHORT[month - 1]}</span>
           </div>
           <div>
@@ -461,7 +461,7 @@ function MonthCard({ month, data, type, index, formatCurrency, onSave, celebrate
                   onKeyDown={(e) => { if (e.key === "Enter") save(); if (e.key === "Escape") setEditing(false); }}
                   data-testid={`meta-input-${month}`}
                   min="0" step="0.01"
-                  className="w-24 text-right bg-white border border-indigo-300 rounded-lg px-2 py-1 text-xs font-black text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-300"
+                  className="w-24 text-right bg-white border border-indigo-300 rounded-lg px-2 py-1 text-xs font-black text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-indigo-300"
                 />
                 <button onClick={save} disabled={saving} data-testid={`meta-save-${month}`}
                         className="p-1 rounded-lg bg-emerald-500 text-white hover:bg-emerald-600 transition-colors disabled:opacity-40">
@@ -638,7 +638,7 @@ function GoalDreamImage({ year, type }) {
   return (
     <>
       <div
-        className={`relative w-full sm:w-48 md:w-52 lg:w-56 aspect-[4/5] flex-shrink-0 cursor-pointer group rounded-3xl transition-shadow ${dropOver ? "ring-4 ring-indigo-400/70 bg-indigo-50/40" : ""}`}
+        className={`relative w-full sm:w-48 md:w-52 lg:w-56 aspect-4/5 shrink-0 cursor-pointer group rounded-3xl transition-shadow ${dropOver ? "ring-4 ring-indigo-400/70 bg-indigo-50/40" : ""}`}
         style={{ overflow: "visible", zIndex: 50 }}
         onDragOver={(e) => { e.preventDefault(); setDropOver(true); }}
         onDragLeave={() => setDropOver(false)}
@@ -706,7 +706,7 @@ function GoalDreamImage({ year, type }) {
           )}
         </AnimatePresence>
         {(working != null || dropOver) && (
-          <div className="absolute inset-0 rounded-3xl bg-white/80 backdrop-blur-sm flex flex-col items-center justify-center text-indigo-600 z-[70]" data-testid="goal-image-working">
+          <div className="absolute inset-0 rounded-3xl bg-white/80 backdrop-blur-xs flex flex-col items-center justify-center text-indigo-600 z-70" data-testid="goal-image-working">
             {working != null ? (
               <>
                 <Loader2 size={28} className="animate-spin" />
@@ -952,14 +952,14 @@ function GoalImageModal({ open, onClose, state, onChange, activeIdx, setActiveId
     <Dialog open={open} onOpenChange={(v) => !v && onClose?.()}>
       <DialogContent className="max-w-6xl w-[97vw] max-h-[95vh] p-0 bg-white border border-slate-200 rounded-2xl shadow-2xl overflow-hidden flex flex-col [&>button]:hidden">
         {/* Header simple */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-gradient-to-r from-white via-slate-50/40 to-white">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-linear-to-r from-white via-slate-50/40 to-white">
           <div>
             <DialogTitle className="text-lg font-bold text-slate-900 tracking-tight">Imágenes de tu meta</DialogTitle>
             <p className="text-xs text-slate-400 mt-0.5">Vista previa a tamaño real · arrastra para mover · guarda cuando termines</p>
           </div>
           <button
             onClick={onClose}
-            className="w-9 h-9 rounded-full bg-white/60 border border-slate-200/70 hover:bg-white hover:border-slate-300 flex items-center justify-center text-slate-500 hover:text-slate-800 transition-all shadow-sm"
+            className="w-9 h-9 rounded-full bg-white/60 border border-slate-200/70 hover:bg-white hover:border-slate-300 flex items-center justify-center text-slate-500 hover:text-slate-800 transition-all shadow-xs"
             data-testid="goal-modal-close"
             aria-label="Cerrar"
           >
@@ -969,7 +969,7 @@ function GoalImageModal({ open, onClose, state, onChange, activeIdx, setActiveId
 
         {/* Body scrollable */}
         <div className="grid grid-cols-1 md:grid-cols-[1fr_340px] gap-0 flex-1 overflow-hidden">
-          <div className="p-6 flex flex-col gap-5 overflow-y-auto bg-gradient-to-br from-slate-50/60 to-white">
+          <div className="p-6 flex flex-col gap-5 overflow-y-auto bg-linear-to-br from-slate-50/60 to-white">
             {/* Preview con VISOR: la imagen puede salir del marco; lo de fuera se atenúa */}
             <div
               onPointerDown={onPointerDown}
@@ -986,7 +986,7 @@ function GoalImageModal({ open, onClose, state, onChange, activeIdx, setActiveId
               {selected ? (
                 <>
                   {/* Escenario = tamaño real del visor (área visible en la tarjeta) */}
-                  <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[58%] max-w-[520px] aspect-[4/5]">
+                  <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[58%] max-w-[520px] aspect-4/5">
                     <img
                       key={selected.id}
                       src={selected.src}
@@ -1004,7 +1004,7 @@ function GoalImageModal({ open, onClose, state, onChange, activeIdx, setActiveId
 
                   {/* VISOR: marco + máscara (spotlight) que oscurece lo que queda fuera */}
                   <div
-                    className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[58%] max-w-[520px] aspect-[4/5] rounded-lg pointer-events-none"
+                    className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[58%] max-w-[520px] aspect-4/5 rounded-lg pointer-events-none"
                     style={{
                       boxShadow: "0 0 0 9999px rgba(15,23,42,0.55)",
                       outline: "2px solid rgba(255,255,255,0.95)",
@@ -1168,9 +1168,9 @@ function GoalImageModal({ open, onClose, state, onChange, activeIdx, setActiveId
               {draft.images.map((im, i) => (
                 <div key={im.id} onClick={() => setSelectedIdx(i)}
                   className={`relative group flex items-center gap-2 p-2 rounded-xl cursor-pointer transition-all ${
-                    i === selectedIdx ? "bg-white shadow-sm border border-indigo-200" : "bg-white/60 hover:bg-white border border-transparent"}`}
+                    i === selectedIdx ? "bg-white shadow-xs border border-indigo-200" : "bg-white/60 hover:bg-white border border-transparent"}`}
                   data-testid={`goal-modal-thumb-${i}`}>
-                  <div className="w-11 h-11 rounded-lg overflow-hidden flex-shrink-0"
+                  <div className="w-11 h-11 rounded-lg overflow-hidden shrink-0"
                     style={{ background: "repeating-conic-gradient(#e2e8f0 0% 25%, #f8fafc 0% 50%) 50% / 8px 8px" }}>
                     <img src={im.src} alt="" className="w-full h-full object-contain" />
                   </div>
@@ -1190,7 +1190,7 @@ function GoalImageModal({ open, onClose, state, onChange, activeIdx, setActiveId
         </div>
 
         {/* Footer con Guardar */}
-        <div className="flex items-center justify-between gap-3 px-6 py-4 border-t border-slate-100 bg-gradient-to-r from-white via-slate-50/40 to-white">
+        <div className="flex items-center justify-between gap-3 px-6 py-4 border-t border-slate-100 bg-linear-to-r from-white via-slate-50/40 to-white">
           <span className={`text-xs font-semibold transition-colors ${dirty ? "text-amber-600" : "text-slate-400"}`} data-testid="goal-modal-dirty">
             {dirty ? "● Cambios sin guardar" : "Todo guardado"}
           </span>
@@ -1256,7 +1256,7 @@ function GlassSlider({ value, min, max, step, onValueChange, testId }) {
         />
       </SliderPrimitive.Track>
       <SliderPrimitive.Thumb
-        className="block h-5 w-5 rounded-full focus:outline-none transition-transform hover:scale-110 active:scale-95"
+        className="block h-5 w-5 rounded-full focus:outline-hidden transition-transform hover:scale-110 active:scale-95"
         style={{
           background: "linear-gradient(135deg, rgba(255,255,255,0.98), rgba(255,255,255,0.72))",
           border: "1.5px solid rgba(99,102,241,0.85)",
@@ -1352,7 +1352,7 @@ function PositionField({ label, value, onChange, testId }) {
             const n = Number(v);
             if (!Number.isNaN(n)) onChange(n);
           }}
-          className="w-16 text-right text-[11px] font-black text-slate-900 tabular-nums bg-slate-100/70 rounded-md px-1.5 py-0.5 outline-none focus:ring-2 focus:ring-indigo-300"
+          className="w-16 text-right text-[11px] font-black text-slate-900 tabular-nums bg-slate-100/70 rounded-md px-1.5 py-0.5 outline-hidden focus:ring-2 focus:ring-indigo-300"
           style={{ fontFamily: "Cabinet Grotesk, sans-serif" }}
           data-testid={`${testId}-input`}
         />
@@ -1643,12 +1643,12 @@ export default function Metas() {
                   className="absolute inset-0 opacity-15 pointer-events-none"
                   style={{ background: `linear-gradient(135deg, var(--tw-gradient-stops))` }}
                 >
-                  <div className={`absolute inset-0 bg-gradient-to-br ${t.grad} opacity-50`} />
+                  <div className={`absolute inset-0 bg-linear-to-br ${t.grad} opacity-50`} />
                 </div>
               )}
               <div className="relative flex items-center gap-3">
                 <div
-                  className={`w-11 h-11 rounded-2xl bg-gradient-to-br ${t.grad} flex items-center justify-center shadow-md`}
+                  className={`w-11 h-11 rounded-2xl bg-linear-to-br ${t.grad} flex items-center justify-center shadow-md`}
                 >
                   <Icon size={18} className="text-white" strokeWidth={2} />
                 </div>
@@ -1681,10 +1681,10 @@ export default function Metas() {
           data-testid="annual-gastos-card"
         >
           <div className="absolute -top-20 -right-20 w-72 h-72 rounded-full opacity-20 pointer-events-none">
-            <div className={`w-full h-full rounded-full bg-gradient-to-br ${typeCfg.grad}`} style={SOFT_ORB} />
+            <div className={`w-full h-full rounded-full bg-linear-to-br ${typeCfg.grad}`} style={SOFT_ORB} />
           </div>
           <div className="relative flex items-center gap-4">
-            <div className={`w-14 h-14 rounded-2xl bg-gradient-to-br ${typeCfg.grad} flex items-center justify-center shadow-lg shrink-0`}>
+            <div className={`w-14 h-14 rounded-2xl bg-linear-to-br ${typeCfg.grad} flex items-center justify-center shadow-lg shrink-0`}>
               <Wallet size={24} className="text-white" strokeWidth={2} />
             </div>
             <div className="flex-1 min-w-0">
@@ -1716,11 +1716,11 @@ export default function Metas() {
         {/* Capa decorativa 1: gran orbe gradient del tipo (quieto; suavizado con máscara radial
             en vez de filter: blur, que obligaba a recalcular el desenfoque al repintar) */}
         <div className="absolute -top-24 -right-24 w-80 h-80 rounded-full opacity-25 pointer-events-none">
-          <div className={`w-full h-full rounded-full bg-gradient-to-br ${typeCfg.grad}`} style={SOFT_ORB} />
+          <div className={`w-full h-full rounded-full bg-linear-to-br ${typeCfg.grad}`} style={SOFT_ORB} />
         </div>
         {/* Capa decorativa 2: orbe secundario */}
         <div className="absolute -bottom-20 -left-16 w-64 h-64 rounded-full opacity-20 pointer-events-none">
-          <div className={`w-full h-full rounded-full bg-gradient-to-br ${typeCfg.grad}`} style={SOFT_ORB} />
+          <div className={`w-full h-full rounded-full bg-linear-to-br ${typeCfg.grad}`} style={SOFT_ORB} />
         </div>
         {/* Grid sutil */}
         <div
@@ -1759,7 +1759,7 @@ export default function Metas() {
                       onKeyDown={(e) => { if (e.key === "Enter") handleSaveAnnual(); if (e.key === "Escape") setAnnualEditing(false); }}
                       data-testid="annual-goal-input"
                       min="0" step="0.01"
-                      className="w-40 bg-white border border-indigo-300 rounded-xl px-3 py-1.5 text-base font-black text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-300"
+                      className="w-40 bg-white border border-indigo-300 rounded-xl px-3 py-1.5 text-base font-black text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-indigo-300"
                     />
                     <button onClick={handleSaveAnnual} disabled={savingAnnual} data-testid="annual-goal-save"
                             className="p-1.5 rounded-xl bg-emerald-500 text-white hover:bg-emerald-600 disabled:opacity-40">
@@ -1794,7 +1794,7 @@ export default function Metas() {
                 return (
                   <span
                     data-testid="streak-chip"
-                    className="group relative inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-black uppercase tracking-wider shadow-sm cursor-help"
+                    className="group relative inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-black uppercase tracking-wider shadow-xs cursor-help"
                     style={{
                       background: badge ? `linear-gradient(90deg, ${badge.glow.replace("0.55","0.95").replace("0.6","0.95")}, rgba(255,255,255,0.5))` : "rgba(148,163,184,0.18)",
                       color: badge ? "#fff" : "#475569",
@@ -1864,7 +1864,7 @@ export default function Metas() {
           </div>
 
           {/* Circular progress */}
-          <div className="relative w-40 h-40 flex-shrink-0 mx-auto lg:mx-0">
+          <div className="relative w-40 h-40 shrink-0 mx-auto lg:mx-0">
             <svg className="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
               <circle cx="50" cy="50" r="42" fill="none" stroke="rgba(148,163,184,0.2)" strokeWidth="8" />
               {/* el anillo avanza con el mismo contador que el % (antes framer reiniciaba una
@@ -1892,7 +1892,7 @@ export default function Metas() {
             </div>
             {data?.annual_reached && (
               <div
-                className="absolute -top-2 -right-2 w-10 h-10 rounded-full bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center shadow-lg"
+                className="absolute -top-2 -right-2 w-10 h-10 rounded-full bg-linear-to-br from-amber-400 to-orange-500 flex items-center justify-center shadow-lg"
               >
                 <Star size={16} className="text-white fill-white" />
               </div>

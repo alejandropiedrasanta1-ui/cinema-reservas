@@ -10,7 +10,13 @@ $nodeDir = Get-ChildItem "$PSScriptRoot\_node" -Directory -Filter "node-v*" -Err
 if ($nodeDir -and -not (Get-Command npx -ErrorAction SilentlyContinue)) { $env:PATH = "$($nodeDir.FullName);$env:PATH" }
 Push-Location $front
 try {
-    if (-not (Test-Path "node_modules")) { npx --yes yarn@1.22.22 install --frozen-lockfile }
+    # librerias: se instalan la primera vez y cuando cambia yarn.lock
+    $huella = (Get-FileHash "yarn.lock" -Algorithm SHA256).Hash
+    if ((Get-Content "node_modules\.huella" -ErrorAction SilentlyContinue) -ne $huella) {
+        npx --yes yarn@1.22.22 install --frozen-lockfile --non-interactive
+        if ($LASTEXITCODE) { throw "No se pudieron instalar las librerias" }
+        Set-Content "node_modules\.huella" $huella
+    }
     npx vite build --logLevel warn
     if ($LASTEXITCODE) { throw "vite build fallo" }
 } finally { Pop-Location }

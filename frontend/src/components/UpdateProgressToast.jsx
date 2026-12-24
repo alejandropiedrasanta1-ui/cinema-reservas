@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { Loader2, Download, Package, CheckCircle2, AlertTriangle, X } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
+import { useLocation, useNavigate } from "react-router-dom";
 import { getUpdateProgress } from "@/lib/api";
 
 /**
@@ -26,6 +27,8 @@ const FINAL_STATE_LINGER_MS = 5000;
 const STAGE_META = {
   downloading: { label: "Descargando actualización...", Icon: Download, color: "text-blue-500" },
   installing: { label: "Instalando nueva versión...", Icon: Package, color: "text-indigo-500" },
+  starting: { label: "Descargando actualización...", Icon: Download, color: "text-blue-500" },
+  ready: { label: "Versión nueva lista para instalar", Icon: CheckCircle2, color: "text-emerald-500" },
   done: { label: "Actualización completa", Icon: CheckCircle2, color: "text-emerald-500" },
   error: { label: "Error en la actualización", Icon: AlertTriangle, color: "text-rose-500" },
 };
@@ -40,7 +43,10 @@ function formatBytes(bytes) {
 }
 
 export default function UpdateProgressToast() {
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
   const [progress, setProgress] = useState(null);
+  const wasBusy = useRef(false);
   const [visible, setVisible] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const lingerTimerRef = useRef(null);
@@ -63,17 +69,18 @@ export default function UpdateProgressToast() {
         // Mostrar mientras haya actividad o durante 5s tras el estado final.
         if (p?.active || p?.stage === "downloading" || p?.stage === "installing") {
           setVisible(true);
-          setDismissed(false);
+          wasBusy.current = true;
           if (lingerTimerRef.current) {
             clearTimeout(lingerTimerRef.current);
             lingerTimerRef.current = null;
           }
-        } else if (p?.stage === "done" || p?.stage === "error") {
+        } else if (wasBusy.current && ["ready", "done", "error"].includes(p?.stage)) {
           // Estado final: mantener visible unos segundos y luego esconder.
           if (!lingerTimerRef.current && !dismissed) {
             setVisible(true);
             lingerTimerRef.current = setTimeout(() => {
               if (!cancelled) setVisible(false);
+              wasBusy.current = false;
               lingerTimerRef.current = null;
             }, FINAL_STATE_LINGER_MS);
           }
@@ -98,13 +105,13 @@ export default function UpdateProgressToast() {
     setDismissed(true);
   }, []);
 
-  if (!visible || !progress || dismissed) return null;
+  if (!visible || !progress || dismissed || pathname === "/actualizaciones") return null;
 
   const stage = progress.stage || "downloading";
   const meta = STAGE_META[stage] || STAGE_META.downloading;
   const { Icon, label, color } = meta;
   const percent = Math.max(0, Math.min(100, progress.percent || 0));
-  const isFinal = stage === "done" || stage === "error";
+  const isFinal = stage === "ready" || stage === "done" || stage === "error";
   const isAnimated = !isFinal;
 
   const sizeInfo =
@@ -120,12 +127,12 @@ export default function UpdateProgressToast() {
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: 12, scale: 0.96, transition: { duration: 0.15 } }}
         transition={{ duration: 0.22, ease: "easeOut" }}
-        className="fixed bottom-6 right-6 z-[9999] w-[340px] rounded-xl border bg-background/95 shadow-lg"
+        className="fixed bottom-6 right-6 z-9999 w-[340px] rounded-xl border bg-background/95 shadow-lg"
         data-testid="update-progress-toast"
       >
         <div className="p-4">
           <div className="flex items-start gap-3">
-            <div className={`flex-shrink-0 mt-0.5 ${color}`}>
+            <div className={`shrink-0 mt-0.5 ${color}`}>
               {isAnimated ? (
                 <Loader2 className="w-5 h-5 animate-spin" />
               ) : (
@@ -138,7 +145,7 @@ export default function UpdateProgressToast() {
                 <button
                   type="button"
                   onClick={dismiss}
-                  className="flex-shrink-0 text-muted-foreground hover:text-foreground transition-colors"
+                  className="shrink-0 text-muted-foreground hover:text-foreground transition-colors"
                   aria-label="Cerrar"
                 >
                   <X className="w-4 h-4" />
@@ -146,13 +153,13 @@ export default function UpdateProgressToast() {
               </div>
               {progress.name && (
                 <p className="text-[11px] text-muted-foreground truncate mt-0.5">
-                  {progress.name}
+                  {progress.message || (progress.version ? `Versión ${progress.version}` : progress.name)}
                 </p>
               )}
             </div>
           </div>
 
-          {stage !== "error" && (
+          {!isFinal && (
             <div className="mt-3">
               <Progress value={percent} className="h-1.5" />
               <div className="mt-1.5 flex items-center justify-between text-[11px] text-muted-foreground tabular-nums">
@@ -162,8 +169,12 @@ export default function UpdateProgressToast() {
             </div>
           )}
 
+          {stage === "ready" && (
+            <button type="button" onClick={() => { setVisible(false); navigate("/actualizaciones"); }}
+              className="mt-3 w-full py-2 rounded-lg btn-primary text-white text-xs font-bold">Ver e instalar</button>
+          )}
           {stage === "error" && progress.error && (
-            <p className="mt-2 text-xs text-rose-600 dark:text-rose-400 break-words">
+            <p className="mt-2 text-xs text-rose-600 dark:text-rose-400 wrap-break-word">
               {progress.error}
             </p>
           )}

@@ -10,6 +10,7 @@ import PageHeader from "@/components/PageHeader";
 import SocioProfileModal from "@/components/SocioProfileModal";
 import SocioAvatarUpload from "@/components/SocioAvatarUpload";
 import { apiMsg, localDate } from "@/lib/apiMsg";
+import { getEventTypeName } from "@/lib/eventConfig";
 
 // Ordena eventos por fecha: próximos ascendentes primero, luego pasados descendentes
 const sortEventsByDate = (evs) => {
@@ -67,7 +68,7 @@ function AssignEventPanel({ socio, reservations, formatCurrency, onAssigned, onC
   // Aplicar filtro de búsqueda si escribe
   const filtered = query.trim()
     ? sorted.filter(r =>
-        (r.event_type || "").toLowerCase().includes(query.toLowerCase()) ||
+        (getEventTypeName(r.event_type) || "").toLowerCase().includes(query.toLowerCase()) ||
         (r.client_name || "").toLowerCase().includes(query.toLowerCase())
       )
     : sorted;
@@ -85,7 +86,7 @@ function AssignEventPanel({ socio, reservations, formatCurrency, onAssigned, onC
       const res = reservations.find(r => r.id === selectedRes);
       const partners = [...(res.assigned_partners || []), { socio_id: socio.id, payment: parseFloat(payment) || 0, payment_status: "Pendiente" }];
       await updateReservation(selectedRes, { assigned_partners: partners });
-      toast({ title: `${socio.name} asignado a "${res.event_type}" ✓` });
+      toast({ title: `${socio.name} asignado a "${getEventTypeName(res.event_type)}" ✓` });
       onAssigned();
     } catch (err) { toast({ title: "Error al asignar evento", description: apiMsg(err), variant: "destructive" }); }
     finally { setSaving(false); }
@@ -146,7 +147,7 @@ function AssignEventPanel({ socio, reservations, formatCurrency, onAssigned, onC
                   value={query}
                   onChange={e => { setQuery(e.target.value); setShowAll(true); }}
                   placeholder="Buscar evento o cliente..."
-                  className="w-full bg-white/70 border border-indigo-200/60 rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-700 placeholder:text-indigo-300 focus:outline-none focus:ring-2 focus:ring-indigo-300 focus:bg-white transition-all"
+                  className="w-full bg-white/70 border border-indigo-200/60 rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-700 placeholder:text-indigo-300 focus:outline-hidden focus:ring-2 focus:ring-indigo-300 focus:bg-white transition-all"
                   data-testid={`assign-search-${socio.id}`}
                 />
               </div>
@@ -173,7 +174,7 @@ function AssignEventPanel({ socio, reservations, formatCurrency, onAssigned, onC
                     >
                       <div className="flex items-center gap-2">
                         <div className={`w-1.5 h-1.5 rounded-full shrink-0 ${isFuture ? "bg-emerald-400" : "bg-slate-300"}`} />
-                        <p className="text-xs font-black text-slate-900 flex-1 truncate">{r.event_type}</p>
+                        <p className="text-xs font-black text-slate-900 flex-1 truncate">{getEventTypeName(r.event_type)}</p>
                         <span className={`text-[9px] font-black px-1.5 py-0.5 rounded-full whitespace-nowrap ${
                           isFuture
                             ? "bg-emerald-100 text-emerald-700"
@@ -237,7 +238,7 @@ function AssignEventPanel({ socio, reservations, formatCurrency, onAssigned, onC
                           min="0"
                           step="0.01"
                           autoFocus
-                          className="w-full bg-transparent border-none focus:outline-none text-lg font-black text-slate-900 placeholder:text-slate-300"
+                          className="w-full bg-transparent border-none focus:outline-hidden text-lg font-black text-slate-900 placeholder:text-slate-300"
                           style={{ fontFamily: "Cabinet Grotesk, sans-serif" }}
                           data-testid={`assign-payment-input-${socio.id}`}
                         />
@@ -252,7 +253,7 @@ function AssignEventPanel({ socio, reservations, formatCurrency, onAssigned, onC
                       </button>
                     </div>
                     <p className="text-[10px] text-white/60 font-semibold mt-1.5">
-                      Déjalo en 0 si aún no lo defines · {selectedEvent?.event_type}
+                      Déjalo en 0 si aún no lo defines · {getEventTypeName(selectedEvent?.event_type)}
                     </p>
                   </div>
                 </motion.div>
@@ -425,7 +426,7 @@ export default function Socios() {
                   <div className="flex items-center gap-3">
                     <GripVertical size={14} className="text-slate-300 hover:text-slate-500 transition-colors cursor-grab shrink-0" />
                     <SocioAvatarUpload socio={socio} size={52} onChanged={() => load({ silent: true })}
-                      badge={<div className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-white flex items-center justify-center shadow-sm pointer-events-none" title={socio.role}>
+                      badge={<div className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-white flex items-center justify-center shadow-xs pointer-events-none" title={socio.role}>
                         <RoleIcon size={11} className="text-slate-600" />
                       </div>} />
                     <button
@@ -525,7 +526,7 @@ export default function Socios() {
                             }`}
                           >
                             <div className="flex items-center gap-2 mb-1.5">
-                              <p className="text-xs font-black text-slate-800 flex-1">{ev.event_type}</p>
+                              <p className="text-xs font-black text-slate-800 flex-1">{getEventTypeName(ev.event_type)}</p>
                               <span className="text-[10px] text-slate-400">{ev.event_date?.split("-").reverse().join("/")}</span>
                             </div>
                             <div className="flex items-center gap-2">
@@ -578,10 +579,10 @@ export default function Socios() {
                           className={`group w-full flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs transition-all border ${
                             evPaid
                               ? "bg-emerald-50/50 border-emerald-200/50 hover:bg-amber-50/70 hover:border-amber-300/60"
-                              : "bg-white/20 border-transparent hover:bg-emerald-50/70 hover:border-emerald-300/60 hover:shadow-sm"
+                              : "bg-white/20 border-transparent hover:bg-emerald-50/70 hover:border-emerald-300/60 hover:shadow-xs"
                           }`}
                         >
-                          <span className="font-bold text-slate-700 flex-1 truncate text-left">{ev.event_type}</span>
+                          <span className="font-bold text-slate-700 flex-1 truncate text-left">{getEventTypeName(ev.event_type)}</span>
                           <span className="text-slate-400 group-hover:hidden">{ev.event_date?.split("-").reverse().join("/")}</span>
                           {/* Estado por defecto */}
                           <span className={`font-bold text-[9px] px-1.5 py-0.5 rounded-full group-hover:hidden ${evPaid ? "bg-emerald-100 text-emerald-600" : "bg-amber-100 text-amber-600"}`}>
@@ -592,7 +593,7 @@ export default function Socios() {
                             className={`hidden group-hover:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black transition-all ${
                               evPaid
                                 ? "bg-amber-500 text-white"
-                                : "bg-emerald-500 text-white shadow"
+                                : "bg-emerald-500 text-white shadow-sm"
                             }`}
                           >
                             <CheckCircle size={9} />

@@ -1,6 +1,7 @@
 import { memo, useEffect, useRef, useState, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Wallet, Sparkles, AlertCircle, Camera, Video, Users, ArrowRight, Flame, TrendingDown, CheckCircle, Clock, ChevronDown } from "lucide-react";
+import { getEventTypeName } from "@/lib/eventConfig";
 
 /**
  * Big animated banner for the Socios (partners) page.
@@ -220,7 +221,7 @@ const DebtTicker = memo(function DebtTicker({ debts, formatCurrency, jumpTo }) {
                   >
                     <TrendingDown size={12} className="text-amber-300" />
                     <span className="text-white/85 text-[11px] font-bold">
-                      {current.next.event_type}
+                      {getEventTypeName(current.next.event_type)}
                       {current.next.event_date
                         ? ` · ${current.next.event_date.split("-").reverse().join("/")}`
                         : ""}
@@ -499,7 +500,7 @@ export default function PartnerDebtBanner({
                       <div className="flex items-stretch">
                         <button
                           onClick={() => { setJumpTo({ id: d.socio_id }); setExpandedSocioId(isExpanded ? null : d.socio_id); }}
-                          className="flex-1 min-w-0 flex items-center justify-between gap-2 px-3 py-2 text-left hover:bg-white/[0.10] transition-colors"
+                          className="flex-1 min-w-0 flex items-center justify-between gap-2 px-3 py-2 text-left hover:bg-white/10 transition-colors"
                           data-testid={`banner-debt-row-toggle-${d.socio_id}`}
                         >
                           <div className="flex items-center gap-2 min-w-0">
@@ -545,7 +546,7 @@ export default function PartnerDebtBanner({
                         {onScrollTo && (
                           <button
                             onClick={(e) => { e.stopPropagation(); onScrollTo(d.socio_id); }}
-                            className="px-2 hover:bg-white/[0.10] transition-colors border-l border-white/10"
+                            className="px-2 hover:bg-white/10 transition-colors border-l border-white/10"
                             title="Ir a la tarjeta del socio"
                             data-testid={`banner-goto-${d.socio_id}`}
                           >
@@ -572,9 +573,9 @@ export default function PartnerDebtBanner({
                                 const key = `${ev.id}-${d.socio_id}`;
                                 const isToggling = togglingKey === key;
                                 return (
-                                  <div key={ev.id} className="flex items-center gap-2 px-2 py-1.5 rounded-lg bg-white/[0.04]">
+                                  <div key={ev.id} className="flex items-center gap-2 px-2 py-1.5 rounded-lg bg-white/4">
                                     <div className="flex-1 min-w-0">
-                                      <p className="text-[11px] font-black text-white/90 truncate">{ev.event_type}</p>
+                                      <p className="text-[11px] font-black text-white/90 truncate">{getEventTypeName(ev.event_type)}</p>
                                       <p className="text-[9px] text-white/50 font-semibold truncate">
                                         {ev.client_name}
                                         {ev.event_date ? ` · ${ev.event_date.split("-").reverse().join("/")}` : ""}

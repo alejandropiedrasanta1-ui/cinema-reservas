@@ -50,7 +50,7 @@ export default function LockScreen() {
   };
 
   return (
-    <div className="fixed inset-0 z-[500] flex items-center justify-center overflow-hidden"
+    <div className="fixed inset-0 z-500 flex items-center justify-center overflow-hidden"
       style={{ background: "radial-gradient(ellipse at 50% 30%, #1e1b4b 0%, #0f0e1f 60%, #090812 100%)" }}
       data-testid="lock-screen">
 
@@ -92,7 +92,7 @@ export default function LockScreen() {
               placeholder="Contraseña"
               autoFocus
               data-testid="lock-password-input"
-              className={`w-full px-4 py-3.5 pr-11 rounded-2xl text-sm font-semibold text-white placeholder-slate-500 focus:outline-none transition-all ${error ? "ring-2 ring-red-500/70" : "focus:ring-2 focus:ring-indigo-400/60"}`}
+              className={`w-full px-4 py-3.5 pr-11 rounded-2xl text-sm font-semibold text-white placeholder-slate-500 focus:outline-hidden transition-all ${error ? "ring-2 ring-red-500/70" : "focus:ring-2 focus:ring-indigo-400/60"}`}
               style={{ background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.14)" }}
             />
             <button type="button" onClick={() => setShowPass(s => !s)} tabIndex={-1}
@@ -152,7 +152,7 @@ export default function LockScreen() {
               <div className="flex gap-2">
                 <input value={licKey} onChange={e => setLicKey(e.target.value)} placeholder="Clave de licencia"
                   data-testid="lock-license-input"
-                  className="flex-1 min-w-0 px-3 py-2 rounded-xl text-xs font-mono text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-400/60"
+                  className="flex-1 min-w-0 px-3 py-2 rounded-xl text-xs font-mono text-white placeholder-slate-500 focus:outline-hidden focus:ring-2 focus:ring-indigo-400/60"
                   style={{ background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.14)" }} />
                 <button type="submit" disabled={licBusy || !licKey.trim()} data-testid="lock-license-btn"
                   className="px-3 py-2 rounded-xl text-xs font-black text-white disabled:opacity-50"

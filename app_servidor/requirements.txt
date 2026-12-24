@@ -1,17 +1,20 @@
-# Cinema Reservas - dependencias del servidor (app.py v1.20.84+)
-fastapi>=0.100.0
-uvicorn>=0.20.0
-motor>=3.0.0
-pymongo>=4.0.0
-dnspython>=2.3.0
-python-dotenv>=1.0.0
-pydantic>=2.0.0
-python-multipart>=0.0.9
-mongomock-motor>=0.0.36
-resend>=2.0.0
-httpx>=0.24.0
-openpyxl>=3.1.0
-pyzipper>=0.3.0
-certifi
-cryptography>=42.0.0
-tzdata>=2023.3
+# Cinema Reservas - dependencias del servidor. Versiones fijas para que Windows, Mac y la
+# nube usen exactamente lo mismo que se probó. Para actualizar: cambia aquí y repite las pruebas.
+fastapi==0.168.4
+uvicorn==0.58.0
+motor==3.7.1
+pymongo==4.20.3
+dnspython==2.9.2
+python-dotenv==1.2.4
+pydantic==2.14.4
+python-multipart==0.0.37
+mongomock-motor==0.0.36
+resend==2.61.2
+httpx==0.29.0
+openpyxl==3.1.5
+pyzipper==0.4.0
+certifi==2026.11.20
+# Mac Intel: la 48.0.1 es la última que se publica para ese procesador
+cryptography==51.0.1; sys_platform != "darwin" or platform_machine != "x86_64"
+cryptography==48.0.1; sys_platform == "darwin" and platform_machine == "x86_64"
+tzdata==2026.6

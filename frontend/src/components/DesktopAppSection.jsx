@@ -223,7 +223,7 @@ export function DesktopAppSection() {
       title={s.desktopTitle}
       desc={s.desktopDesc}
       badge={
-        <span className="text-[10px] font-black px-2.5 py-1 rounded-full bg-gradient-to-r from-indigo-500 to-purple-500 text-white shadow-sm">
+        <span className="text-[10px] font-black px-2.5 py-1 rounded-full bg-linear-to-r from-indigo-500 to-purple-500 text-white shadow-xs">
           {s.desktopBadge}
         </span>
       }
@@ -252,18 +252,18 @@ export function DesktopAppSection() {
         </div>
 
         {/* ══ BOTÓN ÚNICO: COMPILAR + DESCARGAR ══════════════════════ */}
-        <div className={`rounded-2xl border overflow-hidden shadow-sm transition-all ${
-          isError ? "border-red-200 bg-gradient-to-br from-red-50/40 to-white/80" :
-          isDone ? "border-emerald-200 bg-gradient-to-br from-emerald-50/40 to-white/80" :
-          "border-indigo-100/80 bg-gradient-to-br from-white/80 to-indigo-50/40"
+        <div className={`rounded-2xl border overflow-hidden shadow-xs transition-all ${
+          isError ? "border-red-200 bg-linear-to-br from-red-50/40 to-white/80" :
+          isDone ? "border-emerald-200 bg-linear-to-br from-emerald-50/40 to-white/80" :
+          "border-indigo-100/80 bg-linear-to-br from-white/80 to-indigo-50/40"
         }`}>
           <div className="px-4 py-3 border-b border-indigo-100/60 bg-white/50">
             <div className="flex items-center gap-2.5">
-              <div className={`w-7 h-7 rounded-full flex items-center justify-center text-white shadow-sm flex-shrink-0 ${
-                isDone ? "bg-gradient-to-br from-emerald-500 to-emerald-600" :
-                isError ? "bg-gradient-to-br from-red-500 to-red-600" :
-                isBusy ? "bg-gradient-to-br from-indigo-500 to-purple-500 animate-pulse" :
-                "bg-gradient-to-br from-indigo-500 to-purple-500"
+              <div className={`w-7 h-7 rounded-full flex items-center justify-center text-white shadow-xs shrink-0 ${
+                isDone ? "bg-linear-to-br from-emerald-500 to-emerald-600" :
+                isError ? "bg-linear-to-br from-red-500 to-red-600" :
+                isBusy ? "bg-linear-to-br from-indigo-500 to-purple-500 animate-pulse" :
+                "bg-linear-to-br from-indigo-500 to-purple-500"
               }`}>
                 {isDone ? <CheckCircle size={14} /> : isError ? <XCircle size={14} /> : <Rocket size={14} />}
               </div>
@@ -301,7 +301,7 @@ export function DesktopAppSection() {
                             isCurrent || isCompleted || isFailed ? "opacity-100" : "opacity-40"
                           }`}
                         >
-                          <div className={`w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0 text-[9px] font-black ${
+                          <div className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 text-[9px] font-black ${
                             isFailed ? "bg-red-500 text-white" :
                             isCompleted ? "bg-emerald-500 text-white" :
                             isCurrent ? "bg-indigo-500 text-white" :
@@ -341,9 +341,9 @@ export function DesktopAppSection() {
                       <div
                         style={{ width: `${progress}%` }}
                         className={`h-full ${
-                          isError ? "bg-gradient-to-r from-red-500 to-red-600" :
-                          isDone ? "bg-gradient-to-r from-emerald-500 to-emerald-600" :
-                          "bg-gradient-to-r from-indigo-500 to-purple-500"
+                          isError ? "bg-linear-to-r from-red-500 to-red-600" :
+                          isDone ? "bg-linear-to-r from-emerald-500 to-emerald-600" :
+                          "bg-linear-to-r from-indigo-500 to-purple-500"
                         }`}
                       />
                     </div>
@@ -444,7 +444,7 @@ export function DesktopAppSection() {
               {installerInfo?.status === "ready" && installerInfo?.sha256 && (
                 <div
                   data-testid="desktop-installer-sha256"
-                  className="rounded-xl border border-indigo-200/70 bg-gradient-to-br from-indigo-50/60 to-white overflow-hidden"
+                  className="rounded-xl border border-indigo-200/70 bg-linear-to-br from-indigo-50/60 to-white overflow-hidden"
                 >
                   <button
                     type="button"
@@ -453,8 +453,8 @@ export function DesktopAppSection() {
                     data-testid="desktop-installer-sha256-toggle"
                   >
                     <div className="flex items-center gap-2 min-w-0">
-                      <Shield size={12} className="text-indigo-600 flex-shrink-0" />
-                      <span className="text-[10px] font-black text-slate-600 uppercase tracking-wider flex-shrink-0">
+                      <Shield size={12} className="text-indigo-600 shrink-0" />
+                      <span className="text-[10px] font-black text-slate-600 uppercase tracking-wider shrink-0">
                         SHA256
                       </span>
                       <code className="text-[10px] font-mono text-slate-700 truncate">
@@ -466,7 +466,7 @@ export function DesktopAppSection() {
                       role="button"
                       tabIndex={0}
                       data-testid="desktop-installer-sha256-copy"
-                      className="flex items-center gap-1 text-[10px] font-black px-2 py-1 rounded-md bg-indigo-600 text-white hover:bg-indigo-700 transition-colors flex-shrink-0 cursor-pointer"
+                      className="flex items-center gap-1 text-[10px] font-black px-2 py-1 rounded-md bg-indigo-600 text-white hover:bg-indigo-700 transition-colors shrink-0 cursor-pointer"
                     >
                       {installerHashCopied ? <CheckCircle size={11} /> : <Copy size={11} />}
                       {installerHashCopied
@@ -559,7 +559,7 @@ export function DesktopAppSection() {
               {exeInfo?.status === "ready" && exeInfo?.sha256 && (
                 <div
                   data-testid="desktop-exe-sha256"
-                  className="mt-2 rounded-xl border border-slate-200/70 bg-gradient-to-br from-slate-50 to-white overflow-hidden"
+                  className="mt-2 rounded-xl border border-slate-200/70 bg-linear-to-br from-slate-50 to-white overflow-hidden"
                 >
                   <button
                     type="button"
@@ -568,8 +568,8 @@ export function DesktopAppSection() {
                     data-testid="desktop-exe-sha256-toggle"
                   >
                     <div className="flex items-center gap-2 min-w-0">
-                      <Shield size={12} className="text-emerald-600 flex-shrink-0" />
-                      <span className="text-[10px] font-black text-slate-600 uppercase tracking-wider flex-shrink-0">
+                      <Shield size={12} className="text-emerald-600 shrink-0" />
+                      <span className="text-[10px] font-black text-slate-600 uppercase tracking-wider shrink-0">
                         SHA256
                       </span>
                       <code className="text-[10px] font-mono text-slate-700 truncate">
@@ -581,7 +581,7 @@ export function DesktopAppSection() {
                       role="button"
                       tabIndex={0}
                       data-testid="desktop-exe-sha256-copy"
-                      className="flex items-center gap-1 text-[10px] font-black px-2 py-1 rounded-md bg-slate-900 text-white hover:bg-slate-700 transition-colors flex-shrink-0 cursor-pointer"
+                      className="flex items-center gap-1 text-[10px] font-black px-2 py-1 rounded-md bg-slate-900 text-white hover:bg-slate-700 transition-colors shrink-0 cursor-pointer"
                     >
                       {hashCopied ? <CheckCircle size={11} /> : <Copy size={11} />}
                       {hashCopied
@@ -637,15 +637,15 @@ export function DesktopAppSection() {
         </div>
 
         {/* Instrucciones de uso */}
-        <div className="rounded-xl bg-gradient-to-br from-slate-50 to-white border border-slate-200/60 p-3">
+        <div className="rounded-xl bg-linear-to-br from-slate-50 to-white border border-slate-200/60 p-3">
           <p className="text-[10px] font-black text-slate-500 uppercase tracking-wider mb-2">
             {language === "es" ? "Después de descargar" : "After downloading"}
           </p>
           <ol className="space-y-1.5 text-[11px] text-slate-600">
-            <li className="flex gap-2"><span className="font-black text-indigo-500 flex-shrink-0">1.</span> {language === "es" ? "Descomprime el .zip donde prefieras" : "Extract the .zip anywhere"}</li>
-            <li className="flex gap-2"><span className="font-black text-indigo-500 flex-shrink-0">2.</span> {language === "es" ? "Doble clic en" : "Double-click"} <code className="px-1.5 py-0.5 rounded bg-slate-100 font-mono text-[10px]">start.bat</code></li>
-            <li className="flex gap-2"><span className="font-black text-indigo-500 flex-shrink-0">3.</span> {language === "es" ? "Se instalarán dependencias automáticamente (primera vez tarda 1-3 min)" : "Dependencies auto-install (first time takes 1-3 min)"}</li>
-            <li className="flex gap-2"><span className="font-black text-indigo-500 flex-shrink-0">4.</span> {language === "es" ? "El navegador se abrirá con la app funcionando" : "Browser opens with the app running"}</li>
+            <li className="flex gap-2"><span className="font-black text-indigo-500 shrink-0">1.</span> {language === "es" ? "Descomprime el .zip donde prefieras" : "Extract the .zip anywhere"}</li>
+            <li className="flex gap-2"><span className="font-black text-indigo-500 shrink-0">2.</span> {language === "es" ? "Doble clic en" : "Double-click"} <code className="px-1.5 py-0.5 rounded bg-slate-100 font-mono text-[10px]">start.bat</code></li>
+            <li className="flex gap-2"><span className="font-black text-indigo-500 shrink-0">3.</span> {language === "es" ? "Se instalarán dependencias automáticamente (primera vez tarda 1-3 min)" : "Dependencies auto-install (first time takes 1-3 min)"}</li>
+            <li className="flex gap-2"><span className="font-black text-indigo-500 shrink-0">4.</span> {language === "es" ? "El navegador se abrirá con la app funcionando" : "Browser opens with the app running"}</li>
           </ol>
           <p className="text-[10px] text-slate-400 mt-2.5 leading-relaxed">
             {language === "es"

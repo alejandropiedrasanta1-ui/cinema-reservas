@@ -1,3 +1,6 @@
+import { getEventTypeName } from "@/lib/eventConfig";
+import { splitTax, taxLabel } from "@/lib/offer";
+
 // Rendimiento: jspdf (y html2canvas/purify que arrastra, ~400 KB) ya no se carga al abrir
 // la app: se descarga la primera vez que se exporta un PDF.
 let _jsPDF = null;
@@ -160,7 +163,7 @@ export async function generateReservationPDF(reservation, formatCurrency, logoBa
   y += 7;
   doc.setFontSize(10); doc.setFont("helvetica", "normal");
   doc.setTextColor(...t.eventTypeColor);
-  doc.text(reservation.event_type || "", ml, y);
+  doc.text(getEventTypeName(reservation.event_type) || "", ml, y);
 
   // Status badge
   const sc = STATUS_COLORS[reservation.status] || [120, 120, 120];
@@ -215,6 +218,8 @@ export async function generateReservationPDF(reservation, formatCurrency, logoBa
   let y2 = sectionHeader(col2x, "RESUMEN DE PAGO", y);
   const total = reservation.total_amount || 0, advance = reservation.advance_paid || 0;
   const balance = total - advance, pct = total > 0 ? Math.round((advance / total) * 100) : 0;
+  const { base, tax } = splitTax(total, reservation.tax_rate);
+  if (tax) y2 = fieldRow(col2x, `Precio + ${taxLabel(reservation.tax_name, reservation.tax_rate)}`, `${formatCurrency(base)} + ${formatCurrency(tax)}`, y2);
   y2 = fieldRow(col2x, "Total del evento", formatCurrency(total), y2, true);
   y2 = fieldRow(col2x, "Anticipo pagado", formatCurrency(advance), y2, true);
 
@@ -383,7 +388,7 @@ export async function generateAllReservationsPDF(reservations, formatCurrency, l
     doc.setTextColor(20, 20, 45); doc.setFontSize(8.5); doc.setFont("helvetica", "bold");
     doc.text(doc.splitTextToSize(r.client_name || "—", COL_W[0] - 2)[0], COL_X[0] + 1.5, yPos + 5);
     doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); doc.setTextColor(80, 80, 110);
-    doc.text(doc.splitTextToSize(r.event_type || "—", COL_W[1] - 2)[0], COL_X[1] + 1.5, yPos + 5);
+    doc.text(doc.splitTextToSize(getEventTypeName(r.event_type) || "—", COL_W[1] - 2)[0], COL_X[1] + 1.5, yPos + 5);
     doc.setTextColor(60, 60, 90);
     doc.text(fmtDate(r.event_date), COL_X[2] + 1.5, yPos + 5);
     doc.setFont("helvetica", "bold"); doc.setTextColor(20, 20, 45);

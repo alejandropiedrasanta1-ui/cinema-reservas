@@ -81,7 +81,7 @@ export function NavMenuSection() {
                   onChange={e => rename(item.path, e.target.value)}
                   placeholder={defaultLabel(item.path)}
                   data-testid={`nav-rename-${item.path.replace("/", "")}`}
-                  className={`flex-1 min-w-0 bg-transparent text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[var(--t-from)]/30 rounded-lg px-2 py-1 transition-all ${item.custom ? "text-[var(--t-from)]" : "text-slate-700 placeholder-slate-500"}`}
+                  className={`flex-1 min-w-0 bg-transparent text-sm font-semibold focus:outline-hidden focus:ring-2 focus:ring-(--t-from)/30 rounded-lg px-2 py-1 transition-all ${item.custom ? "text-(--t-from)" : "text-slate-700 placeholder-slate-500"}`}
                 />
                 {item.custom && (
                   <button onClick={() => rename(item.path, "")} title={es ? "Restaurar nombre" : "Reset name"}

@@ -25,7 +25,7 @@ export async function reportError({ source = "frontend", message, stack = "", co
     if (_seen.has(fp)) return null; // ya reportado en esta sesión
     _seen.add(fp);
 
-    // eslint-disable-next-line no-console
+     
     console.error(`[cp-error] ${source}: ${msg}`, stack);
 
     const payload = {
@@ -46,7 +46,7 @@ export async function reportError({ source = "frontend", message, stack = "", co
     } catch { /* ignore */ }
     return data;
   } catch (e) {
-    // eslint-disable-next-line no-console
+     
     console.error("[cp-error] no se pudo reportar el error:", e?.message);
     return null;
   }

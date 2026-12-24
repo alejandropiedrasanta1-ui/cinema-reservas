@@ -4,6 +4,9 @@
   CinemaProductions.exe              abre la app (pide licencia si falta)
   CinemaProductions.exe --stop       cierra el servidor local
   CinemaProductions.exe --uninstall  desinstala (conserva datos si el cliente quiere)
+  CinemaProductions.exe --aplicar <zip> <sha256> <version>
+                                     instala una actualización ligera y abre la app; si la versión
+                                     nueva no arranca, vuelve sola a la anterior
 """
 from __future__ import annotations
 
@@ -43,8 +46,10 @@ def _spawn_server():
 def _early_prespawn() -> None:
     """Rapidez: con licencia valida, el servidor arranca en cuanto se abre el programa,
     antes incluso de cargar Qt y la ventana (asi ambas cosas ocurren a la vez)."""
-    if len(sys.argv) > 1 and sys.argv[1].lower() in ("--stop", "--uninstall"):
+    if len(sys.argv) > 1 and sys.argv[1].lower() in ("--stop", "--uninstall", "--aplicar"):
         return
+    if (HOME / "_anterior" / "cambio.json").exists():
+        return                                        # hay un cambio de versión en marcha o a medias: main() decide
     try:
         with socket.create_connection(("127.0.0.1", 8001), timeout=0.15):
             return                                    # ya esta corriendo
@@ -65,9 +70,10 @@ from PySide6.QtCore import QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QLinearGradient, QPainter
 from PySide6.QtWidgets import QApplication, QLabel, QMessageBox
 
+import instalacion as inst
 import license_core as lic
 from license_ui import ask_license
-from ui_common import APP_TITLE, PORT, Frameless, GradientButton, font, paint_bokeh
+from ui_common import PORT, Frameless, GradientButton, font, paint_bokeh
 
 UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\CinemaReservas"
 TEAL, BRONZE = "#14808a", "#a97a4c"
@@ -356,12 +362,58 @@ def uninstall(app: QApplication) -> int:
     return 0
 
 
+# ── actualización ligera ─────────────────────────────────────────
+def update_starter(zip_path: str, sha: str, new_v: str):
+    """start_server para la pantalla de arranque: cambia el programa y lo abre."""
+    def go(ui) -> None:
+        app, registro, turno = HOME / "app", [], inst.Turno(HOME)
+        if not turno.tomar():
+            ui.failed("Ya se está instalando", "Espera a que termine la otra ventana.")
+            return
+
+        def volver(cambio, motivo: str) -> None:
+            stop_server()
+            if cambio:
+                cambio.deshacer()
+            inst.anotar_fallo(app, motivo, registro)
+            turno.soltar()
+            ui.status(40, "Volviendo a la versión anterior…", "Tus datos están intactos")
+            start_server(ui)
+
+        try:
+            cambio = inst.aplicar_ligera(HOME, Path(zip_path), sha, new_v,
+                                         lambda pct, txt: ui.status(pct, "Actualizando a la %s" % new_v, txt), registro)
+        except Exception as e:
+            volver(None, str(e)[:400])
+            return
+        try:                                          # ya sin la ventana vieja: que no se abra otra a la vez
+            import webui
+            webui.single_instance()
+        except Exception:
+            pass
+
+        def abrir(url: str) -> None:                  # respondió: la versión nueva se queda
+            cambio.confirmar()
+            turno.soltar()
+            inst.quitar_fallo(app)
+            inst.version_en_windows(new_v)
+            Path(zip_path).unlink(missing_ok=True)
+            (getattr(ui, "open", None) or webbrowser.open)(url)
+
+        from types import SimpleNamespace
+        start_server(SimpleNamespace(
+            status=lambda pct, title, detail: ui.status(60 + pct * 0.4, title and "Abriendo la %s…" % new_v, detail),
+            done=ui.done, open=abrir,
+            failed=lambda title, detail: volver(cambio, "launch_timeout: %s. %s" % (title, detail))))
+    return go
+
+
 # ── interfaz web (WebView2): flujo comun con macOS en web_launcher.py ──
-def run_web(view: str, reason: str = "") -> int:
-    if view == "splash":
+def run_web(view: str, reason: str = "", start=start_server) -> int:
+    if view == "splash" and start is start_server:
         prespawn_server()
     import web_launcher
-    rc = web_launcher.run(view, reason, version=version, start_server=start_server,
+    rc = web_launcher.run(view, reason, version=version, start_server=start,
                           stop_server=stop_server, do_uninstall=do_uninstall)
     if _prespawned["proc"] is not None:          # se cerro antes de usarlo: no dejarlo solo
         _prespawned["proc"] = None
@@ -374,12 +426,24 @@ def main() -> int:
     if arg == "--stop":
         stop_server()
         return 0
+    if inst.Turno(HOME).ocupado():           # se está actualizando: su ventana ya está a la vista
+        return 0
+    try:
+        if inst.Cambio(HOME).recuperar():    # una actualización quedó a medias (p. ej. se fue la luz)
+            inst.anotar_fallo(HOME / "app", "swap: la actualización se interrumpió", [])
+    except OSError:
+        pass                                 # algo está en uso: se intenta otra vez al próximo arranque
     try:
         import webui
         web = webui.available()
     except Exception:
         web = False
-    if web and arg != "--uninstall" and not webui.single_instance():
+    starter = start_server
+    if arg == "--aplicar" and len(sys.argv) >= 5:
+        starter = update_starter(*sys.argv[2:5])
+        if web:
+            return run_web("splash", start=starter)
+    if web and arg not in ("--uninstall", "--aplicar") and not webui.single_instance():
         webui.focus_app_window()              # ya hay uno abierto (o arrancando)
         return 0
 
@@ -390,7 +454,7 @@ def main() -> int:
     elif st.valid and lic.needs_recheck():
         threading.Thread(target=lic.recheck_online, daemon=True).start()
 
-    if arg != "--uninstall" and st.valid and port_open():   # ya esta corriendo: solo abrir
+    if arg not in ("--uninstall", "--aplicar") and st.valid and port_open():   # ya esta corriendo: solo abrir
         if web:
             try:
                 import web_launcher
@@ -429,7 +493,7 @@ def main() -> int:
         splash.bad = False
         splash.pct = splash.shown = 0
         ui.status(20, "Preparando…", "")
-        threading.Thread(target=start_server, args=(ui,), daemon=True).start()
+        threading.Thread(target=starter, args=(ui,), daemon=True).start()
 
     splash.retry.clicked.connect(go)
     splash.done.connect(lambda: QTimer.singleShot(1500, app.quit))

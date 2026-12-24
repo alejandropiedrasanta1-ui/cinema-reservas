@@ -30,10 +30,11 @@ import time
 import asyncio
 import sys
 from pathlib import Path
-from pydantic import BaseModel, Field, field_validator, model_validator
-from typing import Optional
-from datetime import datetime, timezone, timedelta
+from pydantic import BaseModel, field_validator, model_validator
+from datetime import datetime, timedelta, UTC
 from bson import ObjectId
+
+import actualizador
 
 try:                                    # sincronización con «Comprobantes Cinema Productions»
     import sync_comprobantes
@@ -415,7 +416,7 @@ async def _new_motor_client_async(url: str, timeout_ms: int = 8000):
         return await asyncio.wait_for(
             asyncio.to_thread(_new_motor_client, url, timeout_ms, loop),
             timeout=timeout_ms / 1000 + 7)
-    except asyncio.TimeoutError:
+    except TimeoutError:
         raise RuntimeError("DNS timed out: no se encontró el servidor")
 
 
@@ -508,7 +509,7 @@ async def lifespan(app_instance: FastAPI):
                         ins = await db.saved_themes.insert_one({
                             "name": name,
                             "snapshot": t.get("snapshot", {}),
-                            "created_at": t.get("created_at") or datetime.now(timezone.utc).isoformat(),
+                            "created_at": t.get("created_at") or datetime.now(UTC).isoformat(),
                             "updated_at": t.get("updated_at") or "",
                             "is_default": bool(t.get("is_default", False)),
                         })
@@ -524,7 +525,7 @@ async def lifespan(app_instance: FastAPI):
             ins = await db.saved_themes.insert_one({
                 "name": "Minimalista",
                 "snapshot": default_snapshot,
-                "created_at": datetime.now(timezone.utc).isoformat(),
+                "created_at": datetime.now(UTC).isoformat(),
                 "updated_at": "",
                 "is_default": True,
             })
@@ -554,7 +555,7 @@ async def lifespan(app_instance: FastAPI):
                          "default_theme_name": doc_st.get("name", "Minimalista")}
                 if not cur_settings.get("appearance_user_at"):   # no pisar la apariencia elegida
                     marca["appearance_snapshot"] = seeded_default_snapshot or doc_st.get("snapshot", {})
-                    marca["appearance_updated_at"] = datetime.now(timezone.utc).isoformat()
+                    marca["appearance_updated_at"] = datetime.now(UTC).isoformat()
                 await db.app_settings.update_one(
                     {},
                     {"$set": marca},
@@ -661,6 +662,20 @@ def _v_email(v):
     return v
 
 
+def _v_tax_rate(v):
+    """% de impuesto que lleva la reserva (vacío o 0 = sin impuesto)."""
+    if v is not None and not 0 <= v <= 100:
+        raise ValueError("El impuesto debe estar entre 0 y 100 %")
+    return v
+
+
+def _tax_of(doc: dict) -> float:
+    """Impuesto incluido en el total de una reserva. total_amount es SIEMPRE lo que paga el
+    cliente (con impuesto); el precio sin impuesto se calcula con tax_rate."""
+    total, rate = float(doc.get("total_amount") or 0), float(doc.get("tax_rate") or 0)
+    return round(total - total / (1 + rate / 100), 2) if rate > 0 else 0.0
+
+
 def _v_non_negative(v, label):
     if v is not None and v < 0:
         raise ValueError(f"{label} no puede ser negativo")
@@ -669,21 +684,23 @@ def _v_non_negative(v, label):
 
 class ReservationCreate(BaseModel):
     client_name: str
-    client_phone: Optional[str] = None
-    client_email: Optional[str] = None
+    client_phone: str | None = None
+    client_email: str | None = None
     event_type: str
     event_date: str
-    event_time: Optional[str] = None
-    venue: Optional[str] = None
-    guests_count: Optional[int] = None
+    event_time: str | None = None
+    venue: str | None = None
+    guests_count: int | None = None
     total_amount: float
     advance_paid: float = 0.0
     status: str = "Pendiente"
-    notes: Optional[str] = None
-    package_type: Optional[str] = None
+    notes: str | None = None
+    package_type: str | None = None
+    tax_rate: float | None = None        # % incluido en total_amount
+    tax_name: str | None = None          # IVA, ISV, ITBIS…
     # el formulario permite elegir socio (y ubicaciones) ya al crear: antes se descartaban
-    assigned_partners: Optional[list] = None
-    locations: Optional[list] = None
+    assigned_partners: list | None = None
+    locations: list | None = None
 
     @field_validator("client_name")
     @classmethod
@@ -715,6 +732,11 @@ class ReservationCreate(BaseModel):
     def _total(cls, v):
         return _v_non_negative(v, "El monto total")
 
+    @field_validator("tax_rate")
+    @classmethod
+    def _tax(cls, v):
+        return _v_tax_rate(v)
+
     @field_validator("advance_paid")
     @classmethod
     def _adv(cls, v):
@@ -728,21 +750,23 @@ class ReservationCreate(BaseModel):
 
 
 class ReservationUpdate(BaseModel):
-    client_name: Optional[str] = None
-    client_phone: Optional[str] = None
-    client_email: Optional[str] = None
-    event_type: Optional[str] = None
-    event_date: Optional[str] = None
-    event_time: Optional[str] = None
-    venue: Optional[str] = None
-    guests_count: Optional[int] = None
-    total_amount: Optional[float] = None
-    advance_paid: Optional[float] = None
-    status: Optional[str] = None
-    notes: Optional[str] = None
-    locations: Optional[list] = None
-    assigned_partners: Optional[list] = None
-    package_type: Optional[str] = None
+    client_name: str | None = None
+    client_phone: str | None = None
+    client_email: str | None = None
+    event_type: str | None = None
+    event_date: str | None = None
+    event_time: str | None = None
+    venue: str | None = None
+    guests_count: int | None = None
+    total_amount: float | None = None
+    advance_paid: float | None = None
+    status: str | None = None
+    notes: str | None = None
+    locations: list | None = None
+    assigned_partners: list | None = None
+    package_type: str | None = None
+    tax_rate: float | None = None
+    tax_name: str | None = None
 
     @field_validator("client_name")
     @classmethod
@@ -774,6 +798,11 @@ class ReservationUpdate(BaseModel):
     def _total(cls, v):
         return _v_non_negative(v, "El monto total")
 
+    @field_validator("tax_rate")
+    @classmethod
+    def _tax(cls, v):
+        return _v_tax_rate(v)
+
     @field_validator("advance_paid")
     @classmethod
     def _adv(cls, v):
@@ -783,10 +812,10 @@ class ReservationUpdate(BaseModel):
 class SocioCreate(BaseModel):
     name: str
     role: str = "Fotógrafo"
-    phone: Optional[str] = None
-    email: Optional[str] = None
-    notes: Optional[str] = None
-    rate_per_event: Optional[float] = None
+    phone: str | None = None
+    email: str | None = None
+    notes: str | None = None
+    rate_per_event: float | None = None
 
     @field_validator("name")
     @classmethod
@@ -805,12 +834,12 @@ class SocioCreate(BaseModel):
 
 
 class SocioUpdate(BaseModel):
-    name: Optional[str] = None
-    role: Optional[str] = None
-    phone: Optional[str] = None
-    email: Optional[str] = None
-    notes: Optional[str] = None
-    rate_per_event: Optional[float] = None
+    name: str | None = None
+    role: str | None = None
+    phone: str | None = None
+    email: str | None = None
+    notes: str | None = None
+    rate_per_event: float | None = None
 
     @field_validator("name")
     @classmethod
@@ -830,33 +859,33 @@ class SocioUpdate(BaseModel):
 
 class NotificationSettingsModel(BaseModel):
     reminders_enabled: bool = False
-    reminder_days: Optional[int] = 3
-    reminder_periods: Optional[list] = None
-    reminder_time: Optional[str] = "09:00"
-    reminder_hours_before: Optional[int] = 0
-    desktop_notifications: Optional[bool] = None
-    email_enabled: Optional[bool] = None
-    admin_email: Optional[str] = None
-    admin_whatsapp: Optional[str] = None
+    reminder_days: int | None = 3
+    reminder_periods: list | None = None
+    reminder_time: str | None = "09:00"
+    reminder_hours_before: int | None = 0
+    desktop_notifications: bool | None = None
+    email_enabled: bool | None = None
+    admin_email: str | None = None
+    admin_whatsapp: str | None = None
     notification_channel: str = "email"
-    resend_api_key: Optional[str] = None
-    resend_sender_name: Optional[str] = None
-    resend_cc: Optional[str] = None
-    resend_subject_template: Optional[str] = None
-    notify_client: Optional[bool] = False
-    telegram_enabled: Optional[bool] = False
-    telegram_bot_token: Optional[str] = None
-    telegram_chat_id: Optional[str] = None
-    ntfy_enabled: Optional[bool] = False
-    ntfy_topic: Optional[str] = None
-    company_name: Optional[str] = None
-    company_address: Optional[str] = None
-    company_phone: Optional[str] = None
-    company_email: Optional[str] = None
-    company_logo: Optional[str] = None
-    currency: Optional[str] = "Q"
-    language: Optional[str] = "es"
-    timezone: Optional[str] = None
+    resend_api_key: str | None = None
+    resend_sender_name: str | None = None
+    resend_cc: str | None = None
+    resend_subject_template: str | None = None
+    notify_client: bool | None = False
+    telegram_enabled: bool | None = False
+    telegram_bot_token: str | None = None
+    telegram_chat_id: str | None = None
+    ntfy_enabled: bool | None = False
+    ntfy_topic: str | None = None
+    company_name: str | None = None
+    company_address: str | None = None
+    company_phone: str | None = None
+    company_email: str | None = None
+    company_logo: str | None = None
+    currency: str | None = "Q"
+    language: str | None = "es"
+    timezone: str | None = None
 
 
 class DBConnectRequest(BaseModel):
@@ -874,12 +903,12 @@ async def root():
 @api_router.get("/stats")
 async def get_stats():
     total = await db.reservations.count_documents({})
-    today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    today_str = datetime.now(UTC).strftime("%Y-%m-%d")
     # Fetch all active reservations (include assigned_partners for real_income)
     all_res = await db.reservations.find(
         {},
         {"event_date": 1, "status": 1, "total_amount": 1, "advance_paid": 1,
-         "assigned_partners": 1, "_id": 0}
+         "tax_rate": 1, "assigned_partners": 1, "_id": 0}
     ).to_list(None)
 
     upcoming = sum(
@@ -904,7 +933,8 @@ async def get_stats():
         "total_reservations": total,
         "upcoming_events": upcoming,
         "pending_payment": round(total_pending, 2),
-        "real_income": round(total_event_amount - total_partner_cost, 2),
+        # el impuesto se cobra al cliente pero no es ganancia
+        "real_income": round(total_event_amount - sum(_tax_of(d) for d in active_docs) - total_partner_cost, 2),
     }
 
 
@@ -921,7 +951,7 @@ async def create_reservation(reservation: ReservationCreate):
     if doc.get("locations") is None:
         doc.pop("locations", None)
     doc["receipt_images"] = []
-    doc["created_at"] = datetime.now(timezone.utc).isoformat()
+    doc["created_at"] = datetime.now(UTC).isoformat()
     result = await db.reservations.insert_one(doc)
     doc["id"] = str(result.inserted_id)
     doc.pop("_id", None)
@@ -965,6 +995,8 @@ async def update_reservation(reservation_id: str, reservation: ReservationUpdate
         adv = update_data.get("advance_paid", cur.get("advance_paid") or 0)
         if (adv or 0) > (total or 0) + 0.005:
             raise HTTPException(status_code=422, detail="El anticipo no puede ser mayor que el monto total")
+    # con varios equipos en la misma nube, gana el cambio más reciente (ver _sync_stamp)
+    update_data["updated_at"] = datetime.now(UTC).isoformat()
     result = await db.reservations.update_one({"_id": oid}, {"$set": update_data})
     if result.matched_count == 0:
         raise HTTPException(status_code=404, detail="Reserva no encontrada")
@@ -1113,7 +1145,7 @@ async def upload_receipt(reservation_id: str, file: UploadFile = File(...)):
         "filename": file.filename,
         "content_type": file.content_type,
         "data": b64,
-        "uploaded_at": datetime.now(timezone.utc).isoformat()
+        "uploaded_at": datetime.now(UTC).isoformat()
     }
     result = await db.reservations.update_one({"_id": oid}, {"$push": {"receipt_images": receipt}})
     if result.matched_count == 0:
@@ -1159,7 +1191,8 @@ async def export_reservations(format: str = "csv"):
                         headers={"Content-Disposition": "attachment; filename=reservaciones.csv"})
     output = io.StringIO()
     fields = ["id", "client_name", "client_phone", "client_email", "event_type", "event_date",
-              "event_time", "venue", "guests_count", "total_amount", "advance_paid", "status", "notes", "created_at"]
+              "event_time", "venue", "guests_count", "total_amount", "advance_paid", "status", "notes", "created_at",
+              "package_type", "tax_name", "tax_rate"]
     writer = csv.DictWriter(output, fieldnames=fields, extrasaction="ignore")
     writer.writeheader()
     writer.writerows(data)
@@ -1192,7 +1225,7 @@ async def list_socios():
 async def create_socio(socio: SocioCreate):
     doc = socio.model_dump()
     doc.update({"photo": None, "photo_content_type": None,
-                "created_at": datetime.now(timezone.utc).isoformat()})
+                "created_at": datetime.now(UTC).isoformat()})
     result = await db.socios.insert_one(doc)
     doc["id"] = str(result.inserted_id)
     doc.pop("_id", None)
@@ -1287,7 +1320,7 @@ async def delete_socio_photo(socio_id: str):
 async def get_financials():
     docs = await db.reservations.find(
         {"status": {"$nin": ["Cancelado"]}},
-        {"total_amount": 1, "advance_paid": 1, "assigned_partners": 1}
+        {"total_amount": 1, "tax_rate": 1, "advance_paid": 1, "assigned_partners": 1}
     ).to_list(None)
     total_event = sum((d.get("total_amount") or 0) for d in docs)
     total_advance = sum((d.get("advance_paid") or 0) for d in docs)
@@ -1306,7 +1339,7 @@ async def get_financials():
         "total_partner_cost": round(total_cost, 2),
         "total_paid_to_partners": round(total_paid, 2),
         "total_pending_to_partners": round(total_pending, 2),
-        "real_income": round(total_event - total_cost, 2),
+        "real_income": round(total_event - sum(_tax_of(d) for d in docs) - total_cost, 2),
     }
 
 
@@ -1578,7 +1611,7 @@ async def clear_all_data_endpoint():
 async def cleanup_data(action: str = "cancelled", months_old: int = 6):
     if action == "preview":
         cancelled_count = await db.reservations.count_documents({"status": "Cancelado"})
-        cutoff = datetime.now(timezone.utc) - timedelta(days=months_old * 30)
+        cutoff = datetime.now(UTC) - timedelta(days=months_old * 30)
         cutoff_str = cutoff.strftime("%Y-%m-%d")
         docs = await db.reservations.find({"status": "Completado"}).to_list(None)
         old_completed = sum(1 for d in docs if d.get("event_date", "") < cutoff_str)
@@ -1601,7 +1634,7 @@ async def cleanup_data(action: str = "cancelled", months_old: int = 6):
         return {"ok": True, "deleted": result.deleted_count, "message": f"{result.deleted_count} reservas canceladas eliminadas"}
 
     if action == "old_completed":
-        cutoff = datetime.now(timezone.utc) - timedelta(days=months_old * 30)
+        cutoff = datetime.now(UTC) - timedelta(days=months_old * 30)
         cutoff_str = cutoff.strftime("%Y-%m-%d")
         docs = await db.reservations.find({"status": "Completado"}).to_list(None)
         ids_to_delete = [d["_id"] for d in docs if d.get("event_date", "") < cutoff_str]
@@ -1636,7 +1669,7 @@ def _backup_doc(doc: dict) -> dict:
 
 async def _backup_payload(label: str) -> dict:
     names = await _all_collections()
-    data: dict = {"_meta": {"created_at": datetime.now(timezone.utc).isoformat(), "label": label,
+    data: dict = {"_meta": {"created_at": datetime.now(UTC).isoformat(), "label": label,
                             "app": "Cinema Reservas", "version": _local_version, "collections": names}}
     for cname in names:
         docs = await db[cname].find({}).to_list(None)
@@ -1732,7 +1765,7 @@ def _restaurar_extras(ex) -> dict:
 
 async def _create_backup(label: str = "manual") -> dict:
     backup_data = await _backup_payload(label)
-    ts = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+    ts = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
     filename = f"backup_{label}_{ts}.json"
     filepath = BACKUP_DIR / filename
     # en otro hilo: la copia diaria (a los 20 s de abrir) ya no congela el servidor
@@ -1750,7 +1783,7 @@ async def _daily_auto_backup():
     """Una copia automática al día (la primera vez que se abre la app ese día), si hay datos."""
     try:
         await asyncio.sleep(20)                      # no estorbar el arranque
-        today = datetime.now(timezone.utc).strftime("%Y%m%d")
+        today = datetime.now(UTC).strftime("%Y%m%d")
         if any(BACKUP_DIR.glob(f"backup_auto_{today}_*.json")):
             return
         n = await db.reservations.count_documents({}) + await db.socios.count_documents({})
@@ -1818,7 +1851,7 @@ async def list_backups():
             "reservations": counts.get("reservations", 0),
             "socios": counts.get("socios", 0),
             "metas": counts.get("metas", 0),
-            "created_at": datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).isoformat(),
+            "created_at": datetime.fromtimestamp(stat.st_mtime, tz=UTC).isoformat(),
         })
     return result
 
@@ -2077,7 +2110,7 @@ async def import_reservations_csv(file: UploadFile = File(...)):
 
     imported = 0
     errors = []
-    now_str = datetime.now(timezone.utc).isoformat()
+    now_str = datetime.now(UTC).isoformat()
 
     for i, row in enumerate(reader, start=2):
         try:
@@ -2171,7 +2204,7 @@ async def export_reservations_xlsx():
         buf = _io.BytesIO()
         wb.save(buf)
         buf.seek(0)
-        ts = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M")
+        ts = datetime.now(UTC).strftime("%Y%m%d_%H%M")
         return Response(
             content=buf.getvalue(),
             media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -2361,21 +2394,22 @@ def _managed_asset_ok(name: str) -> bool:
     return False
 
 
-def _managed_ssl_ctx():
-    import ssl
-    try:
-        import certifi
-        return ssl.create_default_context(cafile=certifi.where())
-    except Exception:
-        return ssl.create_default_context()
+_managed_ssl_ctx = actualizador.contexto_ssl
 
 
-_managed_release_cache = {"ts": 0.0, "data": {}, "list": [], "list_ts": 0.0}
+def _light_asset(version: str) -> str:
+    """Nombre del paquete ligero que sirve para este equipo ("" si no aplica: Mac o motor viejo)."""
+    id_motor = actualizador.motor(ROOT_DIR) if sys.platform == "win32" else ""
+    return actualizador.nombre_ligera(version, id_motor) if id_motor else ""
+
+
+_managed_release_cache = {"ts": 0.0, "data": {}, "list": [], "list_ts": 0.0, "offline": False}
 
 
 async def _find_managed_release(fresh: bool = False) -> dict:
     """Release publicado (no borrador ni prerelease) con la version mas alta que
-    tenga el instalador de este sistema: {version, name, url, size, page, sha256}.
+    tenga el instalador de este sistema: {version, kind, name, url, size, page, sha256}.
+    En Windows, kind="light" si hay paquete ligero para el motor instalado (~2 MB).
     Se guarda 10 min (GitHub permite 60 consultas/hora por IP sin cuenta)."""
     import urllib.request
     if not fresh and _managed_release_cache["data"] and time.time() - _managed_release_cache["ts"] < 600:
@@ -2404,19 +2438,23 @@ async def _find_managed_release(fresh: bool = False) -> dict:
         if rel.get("draft") or rel.get("prerelease"):
             continue
         key = _semver_key(rel.get("tag_name") or "")
-        if key == (-1,):
+        if key == (-1,) or (best and key <= best["_key"]):
             continue
-        for a in rel.get("assets") or []:
-            if _managed_asset_ok(a.get("name")) and a.get("browser_download_url"):
-                if not best or key > best["_key"]:
-                    digest = a.get("digest") or ""
-                    best = {"_key": key, "version": (rel.get("tag_name") or "").lstrip("v"),
-                            "name": a["name"], "url": a["browser_download_url"],
-                            "size": a.get("size", 0), "page": rel.get("html_url", ""),
-                            "sha256": digest[7:].lower() if digest.startswith("sha256:") else ""}
-                break
+        version = (rel.get("tag_name") or "").lstrip("v")
+        assets = [a for a in rel.get("assets") or [] if a.get("browser_download_url")]
+        full = next((a for a in assets if _managed_asset_ok(a.get("name"))), None)
+        light = next((a for a in assets if a.get("name") == _light_asset(version)
+                      and str(a.get("digest") or "").startswith("sha256:")), None)
+        a = light or full
+        if full:                                # sin instalador completo, la versión aún se está subiendo
+            digest = a.get("digest") or ""
+            best = {"_key": key, "version": version, "kind": "light" if light else "full",
+                    "name": a["name"], "url": a["browser_download_url"],
+                    "size": a.get("size", 0), "page": rel.get("html_url", ""),
+                    "sha256": digest[7:].lower() if digest.startswith("sha256:") else ""}
     if not best:
         best = await _find_managed_release_fallback(owner, repo)
+    _managed_release_cache["offline"] = not best and not releases
     out = {k: v for k, v in best.items() if not k.startswith("_")}
     if out:
         _managed_release_cache.update(ts=time.time(), data=dict(out))
@@ -2444,11 +2482,24 @@ async def _find_managed_release_fallback(owner: str, repo: str) -> dict:
             name = f"CinemaReservas-{v}-{arch}.dmg"
         else:
             return {}
-        url = f"https://github.com/{owner}/{repo}/releases/download/v{v}/{name}"
-        head = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "cinema-reservas"})
-        with urllib.request.urlopen(head, timeout=15, context=_managed_ssl_ctx()) as r:   # 404 si no esta
+        base = f"https://github.com/{owner}/{repo}/releases/download/v{v}/"
+
+        def _open(file: str, method: str = "GET"):
+            return urllib.request.urlopen(urllib.request.Request(base + file, method=method,
+                                          headers=actualizador.AGENTE), timeout=15, context=_managed_ssl_ctx())
+        try:                                    # huellas publicadas junto al instalador
+            with _open("SHA256SUMS.txt") as r:
+                sums = {n.lstrip("*"): h.lower() for h, n in
+                        (ln.split(None, 1) for ln in r.read().decode("utf-8", "ignore").splitlines() if " " in ln)}
+        except Exception:
+            sums = {}
+        kind = "full"
+        if (light := _light_asset(v)) and light in sums:
+            name, kind = light, "light"
+        with _open(name, "HEAD") as r:          # 404 si no esta
             size = int(r.headers.get("Content-Length") or 0)
-        return {"version": v, "name": name, "url": url, "size": size, "sha256": "",
+        return {"version": v, "kind": kind, "name": name, "url": base + name, "size": size,
+                "sha256": sums.get(name, ""),
                 "page": f"https://github.com/{owner}/{repo}/releases/tag/v{v}"}
 
     try:
@@ -2462,6 +2513,10 @@ async def _check_managed_update():
     global _update_status
     rel = await _find_managed_release()
     v = rel.get("version", "")
+    if v and _is_newer(v, _local_version):
+        await asyncio.to_thread(actualizador.marcar_lista, rel)     # ya descargada: solo falta instalar
+    elif v:
+        await asyncio.to_thread(actualizador.limpiar)               # al día: borrar descargas viejas
     _update_status = {
         "checked": True, "has_update": bool(v) and _is_newer(v, _local_version),
         "remote_version": v, "local_version": _local_version, "github_version": v,
@@ -2519,90 +2574,88 @@ async def _update_announce_loop():
         await asyncio.sleep(UPDATE_ANNOUNCE_EVERY_S)
 
 
-async def _apply_managed_update(force: bool = False, dry_run: bool = False) -> dict:
-    """Descarga el instalador nuevo y lo abre. Windows: el instalador cierra la app,
-    reemplaza el programa y conserva reservas y respaldos. macOS: abre el .dmg."""
-    import tempfile
-    import urllib.request
+async def _newer_release(force: bool = False) -> dict:
+    """La versión publicada, si es más nueva que esta ({} si ya está al día)."""
     rel = await _find_managed_release(fresh=True)
     if not rel:
+        if _managed_release_cache["offline"]:
+            raise HTTPException(status_code=502, detail="No se pudo revisar. Comprueba tu conexión a internet.")
         raise HTTPException(status_code=404,
                             detail="No hay instaladores publicados todavía en " + MANAGED_UPDATE_REPO)
+    return rel if force or _is_newer(rel["version"], _local_version) else {}
+
+
+async def _install_managed_update(rel: dict) -> dict:
+    """Instala lo ya descargado. Antes deja todo guardado y una copia de seguridad."""
     new_v = rel["version"]
-    if not force and not _is_newer(new_v, _local_version):
-        return {"success": True, "restarted": False, "old_version": _local_version,
-                "new_version": new_v, "message": "Ya tienes la última versión"}
-
-    folder = Path(tempfile.gettempdir()) / "CinemaReservasUpdate"
-    folder.mkdir(parents=True, exist_ok=True)
-    dest, part = folder / rel["name"], folder / (rel["name"] + ".part")
-    _reset_update_progress(rel["name"], rel.get("size", 0))
-
-    def _download():
-        nonlocal dest
-        h = hashlib.sha256()
-        req = urllib.request.Request(rel["url"], headers={"User-Agent": "cinema-reservas"})
-        with urllib.request.urlopen(req, timeout=900, context=_managed_ssl_ctx()) as resp, open(part, "wb") as f:
-            total = int(resp.headers.get("Content-Length") or rel.get("size") or 0)
-            done = 0
-            while True:
-                chunk = resp.read(1 << 20)
-                if not chunk:
-                    break
-                f.write(chunk)
-                h.update(chunk)
-                done += len(chunk)
-                _set_update_progress(downloaded=done, total=total, stage="downloading")
-        if rel.get("sha256") and h.hexdigest() != rel["sha256"]:
-            part.unlink(missing_ok=True)
-            raise ValueError("la descarga llegó dañada (la huella SHA-256 no coincide); inténtalo de nuevo")
-        try:
-            os.replace(part, dest)
-        except OSError:                  # un instalador anterior con ese nombre sigue abierto
-            dest = folder / ("%s-%d%s" % (dest.stem, int(time.time()), dest.suffix))
-            os.replace(part, dest)
-
+    await system_flush()
     try:
-        await asyncio.to_thread(_download)
-        with open(dest, "rb") as fh:
-            head = fh.read(2)
-        if dest.stat().st_size < 5_000_000 or (sys.platform == "win32" and head != b"MZ"):
-            raise ValueError("el archivo descargado no es un instalador válido")
-    except Exception as e:
-        _set_update_progress(stage="error", error=str(e))
-        raise HTTPException(status_code=502, detail=f"No se pudo descargar la actualización: {e}")
-
-    if dry_run:
-        _set_update_progress(stage="done")
-        return {"success": True, "restarted": False, "dry_run": True, "new_version": new_v,
-                "path": str(dest), "message": "Descarga verificada (prueba, no se abrió)"}
-
-    _set_update_progress(stage="installing")
-    if sys.platform == "win32":
-        # --auto: el instalador empieza solo, cierra la app, actualiza y la vuelve a abrir
-        flags = 0x00000008 | 0x00000200            # DETACHED_PROCESS | NEW_PROCESS_GROUP
-        try:
-            subprocess.Popen([str(dest), "--auto"], cwd=str(folder), creationflags=flags | 0x01000000)
-        except OSError:
-            subprocess.Popen([str(dest), "--auto"], cwd=str(folder), creationflags=flags)
-        msg = ("Instalando la versión %s… Cinema Reservas se cerrará y volverá a abrirse sola en "
-               "menos de un minuto. Tus reservas y respaldos se conservan." % new_v)
-        restarted = True
-    else:
-        bundle = _mac_app_bundle()
-        if bundle and os.access(str(bundle.parent), os.W_OK):
-            _mac_auto_install(dest, bundle)
-            msg = ("Instalando la versión %s… Cinema Reservas se cerrará y volverá a abrirse sola. "
-                   "Tus datos se conservan." % new_v)
-            restarted = True
-        else:   # carpeta sin permiso de escritura: el cliente la arrastra a mano
-            subprocess.Popen(["open", str(dest)])
-            msg = ("Se abrió la versión %s. Cierra Cinema Reservas y arrastra la app nueva a "
-                   "Aplicaciones (reemplazar). Tus datos se conservan." % new_v)
-            restarted = False
-    _set_update_progress(stage="done")
+        await _create_backup("auto_antes_de_actualizar")
+    except Exception as e:                       # sin copia no se detiene: el instalador hace otra
+        logger.warning(f"Copia antes de actualizar: {e}")
+    restarted = True
+    msg = ("Instalando la versión %s… Cinema Reservas se cerrará y volverá a abrirse sola. "
+           "Tus datos se conservan." % new_v)
+    try:
+        if sys.platform == "win32":
+            await asyncio.to_thread(actualizador.lanzar_windows, rel, ROOT_DIR)
+        else:
+            dmg, bundle = actualizador.ya_descargada(rel), _mac_app_bundle()
+            if not dmg:
+                raise ValueError("la versión nueva todavía no está descargada")
+            if bundle and os.access(str(bundle.parent), os.W_OK):
+                _mac_auto_install(dmg, bundle)
+            else:                                # carpeta sin permiso de escritura: el cliente la arrastra a mano
+                subprocess.Popen(["open", str(dmg)])
+                restarted = False
+                msg = ("Se abrió la versión %s. Cierra Cinema Reservas y arrastra la app nueva a "
+                       "Aplicaciones (reemplazar). Tus datos se conservan." % new_v)
+    except (OSError, ValueError) as e:
+        raise HTTPException(status_code=500, detail=f"No se pudo abrir el instalador: {e}")
     return {"success": True, "restarted": restarted, "old_version": _local_version,
             "new_version": new_v, "message": msg}
+
+
+async def _apply_managed_update(force: bool = False, dry_run: bool = False) -> dict:
+    """Todo seguido: descarga, comprueba e instala (la pantalla usa los pasos por separado)."""
+    rel = await _newer_release(force)
+    if not rel:
+        return {"success": True, "restarted": False, "old_version": _local_version,
+                "new_version": _local_version, "message": "Ya tienes la última versión"}
+    actualizador.empezar(rel)
+    st = await asyncio.to_thread(actualizador.esperar)
+    if st["stage"] != "ready":
+        raise HTTPException(status_code=502, detail=f"No se pudo descargar la actualización: {st['error'] or 'se canceló'}")
+    if dry_run:
+        return {"success": True, "restarted": False, "dry_run": True, "new_version": rel["version"],
+                "path": str(actualizador.ya_descargada(rel)), "message": "Descarga verificada (prueba, no se abrió)"}
+    return await _install_managed_update(rel)
+
+
+@api_router.post("/updates/download")
+async def updates_download():
+    """Baja la versión nueva en segundo plano: se puede seguir trabajando mientras tanto."""
+    if not _is_managed_install():
+        raise HTTPException(status_code=400, detail="Solo en el programa instalado.")
+    rel = await _newer_release()
+    if not rel:
+        raise HTTPException(status_code=409, detail="Ya tienes la última versión.")
+    return actualizador.empezar(rel)
+
+
+@api_router.post("/updates/cancel")
+async def updates_cancel():
+    await asyncio.to_thread(actualizador.cancelar)
+    return actualizador.estado()
+
+
+@api_router.post("/updates/install")
+async def updates_install():
+    """Instala la versión ya descargada (la app se cierra y se vuelve a abrir)."""
+    rel = await _find_managed_release() if _is_managed_install() else {}
+    if not rel or not await asyncio.to_thread(actualizador.ya_descargada, rel):
+        raise HTTPException(status_code=409, detail="Primero descarga la versión nueva.")
+    return await _install_managed_update(rel)
 
 
 def _mac_app_bundle():
@@ -2624,21 +2677,25 @@ def _mac_auto_install(dmg: Path, bundle: Path) -> None:
     q = shlex.quote
     exe_path = str(bundle / "Contents" / "MacOS" / "CinemaReservas")
     script = f"""#!/bin/bash
+APP={q(str(bundle))}; TMP={q(str(bundle) + '.nuevo')}; OLD={q(str(bundle) + '.anterior')}
+FLAG={q(str(ROOT_DIR / '_cp_update_failed.flag'))}
+fallo() {{ echo "$1" > "$FLAG"; rm -rf "$TMP"; hdiutil detach "$MNT" -quiet 2>/dev/null; [ -d "$APP" ] && open "$APP"; exit 1; }}
 sleep 2
 MNT=$(mktemp -d /tmp/cr_upd.XXXXXX)
-hdiutil attach -nobrowse -noautoopen -mountpoint "$MNT" {q(str(dmg))} >/dev/null || exit 1
+hdiutil attach -nobrowse -noautoopen -mountpoint "$MNT" {q(str(dmg))} >/dev/null || fallo "No se pudo abrir el instalador descargado."
 NEW=$(ls -d "$MNT"/*.app | head -1)
-[ -d "$NEW" ] || {{ hdiutil detach "$MNT" -quiet; exit 1; }}
-TMP={q(str(bundle) + '.nuevo')}
-rm -rf "$TMP"
-ditto "$NEW" "$TMP" || {{ hdiutil detach "$MNT" -quiet; exit 1; }}
+[ -d "$NEW" ] || fallo "El instalador descargado no trae la app."
+rm -rf "$TMP" "$OLD"
+ditto "$NEW" "$TMP" || fallo "No se pudo copiar la versión nueva (¿hay espacio en el disco?)."
 hdiutil detach "$MNT" -quiet
 pkill -f {q(exe_path)}
 sleep 1
 pkill -9 -f {q(exe_path)} 2>/dev/null
-rm -rf {q(str(bundle))} && mv "$TMP" {q(str(bundle))}
-xattr -dr com.apple.quarantine {q(str(bundle))} 2>/dev/null
-open {q(str(bundle))}
+mv "$APP" "$OLD" || fallo "No se pudo reemplazar la app."
+mv "$TMP" "$APP" || {{ mv "$OLD" "$APP"; fallo "No se pudo reemplazar la app."; }}
+rm -rf "$OLD" "$FLAG"
+xattr -dr com.apple.quarantine "$APP" 2>/dev/null
+open "$APP"
 """
     fd, path = tempfile.mkstemp(prefix="cr_actualizar_", suffix=".sh")
     with os.fdopen(fd, "w") as f:
@@ -2798,7 +2855,7 @@ async def get_appearance_snapshot():
 @api_router.put("/settings/appearance")
 async def save_appearance_snapshot(payload: dict = Body(...)):
     snapshot = payload.get("snapshot") or {}
-    updated_at = datetime.now(timezone.utc).isoformat()
+    updated_at = datetime.now(UTC).isoformat()
     await db.app_settings.update_one(
         {},
         # appearance_user_at: la eligió el usuario → nada automático la vuelve a cambiar
@@ -2852,12 +2909,55 @@ async def get_offer_packages():
 async def save_offer_packages(payload: dict = Body(...)):
     packages = _clean_packages(payload.get("packages"))
     await db.app_settings.update_one({}, {"$set": {"custom_packages": packages,
-                                                   "updated_at": datetime.now(timezone.utc).isoformat()}},
+                                                   "updated_at": datetime.now(UTC).isoformat()}},
                                      upsert=True)
     if _using_embedded:
         await _save_embedded_data()
         _sync_kick()
     return {"packages": packages, "custom": True}
+
+
+# ── IMPUESTO Y MENSAJE PARA EL CLIENTE (Ajustes) ─────────────────────────────
+# Viven en app_settings, así viajan con la sincronización a la nube.
+def _clean_tax(raw) -> dict:
+    raw = raw if isinstance(raw, dict) else {}
+    try:
+        rate = round(min(100.0, max(0.0, float(raw.get("rate") or 0))), 2)
+    except (TypeError, ValueError):
+        rate = 0.0
+    return {"enabled": bool(raw.get("enabled")) and rate > 0, "rate": rate,
+            "name": str(raw.get("name") or "").strip()[:20] or "IVA",
+            "country": str(raw.get("country") or "").strip()[:4]}
+
+
+@api_router.get("/offer/settings")
+async def get_offer_settings():
+    doc = await db.app_settings.find_one({}, {"_id": 0, "offer_tax": 1, "client_message": 1,
+                                              "company_name": 1, "company_phone": 1}) or {}
+    return {"tax": _clean_tax(doc.get("offer_tax")), "message": doc.get("client_message") or "",
+            "company_name": doc.get("company_name") or "", "company_phone": doc.get("company_phone") or ""}
+
+
+@api_router.put("/offer/settings")
+async def save_offer_settings(payload: dict = Body(...)):
+    """Guarda solo lo que se envía: {tax?, message?, company_name?, company_phone?}.
+    Mensaje vacío = el de fábrica."""
+    changes = {}
+    if "tax" in payload:
+        changes["offer_tax"] = _clean_tax(payload["tax"])
+    if "message" in payload:
+        changes["client_message"] = str(payload["message"] or "").strip()[:3000]
+    for k in ("company_name", "company_phone"):
+        if k in payload:
+            changes[k] = str(payload[k] or "").strip()[:80]
+    if not changes:
+        raise HTTPException(status_code=400, detail="Sin datos para guardar")
+    changes["updated_at"] = datetime.now(UTC).isoformat()
+    await db.app_settings.update_one({}, {"$set": changes}, upsert=True)
+    if _using_embedded:
+        await _save_embedded_data()
+        _sync_kick()
+    return await get_offer_settings()
 
 
 # ── SAVED THEMES ─────────────────────────────────────────────────────────────
@@ -2876,7 +2976,7 @@ async def _themes_snapshot_payload_desktop() -> dict:
     return {
         "app": "Cinema Productions — Reserva de Eventos",
         "kind": "saved_themes_backup",
-        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "generated_at": datetime.now(UTC).isoformat(),
         "count": len(docs),
         "themes": [
             {
@@ -2896,7 +2996,7 @@ def _themes_json_path() -> Path:
     return ROOT_DIR / "themes" / "saved_themes.json"
 
 
-async def _write_themes_local_json_desktop(payload: Optional[dict] = None) -> dict:
+async def _write_themes_local_json_desktop(payload: dict | None = None) -> dict:
     if payload is None:
         payload = await _themes_snapshot_payload_desktop()
     try:
@@ -2957,7 +3057,7 @@ async def _pull_themes_from_github(cfg: dict) -> dict:
             if not name:
                 continue
             snapshot = t.get("snapshot") or {}
-            now_iso = datetime.now(timezone.utc).isoformat()
+            now_iso = datetime.now(UTC).isoformat()
             existing = await db.saved_themes.find_one({"name": name})
             if existing:
                 # actualiza solo si el snapshot difiere
@@ -2997,13 +3097,13 @@ async def _pull_themes_from_github(cfg: dict) -> dict:
                     # nunca encima de la apariencia que eligió el usuario
                     if not actual.get("appearance_user_at") and (ya is not None or not actual.get("appearance_snapshot")):
                         cambios["appearance_snapshot"] = doc_local.get("snapshot", {})
-                        cambios["appearance_updated_at"] = datetime.now(timezone.utc).isoformat()
+                        cambios["appearance_updated_at"] = datetime.now(UTC).isoformat()
                     await db.app_settings.update_one({}, {"$set": cambios}, upsert=True)
 
         await db.app_settings.update_one(
             {},
             {"$set": {
-                "themes_sync.last_pull_at": datetime.now(timezone.utc).isoformat(),
+                "themes_sync.last_pull_at": datetime.now(UTC).isoformat(),
                 "themes_sync.last_pull_count": imported + updated,
             }},
             upsert=True,
@@ -3059,7 +3159,7 @@ async def _push_themes_to_github_desktop(payload: dict, cfg: dict) -> dict:
                     {"$set": {
                         "themes_sync.last_github_sha": (data.get("content") or {}).get("sha", ""),
                         "themes_sync.last_github_commit": (data.get("commit") or {}).get("sha", ""),
-                        "themes_sync.last_github_at": datetime.now(timezone.utc).isoformat(),
+                        "themes_sync.last_github_at": datetime.now(UTC).isoformat(),
                         "themes_sync.last_status": "ok",
                         "themes_sync.last_error": "",
                     }},
@@ -3071,7 +3171,7 @@ async def _push_themes_to_github_desktop(payload: dict, cfg: dict) -> dict:
                 {"$set": {
                     "themes_sync.last_status": f"error_{r.status_code}",
                     "themes_sync.last_error": r.text[:300],
-                    "themes_sync.last_github_at": datetime.now(timezone.utc).isoformat(),
+                    "themes_sync.last_github_at": datetime.now(UTC).isoformat(),
                 }},
                 upsert=True,
             )
@@ -3082,7 +3182,7 @@ async def _push_themes_to_github_desktop(payload: dict, cfg: dict) -> dict:
             {"$set": {
                 "themes_sync.last_status": "error_exception",
                 "themes_sync.last_error": str(e)[:300],
-                "themes_sync.last_github_at": datetime.now(timezone.utc).isoformat(),
+                "themes_sync.last_github_at": datetime.now(UTC).isoformat(),
             }},
             upsert=True,
         )
@@ -3144,7 +3244,7 @@ async def create_saved_theme(payload: dict = Body(...)):
     doc = {
         "name": name,
         "snapshot": payload.get("snapshot") or {},
-        "created_at": datetime.now(timezone.utc).isoformat(),
+        "created_at": datetime.now(UTC).isoformat(),
     }
     result = await db.saved_themes.insert_one(doc)
     if _using_embedded:
@@ -3180,7 +3280,7 @@ async def update_saved_theme(theme_id: str, payload: dict = Body(...)):
         update["name"] = str(payload["name"]).strip()
     if not update:
         raise HTTPException(status_code=400, detail="Sin cambios")
-    update["updated_at"] = datetime.now(timezone.utc).isoformat()
+    update["updated_at"] = datetime.now(UTC).isoformat()
     result = await db.saved_themes.update_one({"_id": oid}, {"$set": update})
     if result.matched_count == 0:
         raise HTTPException(status_code=404, detail="Tema no encontrado")
@@ -3210,7 +3310,7 @@ async def set_default_theme(theme_id: str):
             "default_theme_id": str(oid),
             "default_theme_name": doc.get("name", ""),
             "appearance_snapshot": doc.get("snapshot", {}),
-            "appearance_updated_at": datetime.now(timezone.utc).isoformat(),
+            "appearance_updated_at": datetime.now(UTC).isoformat(),
         }},
         upsert=True,
     )
@@ -3247,7 +3347,7 @@ async def themes_sync_status():
     if themes_json_path.exists():
         try:
             local_mtime = datetime.fromtimestamp(
-                themes_json_path.stat().st_mtime, tz=timezone.utc
+                themes_json_path.stat().st_mtime, tz=UTC
             ).isoformat()
         except Exception:
             pass
@@ -3342,7 +3442,7 @@ async def _attempts_guard() -> dict:
     until = cfg.get("locked_until") or ""
     if until:
         try:
-            left = (datetime.fromisoformat(until) - datetime.now(timezone.utc)).total_seconds()
+            left = (datetime.fromisoformat(until) - datetime.now(UTC)).total_seconds()
         except Exception:
             left = 0
         if left > 0:
@@ -3357,7 +3457,7 @@ async def _attempt_failed(cfg: dict, base_msg: str):
     upd = {"security_config.failed_attempts": failed}
     if failed >= max_att:
         upd = {"security_config.failed_attempts": 0,
-               "security_config.locked_until": (datetime.now(timezone.utc) + timedelta(seconds=lock_s)).isoformat()}
+               "security_config.locked_until": (datetime.now(UTC) + timedelta(seconds=lock_s)).isoformat()}
     await db.app_settings.update_one({}, {"$set": upd}, upsert=True)
     if _using_embedded:
         asyncio.create_task(_save_embedded_data())
@@ -4050,6 +4150,8 @@ def _set_update_progress(downloaded=None, total=None, stage=None, error=None):
 async def github_update_progress():
     """Estado actual de la descarga/instalación del auto-update para la barra
     del modal (modo escritorio: portable e instalador)."""
+    if _is_managed_install():
+        return actualizador.estado()
     with _update_progress_lock:
         return dict(_update_progress)
 
@@ -4060,7 +4162,7 @@ async def _apply_binary_update_frozen(dry_run: bool = False, force: bool = False
     GitHub Releases y programando el swap + relanzamiento. Los datos del usuario
     (.env, cinema_data.json, backups/, uploads/) NO se tocan: viven fuera del
     binario."""
-    import sys as _sys, os as _os, shutil, threading, time as _time, urllib.request
+    import sys as _sys, shutil, threading, urllib.request
     exe_path = Path(_sys.executable).resolve()
     install_dir = exe_path.parent
     asset_name = _current_asset_name()
@@ -4255,7 +4357,7 @@ async def updates_last_result(clear: bool = False):
     AVISAR al usuario en vez de dejarlo sin saber por qué "no pasó nada".
     """
     try:
-        install_dir = Path(sys.executable).resolve().parent
+        install_dir = ROOT_DIR if _is_managed_install() else Path(sys.executable).resolve().parent
     except Exception:
         install_dir = ROOT_DIR
     flag = install_dir / "_cp_update_failed.flag"
@@ -4497,7 +4599,7 @@ async def upload_app_update_local(
     doc = {
         "version": version, "filename": file.filename, "stored_name": safe_name,
         "notes": notes, "channel": channel, "file_size": len(content),
-        "created_at": datetime.now(timezone.utc).isoformat(), "is_latest": True,
+        "created_at": datetime.now(UTC).isoformat(), "is_latest": True,
     }
     result = await db.app_updates.insert_one(doc)
     return {**{k: v for k, v in doc.items() if k != "_id"}, "id": str(result.inserted_id)}
@@ -4809,12 +4911,16 @@ async def save_github_config(payload: dict = Body(...)):
 
 
 @api_router.get("/github/check-updates")
-async def check_github_updates():
+async def check_github_updates(refresh: bool = False):
     """Solo informativo en escritorio: revisa si hay commits nuevos en el repo."""
     import httpx
     if _is_managed_install():                 # instalador con licencia: releases publicas
-        rel = await _find_managed_release(fresh=True)     # boton "Buscar actualizacion"
+        rel = await _find_managed_release(fresh=refresh)  # refresh: botón «Buscar de nuevo»
+        if not rel and _managed_release_cache["offline"]:  # antes decía «Estás al día» sin haber podido revisar
+            raise HTTPException(status_code=502, detail="No se pudo revisar. Comprueba tu conexión a internet.")
         v = rel.get("version", "")
+        if v and _is_newer(v, _local_version):
+            await asyncio.to_thread(actualizador.marcar_lista, rel)
         has = bool(v) and _is_newer(v, _local_version)
         # remote_sha = "v<version>": la ventana de aviso solo aparece si trae un identificador
         # (antes iba vacio y el aviso automatico nunca salia en los programas instalados)
@@ -4823,6 +4929,7 @@ async def check_github_updates():
             "has_updates": has, "is_desktop": True, "remote_sha": tag, "remote_sha_short": tag,
             "local_sha": "", "local_sha_short": "", "local_version": _local_version,
             "remote_version": v, "branch": "releases", "commits_ahead": 1 if has else 0,
+            "kind": rel.get("kind", ""), "size": rel.get("size", 0), "progress": actualizador.estado(),
             "commits": ([{"sha": "v" + v, "full_sha": "", "message": "Cinema Reservas v%s" % v,
                           "author": "Cinema Productions", "date": "", "url": rel.get("page", "")}]
                         if has else []),
@@ -4893,7 +5000,7 @@ async def check_github_updates():
     # de verdad NO hay update (mismo SHA que el aplicado). Si hay update pendiente,
     # NO se sobrescribe last_commit_sha para no "enterrar" los commits pendientes.
     set_fields = {
-        "github_config.last_check_at": datetime.now(timezone.utc).isoformat(),
+        "github_config.last_check_at": datetime.now(UTC).isoformat(),
         "github_config.last_remote_sha": remote_sha,
     }
     if not has_updates and remote_sha and not sha_differs:
@@ -5154,7 +5261,7 @@ async def github_connect(payload: dict = Body(...)):
             "github_config.branch": branch,
             "github_config.username": username,
             "github_config.avatar_url": avatar,
-            "github_config.connected_at": datetime.now(timezone.utc).isoformat(),
+            "github_config.connected_at": datetime.now(UTC).isoformat(),
         }},
         upsert=True,
     )
@@ -5268,7 +5375,7 @@ async def _do_desktop_push(payload: dict):
     import httpx
     _desktop_push_state["result"] = None
     _desktop_push_state["error"] = None
-    _desktop_push_state["started_at"] = datetime.now(timezone.utc).isoformat()
+    _desktop_push_state["started_at"] = datetime.now(UTC).isoformat()
     _desktop_push_state["finished_at"] = None
     _set_desktop_push(progress=2, message="Verificando credenciales…", status="running", step=1,
                       detail="Leyendo configuración de GitHub")
@@ -5287,7 +5394,7 @@ async def _do_desktop_push(payload: dict):
             "Accept": "application/vnd.github+json",
             "User-Agent": "cinema-productions-desktop",
         }
-        message = (payload.get("message") or f"Cambios desde la app de escritorio — {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}").strip()
+        message = (payload.get("message") or f"Cambios desde la app de escritorio — {datetime.now(UTC).strftime('%Y-%m-%d %H:%M UTC')}").strip()
 
         files = _iter_desktop_push_files()
         if not files:
@@ -5295,7 +5402,7 @@ async def _do_desktop_push(payload: dict):
                               status="done", step=6, detail="Nada que publicar")
             _desktop_push_state["result"] = {"success": True, "nothing_to_commit": True,
                                               "message": "El .exe no tiene archivos locales editables."}
-            _desktop_push_state["finished_at"] = datetime.now(timezone.utc).isoformat()
+            _desktop_push_state["finished_at"] = datetime.now(UTC).isoformat()
             return
 
         _set_desktop_push(progress=15, message=f"Preparando {len(files)} archivo(s)…", step=2,
@@ -5386,7 +5493,7 @@ async def _do_desktop_push(payload: dict):
             "repo_url": repo_url,
             "via": "github_api",
         }
-        _desktop_push_state["finished_at"] = datetime.now(timezone.utc).isoformat()
+        _desktop_push_state["finished_at"] = datetime.now(UTC).isoformat()
 
         # Persistir metadatos del último push
         try:
@@ -5394,7 +5501,7 @@ async def _do_desktop_push(payload: dict):
                 {},
                 {"$set": {
                     "github_config.last_commit_sha": new_commit_sha,
-                    "github_config.last_push_at": datetime.now(timezone.utc).isoformat(),
+                    "github_config.last_push_at": datetime.now(UTC).isoformat(),
                     "github_config.last_push_message": message,
                     "github_config.last_push_files": len(tree_entries),
                 }},
@@ -5406,7 +5513,7 @@ async def _do_desktop_push(payload: dict):
         logger.warning(f"[desktop-push] falló: {e}")
         _set_desktop_push(progress=0, message=f"Error: {e}", status="error")
         _desktop_push_state["error"] = str(e)[:400]
-        _desktop_push_state["finished_at"] = datetime.now(timezone.utc).isoformat()
+        _desktop_push_state["finished_at"] = datetime.now(UTC).isoformat()
 
 
 @api_router.post("/github/push-all")
@@ -5450,7 +5557,7 @@ async def github_push_status():
 
 class MetaUpsert(BaseModel):
     year: int
-    month: Optional[int] = None  # 1-12 or None for annual
+    month: int | None = None  # 1-12 or None for annual
     type: str  # "ventas" | "ganancias" | "gastos"
     amount: float
 
@@ -5472,7 +5579,7 @@ async def upsert_meta(meta: MetaUpsert):
     payload = {
         **key,
         "amount": float(meta.amount or 0),
-        "updated_at": datetime.now(timezone.utc).isoformat(),
+        "updated_at": datetime.now(UTC).isoformat(),
     }
     await db.metas.update_one(
         key,
@@ -5485,7 +5592,7 @@ async def upsert_meta(meta: MetaUpsert):
 
 
 @api_router.delete("/metas")
-async def delete_meta(year: int, type: str, month: Optional[int] = None):
+async def delete_meta(year: int, type: str, month: int | None = None):
     await db.metas.delete_one({"year": year, "type": type, "month": month})
     if _using_embedded:
         asyncio.create_task(_save_embedded_data())
@@ -5503,12 +5610,12 @@ async def metas_progress(year: int, type: str):
     end = f"{year}-12-31"
     cursor = db.reservations.find(
         {"status": {"$nin": ["Cancelado"]}, "event_date": {"$gte": start, "$lte": end}},
-        {"total_amount": 1, "event_date": 1, "assigned_partners": 1, "_id": 0},
+        {"total_amount": 1, "tax_rate": 1, "event_date": 1, "assigned_partners": 1, "_id": 0},
     )
     docs = await cursor.to_list(20000)
 
     # Aggregate by month
-    monthly = {m: {"ventas": 0.0, "gastos": 0.0} for m in range(1, 13)}
+    monthly = {m: {"ventas": 0.0, "gastos": 0.0, "impuestos": 0.0} for m in range(1, 13)}
     for d in docs:
         ed = d.get("event_date") or ""
         try:
@@ -5518,6 +5625,7 @@ async def metas_progress(year: int, type: str):
         if m < 1 or m > 12:
             continue
         monthly[m]["ventas"] += float(d.get("total_amount") or 0)
+        monthly[m]["impuestos"] += _tax_of(d)
         for p in (d.get("assigned_partners") or []):
             monthly[m]["gastos"] += float(p.get("payment") or 0)
 
@@ -5538,8 +5646,8 @@ async def metas_progress(year: int, type: str):
             return round(v["ventas"], 2)
         if type == "gastos":
             return round(v["gastos"], 2)
-        # ganancias
-        return round(v["ventas"] - v["gastos"], 2)
+        # ganancias (sin contar el impuesto cobrado)
+        return round(v["ventas"] - v["impuestos"] - v["gastos"], 2)
 
     months_out = []
     annual_actual = 0.0
@@ -5598,17 +5706,17 @@ async def save_ai_context(payload: dict = Body(...)):
         raise HTTPException(status_code=400, detail="content debe ser string")
     await db.app_settings.update_one(
         {}, {"$set": {"ai_context": {"content": content,
-                                     "updated_at": datetime.now(timezone.utc).isoformat()}}}, upsert=True)
+                                     "updated_at": datetime.now(UTC).isoformat()}}}, upsert=True)
     if _using_embedded:
         asyncio.create_task(_save_embedded_data())
-    return {"success": True, "updated_at": datetime.now(timezone.utc).isoformat()}
+    return {"success": True, "updated_at": datetime.now(UTC).isoformat()}
 
 
 @api_router.post("/ai-context/reset")
 async def reset_ai_context():
     await db.app_settings.update_one(
         {}, {"$set": {"ai_context": {"content": _DEFAULT_AI_CONTEXT,
-                                     "updated_at": datetime.now(timezone.utc).isoformat()}}}, upsert=True)
+                                     "updated_at": datetime.now(UTC).isoformat()}}}, upsert=True)
     if _using_embedded:
         asyncio.create_task(_save_embedded_data())
     return {"success": True, "content": _DEFAULT_AI_CONTEXT}
@@ -5695,7 +5803,7 @@ async def get_pending_notifications():
     settings_doc = await db.app_settings.find_one({}, {"_id": 0})
     periods = (settings_doc.get("reminder_periods") if settings_doc else None) or [3]
     days = max(periods) if periods else 3
-    today = datetime.now(timezone.utc).date()
+    today = datetime.now(UTC).date()
     end = (today + timedelta(days=days)).isoformat()
     cursor = db.reservations.find(
         {"event_date": {"$gte": today.isoformat(), "$lte": end}, "status": {"$nin": ["Cancelado", "Completado"]}},
@@ -5827,13 +5935,25 @@ def _reminder_plan(docs: list, settings: dict, now: datetime) -> tuple:
     return due, upcoming
 
 
+def _event_type_names(settings: dict) -> dict:
+    """{tipo original: nombre puesto en Ajustes › Tipos de evento}."""
+    try:
+        raw = ((settings or {}).get("appearance_snapshot") or {}).get("cp_event_configs") or {}
+        cfg = json.loads(raw) if isinstance(raw, str) else raw
+        return {k: v["name"] for k, v in cfg.items() if isinstance(v, dict) and v.get("name")}
+    except Exception:
+        return {}
+
+
 async def _reminder_docs(now: datetime, settings: dict) -> list:
     periods = _reminder_periods(settings)
     end = (now.date() + timedelta(days=max(periods) + 45)).isoformat()   # +45: se programan en Windows
     q = {"event_date": {"$gte": now.date().isoformat(), "$lte": end}, **_ACTIVE_FILTER}
-    return await db.reservations.find(
+    docs = await db.reservations.find(
         q, {"client_name": 1, "event_type": 1, "event_date": 1, "event_time": 1, "venue": 1, "status": 1}
     ).to_list(None)
+    names = _event_type_names(settings)
+    return [{**d, "event_type": names.get(d.get("event_type"), d.get("event_type"))} for d in docs]
 
 
 def _remote_channels(settings: dict) -> list:
@@ -5980,7 +6100,7 @@ async def _run_reminders() -> dict:
                 if ok:
                     ok_items.append(it)
         _reminder_state["error"] = "; ".join(dict.fromkeys(errors))[:400]
-        stamp = datetime.now(timezone.utc).isoformat()
+        stamp = datetime.now(UTC).isoformat()
         for it in ok_items:
             for k in it["covers"]:
                 await db.reminder_log.update_one({"key": k}, {"$set": {"key": k, "sent_at": stamp,
@@ -6219,7 +6339,7 @@ def _license_info() -> dict:
         masked = "•" * len(key)
     def iso(ts):
         try:
-            return datetime.fromtimestamp(float(ts), tz=timezone.utc).isoformat() if ts else ""
+            return datetime.fromtimestamp(float(ts), tz=UTC).isoformat() if ts else ""
         except Exception:
             return ""
     last = d.get("last_check") or d.get("activated_at")
@@ -6353,7 +6473,8 @@ async def _next_event_message(settings: dict):
             continue
         days_left = (datetime.strptime(d["event_date"][:10], "%Y-%m-%d").date() - now.date()).days
         place = (d.get("venue") or "").strip()
-        return ("%s · %s" % (d.get("event_type") or "Evento", d.get("client_name") or "Cliente"),
+        kind = _event_type_names(settings).get(d.get("event_type"), d.get("event_type"))
+        return ("%s · %s" % (kind or "Evento", d.get("client_name") or "Cliente"),
                 [_when_text(days_left, "%02d:%02d" % et if et else "") + (" · " + place if place else ""),
                  "Próximo evento (%s)" % d["event_date"][:10]])
     return None
@@ -6539,7 +6660,7 @@ async def run_diagnostic():
     try:
         if _using_embedded:
             add("mongo_conn", "Base de datos local (embedded)", True,
-                f"Modo embedded — datos en cinema_data.json")
+                "Modo embedded — datos en cinema_data.json")
         else:
             await db.command("ping")
             server_info = await db.client.server_info()
@@ -6629,7 +6750,7 @@ async def run_diagnostic():
             "warnings": warnings,
             "score": round((ok_count / total) * 100) if total else 0,
         },
-        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "generated_at": datetime.now(UTC).isoformat(),
     }
 
 
@@ -6826,7 +6947,7 @@ async def _get_error_settings_desktop() -> dict:
             "notify_user": cfg.get("notify_user", True)}
 
 
-def _create_github_issue_desktop(token: str, owner: str, repo: str, title: str, body: str, labels: list) -> Optional[str]:
+def _create_github_issue_desktop(token: str, owner: str, repo: str, title: str, body: str, labels: list) -> str | None:
     import urllib.request, json as _json, ssl as _ssl
     try:
         import certifi as _certifi
@@ -6851,7 +6972,7 @@ def _create_github_issue_desktop(token: str, owner: str, repo: str, title: str, 
 
 
 async def _persist_error_report_desktop(payload: dict) -> dict:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     source = (payload.get("source") or "unknown").strip()[:60]
     message = (payload.get("message") or "Error desconocido").strip()[:2000]
     stack = (payload.get("stack") or "")[:8000]
@@ -6949,7 +7070,7 @@ async def resolve_error_desktop(error_id: str):
         oid = ObjectId(error_id)
     except Exception:
         raise HTTPException(status_code=400, detail="ID inválido")
-    r = await db.error_reports.update_one({"_id": oid}, {"$set": {"resolved": True, "resolved_at": datetime.now(timezone.utc).isoformat()}})
+    r = await db.error_reports.update_one({"_id": oid}, {"$set": {"resolved": True, "resolved_at": datetime.now(UTC).isoformat()}})
     if getattr(r, "matched_count", 1) == 0:
         raise HTTPException(status_code=404, detail="Incidencia no encontrada")
     return {"success": True}
@@ -7025,7 +7146,7 @@ async def demo_enable():
         return st
     import random
     rnd = random.Random()
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     today = datetime.now().date()
     socios = []
     for name, role in _DEMO_SOCIOS:
@@ -7116,7 +7237,7 @@ def _sync_key(coll: str, doc: dict) -> str:
     return "_unico" if coll in _SYNC_SINGLETON else str(doc.get("_id"))
 
 
-def _sync_hash(doc) -> Optional[str]:
+def _sync_hash(doc) -> str | None:
     if doc is None:
         return None
     body = {k: v for k, v in doc.items() if k != "_id"}
@@ -7139,7 +7260,7 @@ async def _sync_remote_db(url: str):
     return _sync["client"][DB_NAME]
 
 
-async def _put(coll_obj, coll: str, cur: Optional[dict], new: dict):
+async def _put(coll_obj, coll: str, cur: dict | None, new: dict):
     """Escribe «new» en una colección donde hoy está «cur» (o nada)."""
     if coll in _SYNC_SINGLETON:
         body = {k: v for k, v in new.items() if k != "_id"}
@@ -7149,6 +7270,27 @@ async def _put(coll_obj, coll: str, cur: Optional[dict], new: dict):
             await coll_obj.insert_one(body)
     else:
         await coll_obj.replace_one({"_id": new["_id"]}, new, upsert=True)
+
+
+async def _sync_join(rdb, coll: str, L: dict, R: dict) -> bool:
+    """Una PC se une por primera vez a una nube que ya tiene datos (p. ej. la segunda
+    computadora). Mandan los ajustes de la nube: antes, los de la PC recién instalada
+    reemplazaban paquetes, empresa, apariencia y contraseña de todos. Ajusta L y R."""
+    if coll == "app_settings" and L.get("_unico") and R.get("_unico"):
+        l, r = L["_unico"], R["_unico"]
+        junto = {**l, **{k: v for k, v in r.items() if k != "_id"}}
+        await _put(db[coll], coll, l, junto)
+        await _put(rdb[coll], coll, r, junto)
+        L["_unico"] = junto
+        R["_unico"] = {**junto, "_id": r["_id"]}
+        return True
+    if coll == "saved_themes" and R:       # los temas de fábrica ya están en la nube: no duplicarlos
+        names = {d.get("name") for d in R.values()}
+        dup = [k for k, d in L.items() if k not in R and d.get("name") in names]
+        for k in dup:
+            await db[coll].delete_one({"_id": L.pop(k)["_id"]})
+        return bool(dup)
+    return False
 
 
 async def _sync_once() -> dict:
@@ -7166,12 +7308,15 @@ async def _sync_once() -> dict:
         await asyncio.wait_for(rdb.command("ping"), timeout=10)
         state = _sync_load_state()
         changed_local = False
+        joining = bool(_sync_cfg().get("joining"))   # primera vez de esta PC en esta nube
         for coll in _SYNC_COLLS:
             nodemo = {"is_demo": {"$ne": True}}      # los datos de ejemplo no se suben a la nube
             L = {_sync_key(coll, d): d for d in await db[coll].find(nodemo).to_list(None)}
             R = {_sync_key(coll, d): d for d in await rdb[coll].find(nodemo).to_list(None)}
             B = state.get(coll, {})
             newB = {}
+            if joining:
+                changed_local |= await _sync_join(rdb, coll, L, R)
             for k in set(L) | set(R) | set(B):
                 l, r = L.get(k), R.get(k)
                 lh, rh, bh = _sync_hash(l), _sync_hash(r), B.get(k)
@@ -7206,9 +7351,13 @@ async def _sync_once() -> dict:
                     pushed += 1
             state[coll] = newB
         _sync_save_state(state)
+        if joining:
+            cfg = _sync_cfg()
+            cfg.pop("joining", None)
+            _sync_save_cfg(cfg)
         if changed_local:
             await _save_embedded_data()
-        _sync.update(status="ok", error="", last_ok=datetime.now(timezone.utc).isoformat(),
+        _sync.update(status="ok", error="", last_ok=datetime.now(UTC).isoformat(),
                      pulled=_sync["pulled"] + pulled, pushed=_sync["pushed"] + pushed)
         if pulled or pushed:
             logger.warning("Nube: %d cambios bajados, %d subidos", pulled, pushed)
@@ -7325,7 +7474,8 @@ async def set_storage_modes(payload: dict = Body(...)):
             await _local_from_snapshot(snap)
         if want_cloud:
             first = not cfg.get("enabled") or cfg.get("url") != url
-            _sync_save_cfg({"enabled": True, "url": url})
+            _sync_save_cfg({"enabled": True, "url": url,
+                            "joining": not was_direct and (cfg.get("url") != url or bool(cfg.get("joining")))})
             if first and not was_direct:
                 SYNC_STATE_FILE.unlink(missing_ok=True)      # primera vez: se juntan las dos sin borrar nada
             elif was_direct:
@@ -7344,7 +7494,8 @@ async def set_storage_modes(payload: dict = Body(...)):
         if _using_embedded and cfg.get("enabled"):
             await _sync_once()
         elif _using_embedded:
-            _sync_save_cfg({"enabled": True, "url": url})
+            _sync_save_cfg({"enabled": True, "url": url,
+                            "joining": cfg.get("url") != url or bool(cfg.get("joining"))})
             SYNC_STATE_FILE.unlink(missing_ok=True)
             await _sync_once()
         if _using_embedded:
@@ -7791,7 +7942,7 @@ def _friendly_tunnel_error(e: Exception) -> str:
 
 
 async def _tunnel_ready(url: str):
-    _remote_state.update(url=url, status="on", error="", fails=0, next_try=0, since=datetime.now(timezone.utc).isoformat())
+    _remote_state.update(url=url, status="on", error="", fails=0, next_try=0, since=datetime.now(UTC).isoformat())
     logger.warning("Acceso desde el celular listo: %s", url)
     try:
         settings = await db.app_settings.find_one({}, {"_id": 0}) or {}
@@ -7850,6 +8001,24 @@ async def remote_status(request: Request):
         "min_password": _REMOTE_MIN_PASSWORD,
         "cloud": _EN_NUBE,
     }
+
+
+@api_router.post("/storage/share")
+async def storage_share(request: Request, payload: dict = Body(default={})):
+    """Dirección completa de la nube, para conectar otra computadora. Lleva la clave de la
+    base: solo se entrega en la propia PC y, si la app tiene contraseña, hay que escribirla."""
+    if _EN_NUBE or not _is_local_request(request):
+        raise HTTPException(status_code=403, detail="La dirección solo se puede copiar en la PC donde está instalada la app.")
+    doc = await db.app_settings.find_one({}, {"app_password_hash": 1}) or {}
+    if doc.get("app_password_hash"):
+        pw = payload.get("password") or ""
+        if not await asyncio.to_thread(_verify_app_password, pw, doc["app_password_hash"]):
+            raise HTTPException(status_code=401, detail="La contraseña no es correcta." if pw
+                                else "Escribe la contraseña de la app.")
+    url = _sync_cfg().get("url") or (CUSTOM_DB_FILE.read_text().strip() if CUSTOM_DB_FILE.exists() else "")
+    if not url:
+        raise HTTPException(status_code=400, detail="Primero activa «En la nube».")
+    return {"url": url}
 
 
 @api_router.post("/remote/enable")
@@ -7990,7 +8159,8 @@ async def _http_error_es(request, exc):
     return await _default_http_handler(request, exc)
 
 
-_UPDATE_PATHS = ("/api/updates/apply-and-restart", "/api/github/apply-update")
+_UPDATE_PATHS = ("/api/updates/apply-and-restart", "/api/github/apply-update", "/api/updates/download",
+                 "/api/updates/cancel", "/api/updates/install")
 
 
 @app.middleware("http")
@@ -8042,7 +8212,7 @@ def _inject_local_url(html: str) -> str:
     return html.replace("</head>", _LOCAL_INJECT + extra + "</head>", 1)
 
 
-def _resolve_build_dir() -> Optional[Path]:
+def _resolve_build_dir() -> Path | None:
     """Localiza la carpeta build/ del frontend en runtime.
 
     Prioridades:

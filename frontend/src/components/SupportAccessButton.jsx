@@ -42,7 +42,7 @@ export default function SupportAccessButton({ variant = "light" }) {
 
       {open && (
         <div
-          className="fixed inset-0 z-[300] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm"
+          className="fixed inset-0 z-300 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs"
           data-testid="support-modal"
           onClick={() => setOpen(false)}
         >
@@ -75,7 +75,7 @@ export default function SupportAccessButton({ variant = "light" }) {
               onChange={(e) => { setPwd(e.target.value); setErr(""); }}
               placeholder="••••"
               data-testid="support-password-input"
-              className="w-full border border-slate-200 rounded-xl px-4 py-3 text-center text-lg tracking-widest font-mono focus:outline-none focus:border-slate-900"
+              className="w-full border border-slate-200 rounded-xl px-4 py-3 text-center text-lg tracking-widest font-mono focus:outline-hidden focus:border-slate-900"
             />
             {err && (
               <div className="mt-2 text-sm text-red-600 text-center" data-testid="support-error">{err}</div>

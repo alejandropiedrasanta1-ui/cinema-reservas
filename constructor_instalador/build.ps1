@@ -1,12 +1,16 @@
 ﻿# Genera CinemaReservas-Setup.exe (instalador todo incluido).
 # Interfaz: web (ui_web\index.html + Tailwind) en Edge WebView2 via pywebview;
 # si el PC no tiene WebView2 se usa la interfaz PySide6 de respaldo.
+# Deja en INSTALADOR:
+#   CinemaReservas-X-Setup.exe        instalador completo (clientes nuevos y cambios de motor)
+#   CinemaReservas-X-app-MOTOR.zip    actualización ligera (~2 MB) para quien ya tiene ese motor
+#   SHA256SUMS.txt                    huellas; se publica junto a los otros dos
 # Requisitos (solo en el PC que compila): Python 3.12+ con PySide6, pyinstaller y pywebview.
 #   py -m pip install PySide6 pyinstaller pywebview
 #   Node.js (opcional): recompila ui_web\app.css con Tailwind; sin Node se usa el app.css ya incluido.
-# Uso:  powershell -ExecutionPolicy Bypass -File build.ps1 [-EmbedZip ruta\python-3.12.x-embed-amd64.zip]
+# Uso:  powershell -ExecutionPolicy Bypass -File build.ps1 [-EmbedZip ruta\python-3.14.x-embed-amd64.zip]
 param(
-    [string]$EmbedZip = "$PSScriptRoot\python-embed\python-3.12.10-embed-amd64.zip",
+    [string]$EmbedZip = "$PSScriptRoot\python-embed\python-3.14.11-embed-amd64.zip",
     [string]$Out = (Resolve-Path "$PSScriptRoot\..\..\INSTALADOR").Path
 )
 $ErrorActionPreference = "Stop"
@@ -28,12 +32,18 @@ $here = $PSScriptRoot
 $sys = Resolve-Path "$here\..\app_servidor"
 $work = "$here\_build"
 $pay = "$work\payload"
-if (-not (Test-Path $EmbedZip)) { throw "Falta $EmbedZip (python-3.12.x-embed-amd64.zip de python.org)" }
+if (-not (Test-Path $EmbedZip)) { throw "Falta $EmbedZip (python-3.14.x-embed-amd64.zip de python.org)" }
+if ((Split-Path $EmbedZip -Leaf) -notmatch '^python-(\d+)\.(\d+)\.') { throw "No reconozco la version de Python en $EmbedZip" }
+$pyMm = "$($Matches[1]).$($Matches[2])"; $pyTag = "$($Matches[1])$($Matches[2])"
+$ver = (Get-Content "$sys\version.txt" -Raw).Trim()
 
-Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
+if (Test-Path $work) { Get-ChildItem $work -Force | Remove-Item -Recurse -Force }     # si algo esta en uso, se detiene: no mezclar compilaciones
 New-Item -ItemType Directory -Force $pay, "$work\rt", "$work\app" | Out-Null
 
 # ── 0) estilos de la interfaz web (Tailwind v4) ──
+# Node portatil de modo_desarrollo\_node (si no hay Node instalado en el sistema)
+$nodeDir = Get-ChildItem "$here\..\modo_desarrollo\_node" -Directory -Filter "node-v*" -ErrorAction SilentlyContinue | Select-Object -Last 1
+if ($nodeDir -and -not (Get-Command node -ErrorAction SilentlyContinue)) { $env:PATH = "$($nodeDir.FullName);$env:PATH" }
 if (Get-Command node -ErrorAction SilentlyContinue) {
     Write-Host "[0/4] Tailwind -> ui_web\app.css"
     $tw = "$here\_tailwind"
@@ -53,24 +63,24 @@ if (Get-Command node -ErrorAction SilentlyContinue) {
 }
 
 # ── 1) runtime: Python embebido + dependencias offline (libs/*.whl) ──
-Write-Host "[1/4] Runtime Python 3.12 + dependencias"
+Write-Host "[1/4] Runtime Python $pyMm + dependencias"
 Expand-Archive $EmbedZip "$work\rt" -Force
 $pth = Get-ChildItem "$work\rt\python*._pth" | Select-Object -First 1
-@("python312.zip", ".", "Lib\site-packages", "..\app", "import site") | Set-Content $pth.FullName -Encoding ASCII
-# Solo wheels binarias de Python 3.12 / win_amd64. El PC que compila necesita internet;
+@("python$pyTag.zip", ".", "Lib\site-packages", "..\app", "import site") | Set-Content $pth.FullName -Encoding ASCII
+# Solo wheels binarias de ese Python / win_amd64. El PC que compila necesita internet;
 # el cliente final NO: todo viaja dentro del instalador.
-py -m pip install --target "$work\rt\Lib\site-packages" --platform win_amd64 --python-version 3.12 `
+py -m pip install --target "$work\rt\Lib\site-packages" --platform win_amd64 --python-version $pyMm `
     --only-binary=:all: --no-compile --disable-pip-version-check -q -r "$sys\requirements.txt"
 if ($LASTEXITCODE) { throw "pip fallo instalando las dependencias" }
 Compress-Archive "$work\rt\*" "$pay\runtime.zip" -CompressionLevel Optimal
 
 # ── 2) app: servidor + frontend (sin datos, tests ni mapas) ──
 Write-Host "[2/4] Programa"
-foreach ($f in "app.py", "license_core.py", "notificador.py", "ssl_bootstrap.py", "sync_comprobantes.py", "comprobantes_ui.js", "requirements.txt", "version.txt", "version.json", "icono.ico") {
+foreach ($f in "app.py", "actualizador.py", "license_core.py", "notificador.py", "ssl_bootstrap.py", "sync_comprobantes.py", "comprobantes_ui.js", "requirements.txt", "version.txt", "version.json", "icono.ico") {
     Copy-Item "$sys\$f" "$work\app\$f"
 }
 # Proteccion: el servidor se entrega COMPILADO (.pyc, no texto legible) con el mismo Python
-# 3.12 que se instala, y app.py lleva la huella del modulo de licencia original.
+# que se instala, y app.py lleva la huella del modulo de licencia original.
 $compile = @'
 import hashlib, py_compile, sys
 from pathlib import Path
@@ -86,7 +96,7 @@ app = d / "app.py"
 t = app.read_text(encoding="utf-8")
 assert t.count('"__LICENSE_CORE_SHA256__"') == 1, "falta la marca de huella en app.py"
 app.write_text(t.replace('"__LICENSE_CORE_SHA256__"', '"%s"' % h), encoding="utf-8")
-for n in ("app", "notificador", "ssl_bootstrap", "sync_comprobantes"):
+for n in ("app", "actualizador", "notificador", "ssl_bootstrap", "sync_comprobantes"):
     comp(n)
 print("compilado; huella licencia", h[:12])
 '@
@@ -96,7 +106,40 @@ if ($LASTEXITCODE) { throw "No se pudo compilar el servidor a .pyc" }
 Copy-Item "$sys\themes" "$work\app\themes" -Recurse
 Copy-Item "$sys\build" "$work\app\build" -Recurse
 Get-ChildItem "$work\app\build" -Recurse -Filter *.map | Remove-Item -Force
+
+# Motor = todo lo que NO viaja en la actualizacion ligera (Python, librerias y lanzador). Si algo
+# de esto cambia, cambia el identificador y los clientes reciben el instalador completo.
+$idMotor = @'
+import hashlib, importlib.metadata as m, sys
+from pathlib import Path
+here, srv, embed = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
+h = hashlib.sha256()
+def suma(n, b): h.update(n.encode() + b"\0" + hashlib.sha256(b).digest())
+for f in ("launcher.py", "web_launcher.py", "webui.py", "license_ui.py", "ui_common.py", "instalacion.py",
+          "ui_web/index.html", "ui_web/app.css"):
+    suma(f, (here / f).read_bytes().replace(b"\r\n", b"\n"))
+for f in ("requirements.txt", "license_core.py"):
+    suma(f, (srv / f).read_bytes().replace(b"\r\n", b"\n"))
+suma("icono", (srv / "icono.ico").read_bytes()); suma("logo", (srv / "build/logo.png").read_bytes())
+suma("python", embed.read_bytes())
+for p in ("pyinstaller", "PySide6", "pywebview"): suma(p, m.version(p).encode())
+print(h.hexdigest()[:10])
+'@
+Set-Content "$work\motor.py" $idMotor -Encoding UTF8
+$motor = (py "$work\motor.py" $here $sys $EmbedZip | Select-Object -Last 1).Trim()
+if ($motor -notmatch '^[0-9a-f]{10}$') { throw "No se pudo calcular el identificador del motor" }
+Set-Content "$work\app\motor.txt" $motor -Encoding ASCII -NoNewline
+Write-Host "      motor $motor"
 Compress-Archive "$work\app\*" "$pay\app.zip" -CompressionLevel Optimal
+
+# Novedades de esta version (NOVEDADES.md: "## X.Y.Z" y una linea "- " por cada una)
+$news = @(); $in = $false
+foreach ($l in Get-Content "$here\..\NOVEDADES.md" -Encoding UTF8) {
+    if ($l -match '^##\s+(\S+)') { $in = $Matches[1] -eq $ver; continue }
+    if ($in -and $l -match '^-\s+(.+)') { $news += (($Matches[1] -replace '\*\*(.+?)\*\*.*', '$1') -replace '\.$', '') }
+}
+if (-not $news) { throw "NOVEDADES.md no tiene la version $ver" }
+[IO.File]::WriteAllText("$pay\novedades.json", (ConvertTo-Json @($news)), (New-Object Text.UTF8Encoding $false))
 Copy-Item "$sys\version.txt" "$pay\version.txt"
 Copy-Item "$sys\icono.ico" "$pay\icono.ico"
 Copy-Item "$sys\icono.ico" "$here\icono.ico" -Force
@@ -106,7 +149,6 @@ $web = @("--add-data", "$here\ui_web\index.html;ui_web", "--add-data", "$here\ui
          "--add-data", "$here\ui_web\logo.png;ui_web")
 
 # Datos de version de los .exe (Propiedades > Detalles; Windows/SmartScreen muestran editor y version)
-$ver = (Get-Content "$sys\version.txt" -Raw).Trim()
 $vt = (($ver -split '\.') + @('0', '0', '0', '0'))[0..3] -join ', '
 function New-VersionFile([string]$path, [string]$desc, [string]$file) {
     @"
@@ -135,28 +177,47 @@ New-VersionFile "$work\ver_setup.txt" "Instalador de Cinema Reservas" "CinemaRes
 # En CARPETA (exe + _lanzador\) y no en un solo archivo: asi no se descomprime en cada
 # arranque y la app abre en menos de un segundo.
 Write-Host "[3/4] Launcher"
-$ex = @("tkinter", "matplotlib", "numpy", "PySide6.QtNetwork", "PySide6.QtQml", "PySide6.QtQuick",
-        "PySide6.QtWebEngineCore", "PySide6.QtPdf", "PySide6.QtMultimedia", "PySide6.Qt3DCore") |
-      ForEach-Object { "--exclude-module", $_ }
-py -m PyInstaller --noconfirm --onedir --contents-directory _lanzador --windowed --name CinemaProductions `
-    --icon "$here\icono.ico" --version-file "$work\ver_launcher.txt" `
-    --paths $sys --distpath "$work\dist" --workpath "$work\pi_launcher" --specpath "$work" `
-    --add-data "$here\icono.ico;." @web @ex "$here\launcher.py"
+# qtpy: si el PC que compila lo tiene, pywebview arrastra con el un navegador entero (Qt WebEngine, 200 MB)
+$fuera = @("matplotlib", "numpy", "qtpy", "webview.platforms.qt") + (@("Network", "Qml", "Quick", "QuickWidgets", "WebEngineCore",
+           "WebEngineWidgets", "WebEngineQuick", "WebChannel", "Pdf", "PdfWidgets", "Multimedia", "3DCore", "OpenGL",
+           "OpenGLWidgets", "PrintSupport", "DataVisualization", "Svg", "SvgWidgets") | ForEach-Object { "PySide6.Qt$_" })
+$ex = @("tkinter") + $fuera | ForEach-Object { "--exclude-module", $_ }
+# Qt solo es la interfaz de respaldo (PC sin WebView2): fuera lo que no usa (~60 MB en disco)
+$sobra = "_sobra = re.compile(r'(opengl32sw|qt6(quick|qml|pdf|network|opengl|virtualkeyboard|svg|webchannel|positioning)|" +
+         "[\\/]translations[\\/]|platforminputcontexts|qpdf|qsvg|networkinformation|[\\/]tls[\\/])', re.I)"
+function Invoke-Empaquetar([string]$name, [string[]]$opts, [string]$wp) {
+    py -m PyInstaller.utils.cliutils.makespec --name $name --specpath $work @opts
+    if ($LASTEXITCODE) { throw "makespec ($name) fallo" }
+    $spec = Get-Content "$work\$name.spec" -Raw -Encoding UTF8
+    if ($spec -notmatch '(?m)^pyz = PYZ') { throw "spec de $name con un formato inesperado" }
+    $spec = $spec -replace '(?m)^pyz = PYZ', ("import re`n$sobra`na.binaries = [x for x in a.binaries if not _sobra.search(x[0])]`n" +
+            "a.datas = [x for x in a.datas if not _sobra.search(x[0])]`npyz = PYZ").Replace('$', '$$')
+    [IO.File]::WriteAllText("$work\$name.spec", $spec, (New-Object Text.UTF8Encoding $false))
+    py -m PyInstaller --noconfirm --distpath "$work\dist" --workpath $wp "$work\$name.spec"
+    if ($LASTEXITCODE) { throw "PyInstaller ($name) fallo" }
+}
+Invoke-Empaquetar "CinemaProductions" (@("--onedir", "--contents-directory", "_lanzador", "--windowed",
+    "--icon", "$here\icono.ico", "--version-file", "$work\ver_launcher.txt", "--paths", "$sys",
+    "--add-data", "$here\icono.ico;.") + $web + $ex + @("$here\launcher.py")) "$work\pi_launcher"
 if ($LASTEXITCODE) { throw "PyInstaller (launcher) fallo" }
 Compress-Archive "$work\dist\CinemaProductions\*" "$pay\launcher.zip" -CompressionLevel Optimal
 
 # ── 4) instalador ──
 # --splash: imagen que aparece AL INSTANTE mientras el instalador se prepara (antes: 5 s sin nada)
 Write-Host "[4/4] Instalador"
-$exSetup = @("matplotlib", "numpy", "PySide6.QtNetwork", "PySide6.QtQml", "PySide6.QtQuick",   # sin tkinter:
-             "PySide6.QtWebEngineCore", "PySide6.QtPdf", "PySide6.QtMultimedia", "PySide6.Qt3DCore") |  # el splash usa Tcl/Tk
-           ForEach-Object { "--exclude-module", $_ }
-py -m PyInstaller --noconfirm --onefile --windowed --name CinemaReservas-Setup --icon "$here\icono.ico" `
-    --version-file "$work\ver_setup.txt" --splash "$here\splash.png" `
-    --distpath "$work\dist" --workpath "$work\pi_setup" --specpath "$work" `
-    --add-data "$pay;payload" --add-data "$here\icono.ico;." --add-data "$here\logo.png;." @web @exSetup "$here\setup_app.py"
+$exSetup = $fuera | ForEach-Object { "--exclude-module", $_ }          # sin tkinter: el splash usa Tcl/Tk
+Invoke-Empaquetar "CinemaReservas-Setup" (@("--onefile", "--windowed", "--icon", "$here\icono.ico",
+    "--version-file", "$work\ver_setup.txt", "--splash", "$here\splash.png", "--add-data", "${pay};payload",
+    "--add-data", "$here\icono.ico;.", "--add-data", "$here\logo.png;.") + $web + $exSetup + @("$here\setup_app.py")) "$work\pi_setup"
 if ($LASTEXITCODE) { throw "PyInstaller (setup) fallo" }
+$mb = (Get-Item "$work\dist\CinemaReservas-Setup.exe").Length / 1MB
+if ($mb -gt 150) { throw ("El instalador pesa {0:N0} MB: se colo algo que sobra. Revisa _build\dist\CinemaProductions\_lanzador" -f $mb) }
 $exe = "CinemaReservas-$ver-Setup.exe"
 Get-ChildItem $Out -Filter "CinemaReservas*Setup.exe" | Remove-Item -Force
 Copy-Item "$work\dist\CinemaReservas-Setup.exe" "$Out\$exe" -Force
-Write-Host ("OK -> {0}\{2} ({1} MB)" -f $Out, [int]((Get-Item "$Out\$exe").Length / 1MB), $exe)
+$light = "CinemaReservas-$ver-app-$motor.zip"
+Get-ChildItem $Out -Filter "CinemaReservas-*-app-*.zip" | Remove-Item -Force
+Copy-Item "$pay\app.zip" "$Out\$light" -Force
+$sums = foreach ($f in $exe, $light) { "{0}  {1}" -f (Get-FileHash "$Out\$f" -Algorithm SHA256).Hash.ToLower(), $f }
+[IO.File]::WriteAllText("$Out\SHA256SUMS.txt", ($sums -join "`n") + "`n", (New-Object Text.UTF8Encoding $false))
+foreach ($f in $exe, $light) { Write-Host ("OK -> {0}\{1} ({2:N1} MB)" -f $Out, $f, ((Get-Item "$Out\$f").Length / 1MB)) }

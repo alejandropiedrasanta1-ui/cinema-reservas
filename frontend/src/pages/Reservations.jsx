@@ -29,7 +29,7 @@ export default function Reservations({ embedded = false }) {
   const [showForm, setShowForm] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { tr, formatCurrency, logoUrl, pdfLogoUrl, usePdfLogo, useCustomPdfLogo, pdfTheme, activeStatuses, swapNameEventType } = useSettings();
+  const { tr, formatMoney, logoUrl, pdfLogoUrl, usePdfLogo, useCustomPdfLogo, pdfTheme, activeStatuses, swapNameEventType } = useSettings();
   const l = tr.list;
   const es = l.colClient !== "Client";
 
@@ -47,7 +47,7 @@ export default function Reservations({ embedded = false }) {
   const handleDownloadPDF = async (r, e) => {
     e.stopPropagation();
     try {
-      await generateReservationPDF(r, formatCurrency, getEffectivePdfLogo(), pdfTheme);
+      await generateReservationPDF(r, formatMoney, getEffectivePdfLogo(), pdfTheme);
       toast({ title: "PDF generado exitosamente" });
     } catch {
       toast({ title: "Error al generar PDF", variant: "destructive" });
@@ -93,7 +93,7 @@ export default function Reservations({ embedded = false }) {
   const filtered = reservations.filter(r => {
     const q = search.toLowerCase();
     const ms = r.client_name?.toLowerCase().includes(q)
-      || r.event_type?.toLowerCase().includes(q)
+      || (getEventTypeName(r.event_type) || "").toLowerCase().includes(q)
       || (r.venue||"").toLowerCase().includes(q)
       || (r.client_phone||"").toLowerCase().includes(q);
     const mt = filterType === "all" || r.event_type === filterType;
@@ -147,20 +147,20 @@ export default function Reservations({ embedded = false }) {
             whileHover={{ scale: 1.005 }}
             className="relative flex-1 group"
           >
-            <div className="absolute inset-0 rounded-3xl bg-gradient-to-r from-[var(--t-from)]/10 to-[var(--t-to)]/10 opacity-0 group-focus-within:opacity-100 blur-xl transition-opacity duration-500 pointer-events-none"></div>
-            <div className="relative flex items-center glass rounded-3xl border-white/60 shadow-sm hover:shadow-md focus-within:shadow-lg focus-within:ring-2 focus-within:ring-[var(--t-from)]/30 transition-all duration-300">
+            <div className="absolute inset-0 rounded-3xl bg-linear-to-r from-(--t-from)/10 to-(--t-to)/10 opacity-0 group-focus-within:opacity-100 blur-xl transition-opacity duration-500 pointer-events-none"></div>
+            <div className="relative flex items-center glass rounded-3xl border-white/60 shadow-xs hover:shadow-md focus-within:shadow-lg focus-within:ring-2 focus-within:ring-(--t-from)/30 transition-all duration-300">
               <motion.div
                 animate={search ? { rotate: [0, -10, 10, 0] } : {}}
                 transition={{ duration: 0.4 }}
-                className="pl-5 pr-2 flex-shrink-0"
+                className="pl-5 pr-2 shrink-0"
               >
-                <Search size={20} className="text-[var(--t-from)]" strokeWidth={2.5} />
+                <Search size={20} className="text-(--t-from)" strokeWidth={2.5} />
               </motion.div>
               <input
                 value={search}
                 onChange={e => { setSearch(e.target.value); setVisibleCount(12); }}
                 placeholder={es ? "Buscar por nombre, teléfono, evento, lugar…" : "Search by name, phone, event, venue…"}
-                className="w-full py-4 pr-4 text-base font-medium bg-transparent focus:outline-none placeholder-slate-400 text-slate-800"
+                className="w-full py-4 pr-4 text-base font-medium bg-transparent focus:outline-hidden placeholder-slate-400 text-slate-800"
                 data-testid="search-input"
               />
               {search && (
@@ -174,7 +174,7 @@ export default function Reservations({ embedded = false }) {
                 </motion.button>
               )}
               {filtered.length > 0 && (
-                <div className="hidden sm:flex mr-4 items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100/70 text-slate-500 text-xs font-bold flex-shrink-0">
+                <div className="hidden sm:flex mr-4 items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100/70 text-slate-500 text-xs font-bold shrink-0">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
                   {filtered.length}
                 </div>
@@ -183,10 +183,10 @@ export default function Reservations({ embedded = false }) {
           </motion.div>
 
           {/* Filtros modernos */}
-          <div className="flex items-center gap-2 flex-shrink-0 flex-wrap">
+          <div className="flex items-center gap-2 shrink-0 flex-wrap">
             {/* Segmented: Mes actual / Todos */}
             <div
-              className="flex items-center gap-1 p-1 rounded-2xl glass border border-white/60 shadow-sm"
+              className="flex items-center gap-1 p-1 rounded-2xl glass border border-white/60 shadow-xs"
               data-testid="filter-month-segment"
             >
               {[
@@ -297,12 +297,12 @@ export default function Reservations({ embedded = false }) {
                 <div className="flex flex-col gap-1 flex-1">
                   <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider px-1">{es ? "Desde" : "From"}</label>
                   <input type="date" value={filterDateFrom} onChange={e => { setFilterDateFrom(e.target.value); setVisibleCount(12); }} data-testid="filter-date-from"
-                    className="text-sm glass rounded-2xl px-4 py-2.5 bg-transparent text-slate-700 focus:outline-none focus:ring-2 focus:ring-[var(--t-from)]/30 font-medium" />
+                    className="text-sm glass rounded-2xl px-4 py-2.5 bg-transparent text-slate-700 focus:outline-hidden focus:ring-2 focus:ring-(--t-from)/30 font-medium" />
                 </div>
                 <div className="flex flex-col gap-1 flex-1">
                   <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider px-1">{es ? "Hasta" : "To"}</label>
                   <input type="date" value={filterDateTo} onChange={e => { setFilterDateTo(e.target.value); setVisibleCount(12); }} data-testid="filter-date-to"
-                    className="text-sm glass rounded-2xl px-4 py-2.5 bg-transparent text-slate-700 focus:outline-none focus:ring-2 focus:ring-[var(--t-from)]/30 font-medium" />
+                    className="text-sm glass rounded-2xl px-4 py-2.5 bg-transparent text-slate-700 focus:outline-hidden focus:ring-2 focus:ring-(--t-from)/30 font-medium" />
                 </div>
                 <div className="flex flex-col gap-1 justify-end">
                   <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider px-1 opacity-0">x</label>
@@ -360,13 +360,13 @@ export default function Reservations({ embedded = false }) {
                       style={{ background: `linear-gradient(90deg, ${cfg.fg}12, transparent 60%)` }}
                     ></div>
 
-                    <div className="glass rounded-3xl border-white/50 shadow-sm group-hover:shadow-xl group-hover:border-white/80 transition-all duration-300 px-4 sm:px-5 py-4 pl-5 sm:pl-6">
+                    <div className="glass rounded-3xl border-white/50 shadow-xs group-hover:shadow-xl group-hover:border-white/80 transition-all duration-300 px-4 sm:px-5 py-4 pl-5 sm:pl-6">
                       <div className="flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-2 sm:gap-4">
                         {/* Avatar/Icono principal */}
                         <motion.div
                           whileHover={{ rotate: [0, -6, 6, 0], scale: 1.08 }}
                           transition={{ duration: 0.4 }}
-                          className="relative w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center flex-shrink-0 shadow-sm"
+                          className="relative w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center shrink-0 shadow-xs"
                           style={{ background: `linear-gradient(135deg, ${cfg.fg}22, ${cfg.fg}10)` }}
                         >
                           {swapNameEventType ? (
@@ -419,17 +419,17 @@ export default function Reservations({ embedded = false }) {
                         </div>
 
                         {/* Fecha */}
-                        <div className="hidden sm:flex flex-col items-end flex-shrink-0 min-w-[90px]">
+                        <div className="hidden sm:flex flex-col items-end shrink-0 min-w-[90px]">
                           <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider">{es ? "Fecha" : "Date"}</span>
                           <span className="font-black text-slate-800 text-sm mt-0.5">{formatDate(r.event_date)}</span>
                         </div>
 
                         {/* Monto + Progreso */}
-                        <div className="hidden md:flex flex-col items-end flex-shrink-0 min-w-[140px]">
+                        <div className="hidden md:flex flex-col items-end shrink-0 min-w-[140px]">
                           <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider">{es ? "Pagado" : "Paid"}</span>
                           <div className="flex items-baseline gap-1.5 mt-0.5">
-                            <span className="font-black text-emerald-600 text-sm">{formatCurrency(r.advance_paid)}</span>
-                            <span className="text-[10px] text-slate-400 font-semibold">/ {formatCurrency(r.total_amount)}</span>
+                            <span className="font-black text-emerald-600 text-sm">{formatMoney(r.advance_paid)}</span>
+                            <span className="text-[10px] text-slate-400 font-semibold">/ {formatMoney(r.total_amount)}</span>
                           </div>
                           {r.total_amount > 0 && (
                             <div className="w-28 h-1.5 bg-slate-100 rounded-full mt-1.5 overflow-hidden">
@@ -445,12 +445,12 @@ export default function Reservations({ embedded = false }) {
                         </div>
 
                         {/* Acciones */}
-                        <div className="flex items-center justify-end gap-1 flex-shrink-0 basis-full sm:basis-auto -mt-1 sm:mt-0" onClick={e => e.stopPropagation()}>
+                        <div className="flex items-center justify-end gap-1 shrink-0 basis-full sm:basis-auto -mt-1 sm:mt-0" onClick={e => e.stopPropagation()}>
                           <motion.button
                             whileHover={{ scale: 1.15, rotate: -5 }}
                             whileTap={{ scale: 0.9 }}
                             onClick={() => navigate(`/reservaciones/${r.id}`)}
-                            className="p-2.5 rounded-2xl bg-white/40 hover:bg-indigo-500/90 text-slate-400 hover:text-white transition-colors shadow-sm hover:shadow-md"
+                            className="p-2.5 rounded-2xl bg-white/40 hover:bg-indigo-500/90 text-slate-400 hover:text-white transition-colors shadow-xs hover:shadow-md"
                             data-testid={`view-btn-${r.id}`}
                             title={es ? "Ver detalle" : "View"}
                           >
@@ -460,7 +460,7 @@ export default function Reservations({ embedded = false }) {
                             whileHover={{ scale: 1.15, rotate: 5 }}
                             whileTap={{ scale: 0.9 }}
                             onClick={e => handleDownloadPDF(r, e)}
-                            className="p-2.5 rounded-2xl bg-white/40 hover:bg-emerald-500/90 text-slate-400 hover:text-white transition-colors shadow-sm hover:shadow-md"
+                            className="p-2.5 rounded-2xl bg-white/40 hover:bg-emerald-500/90 text-slate-400 hover:text-white transition-colors shadow-xs hover:shadow-md"
                             data-testid={`pdf-btn-${r.id}`}
                             title="PDF"
                           >
@@ -470,7 +470,7 @@ export default function Reservations({ embedded = false }) {
                             whileHover={{ scale: 1.15, rotate: -5 }}
                             whileTap={{ scale: 0.9 }}
                             onClick={e => handleDelete(r.id, e)}
-                            className="p-2.5 rounded-2xl bg-white/40 hover:bg-red-500/90 text-slate-400 hover:text-white transition-colors shadow-sm hover:shadow-md"
+                            className="p-2.5 rounded-2xl bg-white/40 hover:bg-red-500/90 text-slate-400 hover:text-white transition-colors shadow-xs hover:shadow-md"
                             data-testid={`delete-btn-${r.id}`}
                             title={es ? "Eliminar" : "Delete"}
                           >
@@ -491,7 +491,7 @@ export default function Reservations({ embedded = false }) {
               {hasMore && (
                 <motion.button whileHover={{ scale:1.03 }} whileTap={{ scale:0.97 }}
                   onClick={() => setVisibleCount(v => v + 12)} data-testid="show-more-btn"
-                  className="flex items-center gap-2 px-5 py-2.5 rounded-full glass text-sm font-bold text-slate-600 hover:bg-white/60 transition-all shadow-sm hover:shadow-md">
+                  className="flex items-center gap-2 px-5 py-2.5 rounded-full glass text-sm font-bold text-slate-600 hover:bg-white/60 transition-all shadow-xs hover:shadow-md">
                   <ChevronDown size={16} />
                   {es ? `Mostrar más (${filtered.length - visibleCount} restantes)` : `Show more (${filtered.length - visibleCount} remaining)`}
                 </motion.button>

@@ -5,8 +5,8 @@ import { getReservation, uploadReceipt, deleteReceipt, updateReservation, delete
 import {
   ArrowLeft, Upload, Trash2, Save, X, ImageIcon,
   Calendar as CalIcon, Clock, MapPin, Users, Package as PackageIcon,
-  Phone, Mail, Sparkles, Wallet, CheckCircle2, AlarmClock, Heart, Cake,
-  PartyPopper, Briefcase, Mic2, Star, TrendingUp, StickyNote, CircleDollarSign,
+  Phone, Mail, Sparkles, Wallet, CheckCircle2, AlarmClock,
+  TrendingUp, StickyNote, CircleDollarSign,
   Hash, User, Edit2, Check
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -15,7 +15,11 @@ import { useSettings } from "@/context/SettingsContext";
 import LocationsSection from "@/components/LocationsSection";
 import { PrettyDatePicker, PrettyTimePicker } from "@/components/PrettyDateTime";
 import TeamSection from "@/components/TeamSection";
+import ReservationForm from "@/components/ReservationForm";
 import { apiMsg } from "@/lib/apiMsg";
+import { getEventConfig, getEventTypeName } from "@/lib/eventConfig";
+import { splitTax, taxLabel } from "@/lib/offer";
+import { ClientMessageButtons } from "@/components/ClientMessageSection";
 
 const STATUS_META = {
   Pendiente:  { grad: "from-amber-400 to-orange-500",   ring: "ring-amber-300/50",   text: "text-amber-700",  bg: "bg-amber-50" },
@@ -26,22 +30,13 @@ const STATUS_META = {
   Pagado:     { grad: "from-emerald-400 to-cyan-500",   ring: "ring-emerald-300/50", text: "text-emerald-700",bg: "bg-emerald-50" },
 };
 
-const EVENT_ICON = {
-  "Boda": Heart,
-  "Quinceañera": Cake,
-  "Fiesta Social": PartyPopper,
-  "Evento Corporativo": Briefcase,
-  "Conferencia": Mic2,
-  "Otro": Star,
-};
-
 const easeOut = [0.22, 1, 0.36, 1];
 
 export default function ReservationDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { tr, formatCurrency } = useSettings();
+  const { tr, formatMoney } = useSettings();
   const dt = tr.detail;
   const [reservation, setReservation] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -50,6 +45,7 @@ export default function ReservationDetail() {
   const [saving, setSaving] = useState(false);
 
   const [lightbox, setLightbox] = useState(null);
+  const [editing, setEditing] = useState(false);   // formulario completo: precio, impuesto, anticipo…
   const [dragOver, setDragOver] = useState(false);
   const fileRef = useRef();
 
@@ -205,9 +201,10 @@ export default function ReservationDetail() {
   const remaining = (reservation.total_amount||0) - (reservation.advance_paid||0);
   const paidPct = reservation.total_amount > 0 ? Math.min(100, ((reservation.advance_paid||0)/reservation.total_amount)*100) : 0;
   const teamCost = (reservation.assigned_partners || []).reduce((sum, p) => sum + (p.payment || 0), 0);
-  const realEarnings = (reservation.total_amount || 0) - teamCost;
+  const { base: priceNoTax, tax: taxAmount } = splitTax(reservation.total_amount, reservation.tax_rate);
+  const realEarnings = priceNoTax - teamCost;   // el impuesto no es ganancia
   const statusMeta = STATUS_META[reservation.status] || STATUS_META.Pendiente;
-  const EventTypeIcon = EVENT_ICON[reservation.event_type] || Star;
+  const EventTypeIcon = getEventConfig(reservation.event_type).icon;
 
   // Countdown label
   const countdownLabel =
@@ -220,6 +217,7 @@ export default function ReservationDetail() {
 
   return (
     <div className="px-4 sm:px-6 py-6 sm:py-8 max-w-7xl mx-auto">
+      {editing && <ReservationForm reservation={reservation} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); load({ silent: true }); }} />}
       {/* ============= HERO ============= */}
       <motion.div
         initial={{ opacity: 0, y: -8 }}
@@ -237,7 +235,7 @@ export default function ReservationDetail() {
             whileHover={{ scale: 1.1, x: -3 }}
             whileTap={{ scale: 0.9 }}
             onClick={() => navigate(-1)}
-            className="self-start p-3 rounded-2xl bg-white/75 border border-white/50 text-slate-700 hover:bg-white transition-colors shadow-sm"
+            className="self-start p-3 rounded-2xl bg-white/75 border border-white/50 text-slate-700 hover:bg-white transition-colors shadow-xs"
             data-testid="back-btn"
           >
             <ArrowLeft size={18} />
@@ -248,7 +246,7 @@ export default function ReservationDetail() {
             initial={{ scale: 0.96, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             transition={{ duration: 0.2, ease: "easeOut" }}
-            className={`rd-avatar bg-gradient-to-br ${statusMeta.grad}`}
+            className={`rd-avatar bg-linear-to-br ${statusMeta.grad}`}
             data-testid="client-avatar"
           >
             <span className="rd-avatar-initials">{initials}</span>
@@ -269,13 +267,13 @@ export default function ReservationDetail() {
               initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.12 }}
               className="flex items-center gap-2 mb-2"
             >
-              <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black tracking-widest uppercase text-white bg-gradient-to-r ${statusMeta.grad} shadow-md`}>
+              <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black tracking-widest uppercase text-white bg-linear-to-r ${statusMeta.grad} shadow-md`}>
                 <span className="rd-status-dot" />
                 {tr.statuses?.[reservation.status] || reservation.status}
               </span>
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold text-slate-700 bg-white/75 border border-white/60">
                 <EventTypeIcon size={12} className="text-indigo-500" />
-                {reservation.event_type}
+                {getEventTypeName(reservation.event_type)}
               </span>
               {daysToEvent !== null && (
                 <motion.span
@@ -294,7 +292,7 @@ export default function ReservationDetail() {
 
             <motion.h1
               initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }}
-              className="rd-title line-clamp-2 sm:line-clamp-1 break-words"
+              className="rd-title line-clamp-2 sm:line-clamp-1 wrap-break-word"
               data-testid="client-name-title"
             >
               {reservation.client_name}
@@ -318,7 +316,7 @@ export default function ReservationDetail() {
               onClick={handleSaveAll}
               disabled={!isDirty || saving}
               data-testid="save-btn"
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold text-white shadow-md transition-all ${(!isDirty || saving) ? "bg-slate-300 cursor-not-allowed" : "bg-gradient-to-br from-indigo-500 to-violet-600 hover:shadow-lg hover:from-indigo-600 hover:to-violet-700"}`}
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold text-white shadow-md transition-all ${(!isDirty || saving) ? "bg-slate-300 cursor-not-allowed" : "bg-linear-to-br from-indigo-500 to-violet-600 hover:shadow-lg hover:from-indigo-600 hover:to-violet-700"}`}
             >
               <Save size={14} />
               <span>{saving ? "Guardando..." : "Guardar"}</span>
@@ -328,7 +326,7 @@ export default function ReservationDetail() {
               whileHover={{ scale: 1.05, y: -1 }} whileTap={{ scale: 0.95 }}
               onClick={handleDeleteReservation}
               data-testid="delete-reservation-btn"
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold text-white bg-gradient-to-br from-red-500 to-rose-600 shadow-md hover:shadow-lg hover:from-red-600 hover:to-rose-700 transition-all"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold text-white bg-linear-to-br from-red-500 to-rose-600 shadow-md hover:shadow-lg hover:from-red-600 hover:to-rose-700 transition-all"
             >
               <Trash2 size={14} />
               <span>Eliminar</span>
@@ -374,10 +372,10 @@ export default function ReservationDetail() {
             {reservation.notes && (
               <motion.div
                 initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}
-                className="mt-5 p-4 rounded-2xl bg-gradient-to-br from-amber-50 to-orange-50 border border-amber-100"
+                className="mt-5 p-4 rounded-2xl bg-linear-to-br from-amber-50 to-orange-50 border border-amber-100"
               >
                 <div className="flex items-start gap-2.5">
-                  <div className="w-7 h-7 rounded-lg bg-amber-100 flex items-center justify-center flex-shrink-0">
+                  <div className="w-7 h-7 rounded-lg bg-amber-100 flex items-center justify-center shrink-0">
                     <StickyNote size={13} className="text-amber-600" />
                   </div>
                   <div className="flex-1">
@@ -452,7 +450,7 @@ export default function ReservationDetail() {
                             style={{ background: "linear-gradient(0deg, rgba(15,23,42,0.6) 0%, transparent 100%)" }}>
                             <p className="text-xs font-semibold text-white/80 truncate">{img.filename}</p>
                             <motion.button whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }} onClick={() => handleDeleteReceipt(img.id)}
-                              className="p-2 rounded-full bg-white/20 hover:bg-red-500 text-white transition-colors flex-shrink-0"
+                              className="p-2 rounded-full bg-white/20 hover:bg-red-500 text-white transition-colors shrink-0"
                               data-testid={`delete-receipt-${img.id}`}><Trash2 size={13} /></motion.button>
                           </div>
                         </>
@@ -491,13 +489,17 @@ export default function ReservationDetail() {
                 <CircleDollarSign size={14} className="text-indigo-500" />
               </div>
               <h2 className="text-xs font-black text-slate-500 uppercase tracking-widest">{dt.paymentSummary}</h2>
+              <button type="button" onClick={() => setEditing(true)} data-testid="btn-edit-payment" title="Cambiar precio, impuesto o anticipo"
+                className="ml-auto inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200/70 transition-colors">
+                <Edit2 size={10} /> Editar
+              </button>
               {paidPct < 100 && (reservation.total_amount || 0) > 0 && (
                 <motion.button
                   type="button"
                   onClick={handleMarkPaid}
                   whileHover={{ scale: 1.03 }}
                   whileTap={{ scale: 0.97 }}
-                  className="ml-auto inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/70 transition-colors"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/70 transition-colors"
                   data-testid="btn-mark-paid"
                   title={dt.markPaid}
                 >
@@ -527,11 +529,11 @@ export default function ReservationDetail() {
                   <p className={`text-[10px] font-black uppercase tracking-widest ${realEarnings >= 0 ? "text-emerald-700" : "text-rose-700"}`}>{dt.realEarnings}</p>
                 </div>
                 <p className={`text-2xl font-black leading-none ${realEarnings >= 0 ? "text-emerald-700" : "text-rose-700"}`} style={{ fontFamily: 'Cabinet Grotesk, sans-serif' }}>
-                  {formatCurrency(realEarnings)}
+                  {formatMoney(realEarnings)}
                 </p>
                 {teamCost > 0 && (
-                  <p className="text-[10px] font-bold text-slate-500 mt-1.5 truncate" title={`${formatCurrency(reservation.total_amount || 0)} − ${formatCurrency(teamCost)}`}>
-                    −{formatCurrency(teamCost)} equipo
+                  <p className="text-[10px] font-bold text-slate-500 mt-1.5 truncate" title={`${formatMoney(priceNoTax)} − ${formatMoney(teamCost)}`}>
+                    −{formatMoney(teamCost)} equipo
                   </p>
                 )}
               </div>
@@ -556,14 +558,21 @@ export default function ReservationDetail() {
                   </p>
                 </div>
                 <p className={`text-2xl font-black leading-none ${remaining > 0 ? "text-amber-700" : "text-emerald-700"}`} style={{ fontFamily: 'Cabinet Grotesk, sans-serif' }}>
-                  {remaining > 0 ? formatCurrency(remaining) : formatCurrency(0)}
+                  {remaining > 0 ? formatMoney(remaining) : formatMoney(0)}
                 </p>
               </div>
             </div>
 
+            {taxAmount > 0 && (
+              <div className="mb-3 text-[11px] font-bold text-slate-500 space-y-0.5 tabular-nums" data-testid="payment-tax">
+                <div className="flex justify-between"><span>Precio</span><span>{formatMoney(priceNoTax)}</span></div>
+                <div className="flex justify-between"><span>{taxLabel(reservation.tax_name, reservation.tax_rate)}</span><span>+ {formatMoney(taxAmount)}</span></div>
+              </div>
+            )}
+
             {/* Subtle total + progress */}
             <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 mb-2">
-              <span>{Math.round(paidPct)}% {dt.paid} {dt.ofTotal} {formatCurrency(reservation.total_amount)}</span>
+              <span>{Math.round(paidPct)}% {dt.paid} {dt.ofTotal} {formatMoney(reservation.total_amount)}</span>
               {paidPct >= 100 && (
                 <span className="inline-flex items-center gap-1 text-emerald-600 font-black">
                   <CheckCircle2 size={11} /> COMPLETO
@@ -580,6 +589,7 @@ export default function ReservationDetail() {
                 data-testid="payment-progress"
               />
             </div>
+            <div className="mt-5"><ClientMessageButtons reservation={reservation} /></div>
           </motion.div>
 
           {/* Receipts count */}
@@ -656,7 +666,7 @@ function InfoTile({ icon: Icon, color, label, value, delay = 0 }) {
       whileHover={{ y: -3, transition: { duration: 0.2 } }}
       className="rd-info-tile group"
     >
-      <div className={`w-9 h-9 rounded-xl ${c.bg} flex items-center justify-center flex-shrink-0 transition-transform duration-300 group-hover:scale-110 group-hover:rotate-6`}>
+      <div className={`w-9 h-9 rounded-xl ${c.bg} flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:scale-110 group-hover:rotate-6`}>
         <Icon size={16} className={c.text} />
       </div>
       <div className="min-w-0 flex-1">
@@ -677,7 +687,7 @@ function FieldTile({ icon: Icon, color, label, value, field, type = "text", plac
       initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay, ease: easeOut }}
       className="rd-info-tile group"
     >
-      <div className={`w-9 h-9 rounded-xl ${c.bg} flex items-center justify-center flex-shrink-0`}>
+      <div className={`w-9 h-9 rounded-xl ${c.bg} flex items-center justify-center shrink-0`}>
         <Icon size={16} className={c.text} />
       </div>
       <div className="min-w-0 flex-1">
@@ -696,7 +706,7 @@ function FieldTile({ icon: Icon, color, label, value, field, type = "text", plac
             onKeyDown={e => { if (e.key === "Enter" && onEnter) { e.preventDefault(); onEnter(); } }}
             placeholder={placeholder || label}
             data-testid={`field-input-${field}`}
-            className="w-full text-sm font-bold text-slate-900 bg-transparent border-b border-transparent hover:border-slate-200 focus:border-indigo-400 focus:outline-none py-0.5 transition-colors placeholder:text-slate-300 placeholder:italic placeholder:font-normal"
+            className="w-full text-sm font-bold text-slate-900 bg-transparent border-b border-transparent hover:border-slate-200 focus:border-indigo-400 focus:outline-hidden py-0.5 transition-colors placeholder:text-slate-300 placeholder:italic placeholder:font-normal"
           />
         )}
       </div>
@@ -728,7 +738,7 @@ function EditableInfoTile({ icon: Icon, color, label, value, field, type = "text
       initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay, ease: easeOut }}
       className="rd-info-tile group relative"
     >
-      <div className={`w-9 h-9 rounded-xl ${c.bg} flex items-center justify-center flex-shrink-0`}>
+      <div className={`w-9 h-9 rounded-xl ${c.bg} flex items-center justify-center shrink-0`}>
         <Icon size={16} className={c.text} />
       </div>
       <div className="min-w-0 flex-1">
@@ -742,7 +752,7 @@ function EditableInfoTile({ icon: Icon, color, label, value, field, type = "text
               onChange={e => setDraft(e.target.value)}
               onKeyDown={e => { if (e.key === "Enter") save(); if (e.key === "Escape") cancel(); }}
               placeholder={placeholder || label}
-              className="w-full text-sm font-bold text-slate-900 bg-white/80 border border-slate-200 rounded-lg px-2 py-1 focus:outline-none focus:ring-1 focus:ring-[var(--t-from)]/50"
+              className="w-full text-sm font-bold text-slate-900 bg-white/80 border border-slate-200 rounded-lg px-2 py-1 focus:outline-hidden focus:ring-1 focus:ring-(--t-from)/50"
               data-testid={`inline-edit-input-${field}`}
             />
             <button onClick={save} disabled={saving} title="Guardar"
@@ -760,7 +770,7 @@ function EditableInfoTile({ icon: Icon, color, label, value, field, type = "text
             <span className={`text-sm font-bold truncate ${value ? "text-slate-900" : "text-slate-300 italic"}`} title={value || ""}>
               {value || placeholder || "—"}
             </span>
-            <Edit2 size={11} className="text-slate-300 group-hover/edit:text-slate-500 transition-colors flex-shrink-0" />
+            <Edit2 size={11} className="text-slate-300 group-hover/edit:text-slate-500 transition-colors shrink-0" />
           </button>
         )}
       </div>

@@ -7,7 +7,7 @@ export default function TrialBanner({ subscription }) {
   const days = subscription.trial_days_left;
   return (
     <div
-      className="w-full bg-gradient-to-r from-amber-400 via-orange-400 to-rose-400 text-white text-sm shadow-md"
+      className="w-full bg-linear-to-r from-amber-400 via-orange-400 to-rose-400 text-white text-sm shadow-md"
       data-testid="trial-banner"
     >
       <div className="max-w-6xl mx-auto flex items-center justify-between gap-3 px-4 py-2">

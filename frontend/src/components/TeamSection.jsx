@@ -10,6 +10,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
 import { useSettings } from "@/context/SettingsContext";
 import { apiMsg } from "@/lib/apiMsg";
+import { splitTax } from "@/lib/offer";
 
 const ROLE_META = {
   "Fotógrafo": {
@@ -64,7 +65,7 @@ function SocioAvatar({ socio, size = "md" }) {
   }
   return (
     <div className="relative">
-      <div className={`${sz} rounded-2xl flex items-center justify-center font-black bg-gradient-to-br ${meta.grad} text-white ring-2 ring-white shadow-md`}>
+      <div className={`${sz} rounded-2xl flex items-center justify-center font-black bg-linear-to-br ${meta.grad} text-white ring-2 ring-white shadow-md`}>
         {socio.name?.charAt(0).toUpperCase()}
       </div>
       <span className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full ${meta.dot} ring-2 ring-white`} />
@@ -98,7 +99,7 @@ function SocioPicker({ socios, value, onChange, disabled }) {
         onClick={() => !disabled && setOpen(o => !o)}
         disabled={disabled}
         data-testid="select-socio-trigger"
-        className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl bg-white/60 border border-white/70 hover:bg-white/80 transition-colors text-left shadow-sm disabled:opacity-60"
+        className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl bg-white/60 border border-white/70 hover:bg-white/80 transition-colors text-left shadow-xs disabled:opacity-60"
       >
         {selected ? (
           <>
@@ -140,7 +141,7 @@ function SocioPicker({ socios, value, onChange, disabled }) {
                   value={q}
                   onChange={e => setQ(e.target.value)}
                   placeholder="Buscar por nombre o rol…"
-                  className="flex-1 min-w-0 bg-transparent text-sm text-slate-700 placeholder-slate-400 focus:outline-none"
+                  className="flex-1 min-w-0 bg-transparent text-sm text-slate-700 placeholder-slate-400 focus:outline-hidden"
                 />
               </div>
               <div className="max-h-64 overflow-y-auto py-1.5">
@@ -205,8 +206,8 @@ export default function TeamSection({ reservation, onUpdated }) {
   const teamCost = partners.reduce((sum, p) => sum + (p.payment || 0), 0);
   const paidToTeam = partners.filter(p => p.payment_status === "Pagado").reduce((sum, p) => sum + (p.payment || 0), 0);
   const pendingToTeam = teamCost - paidToTeam;
-  const realIncome = (reservation.total_amount || 0) - teamCost;
-  const totalAmount = reservation.total_amount || 0;
+  const totalAmount = splitTax(reservation.total_amount, reservation.tax_rate).base;   // sin impuesto: no es ganancia
+  const realIncome = totalAmount - teamCost;
   const marginPct = totalAmount > 0 ? (realIncome / totalAmount) * 100 : 0;
   const teamPaidPct = teamCost > 0 ? (paidToTeam / teamCost) * 100 : 0;
 
@@ -290,7 +291,7 @@ export default function TeamSection({ reservation, onUpdated }) {
         <motion.div
           whileHover={{ scale: 1.08, rotate: 8 }}
           transition={{ type: "spring", stiffness: 300, damping: 15 }}
-          className="w-10 h-10 rounded-2xl bg-gradient-to-br from-violet-500 via-fuchsia-500 to-pink-500 flex items-center justify-center shadow-lg shadow-fuchsia-500/30"
+          className="w-10 h-10 rounded-2xl bg-linear-to-br from-violet-500 via-fuchsia-500 to-pink-500 flex items-center justify-center shadow-lg shadow-fuchsia-500/30"
         >
           <Users size={16} className="text-white" />
         </motion.div>
@@ -305,7 +306,7 @@ export default function TeamSection({ reservation, onUpdated }) {
           <motion.div
             initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.2, ease: "easeOut" }}
-            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gradient-to-r from-violet-100 to-fuchsia-100 border border-fuchsia-200/50"
+            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-linear-to-r from-violet-100 to-fuchsia-100 border border-fuchsia-200/50"
           >
             <Crown size={11} className="text-fuchsia-500" />
             <span className="text-[11px] font-black text-fuchsia-700">{partners.length}</span>
@@ -330,7 +331,7 @@ export default function TeamSection({ reservation, onUpdated }) {
             value={payment}
             onChange={e => setPayment(e.target.value)}
             placeholder="Pago"
-            className="w-full text-sm font-bold pl-8 pr-3 py-2.5 rounded-2xl bg-white/60 border border-white/70 focus:outline-none focus:ring-2 focus:ring-fuchsia-400/40 focus:border-fuchsia-300 text-slate-700 shadow-sm transition h-full"
+            className="w-full text-sm font-bold pl-8 pr-3 py-2.5 rounded-2xl bg-white/60 border border-white/70 focus:outline-hidden focus:ring-2 focus:ring-fuchsia-400/40 focus:border-fuchsia-300 text-slate-700 shadow-xs transition h-full"
             data-testid="input-partner-payment"
           />
         </div>
@@ -368,7 +369,7 @@ export default function TeamSection({ reservation, onUpdated }) {
                   exit={{ opacity: 0, x: 12, transition: { duration: 0.15 } }}
                   transition={{ delay: Math.min(i, 6) * 0.04, duration: 0.2, ease: easeOut }}
                   whileHover={{ y: -2 }}
-                  className={`group relative flex items-center gap-3 p-3 rounded-2xl bg-gradient-to-br ${meta.soft} border border-white/70 overflow-hidden`}
+                  className={`group relative flex items-center gap-3 p-3 rounded-2xl bg-linear-to-br ${meta.soft} border border-white/70 overflow-hidden`}
                   data-testid={`partner-row-${p.socio_id}`}
                 >
                   {/* Left accent bar */}
@@ -387,7 +388,7 @@ export default function TeamSection({ reservation, onUpdated }) {
                   </div>
 
                   {/* Payment badge */}
-                  <div className="flex flex-col items-end justify-center w-24 flex-shrink-0">
+                  <div className="flex flex-col items-end justify-center w-24 shrink-0">
                     <span className={`text-sm font-black tabular-nums ${isPaid ? "text-emerald-600" : "text-slate-800"}`}>
                       {formatCurrency(p.payment)}
                     </span>
@@ -404,7 +405,7 @@ export default function TeamSection({ reservation, onUpdated }) {
                   </div>
 
                   {/* Actions cluster with fixed alignment */}
-                  <div className="flex items-center gap-1.5 flex-shrink-0">
+                  <div className="flex items-center gap-1.5 shrink-0">
                     {/* Toggle payment */}
                     <motion.button
                       whileHover={{ scale: 1.12 }}
@@ -442,10 +443,10 @@ export default function TeamSection({ reservation, onUpdated }) {
         ) : (
           <motion.div
             initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
-            className="relative mb-5 rounded-2xl border-2 border-dashed border-violet-200/70 bg-gradient-to-br from-violet-50/50 to-fuchsia-50/40 p-6 text-center"
+            className="relative mb-5 rounded-2xl border-2 border-dashed border-violet-200/70 bg-linear-to-br from-violet-50/50 to-fuchsia-50/40 p-6 text-center"
             data-testid="empty-team-state"
           >
-            <div className="w-12 h-12 rounded-2xl bg-white/70 border border-violet-100 mx-auto flex items-center justify-center mb-3 shadow-sm">
+            <div className="w-12 h-12 rounded-2xl bg-white/70 border border-violet-100 mx-auto flex items-center justify-center mb-3 shadow-xs">
               <UserPlus size={18} className="text-violet-500" />
             </div>
             <p className="text-sm font-black text-slate-700">Sin equipo asignado</p>
@@ -505,9 +506,9 @@ function StatPill({ icon: Icon, label, value, grad, iconGrad, valueClass, delay 
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: Math.min(delay, 0.25), duration: 0.2, ease: easeOut }}
       whileHover={{ y: -3 }}
-      className={`relative rounded-2xl p-3 bg-gradient-to-br ${grad} border border-white/70 overflow-hidden ${emphasis ? "ring-1 ring-white shadow-md" : ""}`}
+      className={`relative rounded-2xl p-3 bg-linear-to-br ${grad} border border-white/70 overflow-hidden ${emphasis ? "ring-1 ring-white shadow-md" : ""}`}
     >
-      <div className={`w-7 h-7 rounded-xl bg-gradient-to-br ${iconGrad} flex items-center justify-center shadow-sm mb-2`}>
+      <div className={`w-7 h-7 rounded-xl bg-linear-to-br ${iconGrad} flex items-center justify-center shadow-xs mb-2`}>
         <Icon size={13} className="text-white" />
       </div>
       <p className="text-[9px] font-black text-slate-500 uppercase tracking-widest truncate">{label}</p>

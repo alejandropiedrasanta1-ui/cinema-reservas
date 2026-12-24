@@ -222,7 +222,7 @@ La app revisa este repositorio. Cuando hay versión nueva te avisa; pulsas actua
 1. Sube `version.txt` (raíz y `app_servidor/`) y `app_servidor/version.json` a la versión nueva, p. ej. `1.20.97`.
 2. Windows: `constructor_instalador/build.ps1` → `CinemaReservas-1.20.97-Setup.exe`.
    Requiere `pip install PySide6 pyinstaller pywebview` y el Python embebido
-   `python-3.12.10-embed-amd64.zip` (de python.org) en `constructor_instalador/python-embed/`.
+   `python-3.14.11-embed-amd64.zip` (de python.org) en `constructor_instalador/python-embed/`.
 3. Crea el release `v1.20.97` y adjunta el `.exe`.
 4. Mac: al publicar el release, GitHub Actions («Instalador macOS») fabrica y prueba los dos `.dmg` y los adjunta solos (~10 min).
 

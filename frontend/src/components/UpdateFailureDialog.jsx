@@ -12,18 +12,18 @@ import {
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { AlertTriangle, RefreshCw, FileText, ChevronDown, ChevronUp } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { getUpdateLastResult } from "@/lib/api";
 
 /**
  * Muestra un diálogo al arrancar la app si la última actualización dejó un
- * flag `_cp_update_failed.flag` en el directorio del ejecutable.
+ * flag `_cp_update_failed.flag` (lo escribe el instalador o el lanzador).
  *
  * El backend expone `/api/updates/last-result` que lee el flag + últimas 25
  * líneas del log. Al cerrar el diálogo con "Entendido", se llama al mismo
  * endpoint con `?clear=true` para borrar el flag (no volverá a aparecer).
  *
- * "Reintentar" dispara el evento `cp:check-github-updates` que ya escucha
- * `GithubUpdateNotifier` para hacer una comprobación no silenciosa.
+ * "Reintentar" abre la pantalla Actualizaciones.
  */
 
 // Mapa de motivos técnicos → mensaje amigable en español.
@@ -52,6 +52,7 @@ function humanizeReason(rawReason) {
 }
 
 export default function UpdateFailureDialog() {
+  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [data, setData] = useState(null);
   const [showLog, setShowLog] = useState(false);
@@ -89,10 +90,8 @@ export default function UpdateFailureDialog() {
 
   const retryNow = useCallback(async () => {
     await closeAndClear();
-    // Dispara el mismo evento que la píldora "Comprobar actualizaciones" para
-    // que GithubUpdateNotifier abra su modal con la última versión disponible.
-    window.dispatchEvent(new CustomEvent("cp:check-github-updates"));
-  }, [closeAndClear]);
+    navigate("/actualizaciones");
+  }, [closeAndClear, navigate]);
 
   if (!data) return null;
 
@@ -104,7 +103,7 @@ export default function UpdateFailureDialog() {
       <AlertDialogContent className="max-w-lg">
         <AlertDialogHeader>
           <div className="flex items-start gap-3">
-            <div className="flex-shrink-0 w-10 h-10 rounded-full bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center">
+            <div className="shrink-0 w-10 h-10 rounded-full bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center">
               <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400" />
             </div>
             <div className="flex-1">

@@ -85,7 +85,7 @@ export default function LocationsSection({ reservation, onUpdated }) {
     <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1, duration: 0.25, ease: "easeOut" }} className="glass rounded-3xl p-6">
       <div className="flex items-center justify-between mb-5">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-2xl bg-gradient-to-br from-rose-400 to-pink-500 flex items-center justify-center">
+          <div className="w-8 h-8 rounded-2xl bg-linear-to-br from-rose-400 to-pink-500 flex items-center justify-center">
             <MapPin size={14} className="text-white" />
           </div>
           <h2 className="text-xs font-black text-slate-500 uppercase tracking-widest">Ubicaciones</h2>
@@ -114,7 +114,7 @@ export default function LocationsSection({ reservation, onUpdated }) {
           return (
             <div key={key} className="glass rounded-2xl p-4">
               <div className="flex items-center gap-2 mb-3">
-                <div className={`w-7 h-7 rounded-xl bg-gradient-to-br ${color} flex items-center justify-center text-sm`}>{icon}</div>
+                <div className={`w-7 h-7 rounded-xl bg-linear-to-br ${color} flex items-center justify-center text-sm`}>{icon}</div>
                 <span className="text-xs font-black text-slate-700 uppercase tracking-wide">{label}</span>
               </div>
 
@@ -124,14 +124,14 @@ export default function LocationsSection({ reservation, onUpdated }) {
                     value={loc.address || ""}
                     onChange={e => setField(key, "address", e.target.value)}
                     placeholder="Dirección / Lugar"
-                    className="w-full text-xs px-3 py-2 rounded-xl bg-white/60 border border-white/60 focus:outline-none focus:ring-1 focus:ring-[var(--t-from)]/40 text-slate-700 placeholder-slate-400"
+                    className="w-full text-xs px-3 py-2 rounded-xl bg-white/60 border border-white/60 focus:outline-hidden focus:ring-1 focus:ring-(--t-from)/40 text-slate-700 placeholder-slate-400"
                     data-testid={`location-address-input-${key}`}
                   />
                   <input
                     value={loc.waze_url || ""}
                     onChange={e => setField(key, "waze_url", e.target.value)}
                     placeholder="Link de Waze o Google Maps (URL)"
-                    className="w-full text-xs px-3 py-2 rounded-xl bg-white/60 border border-white/60 focus:outline-none focus:ring-1 focus:ring-[var(--t-from)]/40 text-slate-700 placeholder-slate-400"
+                    className="w-full text-xs px-3 py-2 rounded-xl bg-white/60 border border-white/60 focus:outline-hidden focus:ring-1 focus:ring-(--t-from)/40 text-slate-700 placeholder-slate-400"
                     data-testid={`location-url-input-${key}`}
                   />
                   {loc.waze_url && (() => {

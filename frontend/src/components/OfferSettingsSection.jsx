@@ -23,7 +23,7 @@ const newId = () => `pk${Date.now().toString(36)}${Math.random().toString(36).sl
 function Tab({ on, onClick, icon: Icon, children, testId }) {
   return (
     <button type="button" onClick={onClick} data-testid={testId}
-      className={`flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-colors ${on ? "btn-primary text-white shadow" : "text-slate-500 hover:bg-white/60"}`}>
+      className={`flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-colors ${on ? "btn-primary text-white shadow-sm" : "text-slate-500 hover:bg-white/60"}`}>
       <Icon size={15} /> {children}
     </button>
   );
@@ -101,24 +101,24 @@ function PackagesEditor() {
               <span className="w-9 h-9 shrink-0 rounded-xl btn-primary text-white grid place-items-center"><Package size={16} /></span>
               <input value={p.name} onChange={(e) => upd(i, { name: e.target.value })} placeholder="Nombre del paquete (ej. Boda Premium)"
                 data-testid={`offer-package-name-${i}`} maxLength={60}
-                className="flex-1 min-w-[160px] bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-violet-300" />
+                className="flex-1 min-w-[160px] bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm font-bold text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-violet-300" />
               <div className="flex items-center bg-slate-50 border border-slate-200 rounded-xl pl-3 w-36 focus-within:ring-2 focus-within:ring-violet-300">
                 <span className="text-xs font-black text-slate-400">{currencySymbol}</span>
                 <input type="number" min="0" step="any" value={p.price} onChange={(e) => upd(i, { price: e.target.value })} placeholder="Precio"
                   data-testid={`offer-package-price-${i}`}
-                  className="w-full bg-transparent px-2 py-2 text-sm font-bold text-slate-800 focus:outline-none" />
+                  className="w-full bg-transparent px-2 py-2 text-sm font-bold text-slate-800 focus:outline-hidden" />
               </div>
               <div className="flex items-center">
                 <button type="button" className={iconBtn} disabled={i === 0} onClick={() => move(i, -1)} aria-label="Subir"><ArrowUp size={15} /></button>
                 <button type="button" className={iconBtn} disabled={i === list.length - 1} onClick={() => move(i, 1)} aria-label="Bajar"><ArrowDown size={15} /></button>
-                <button type="button" className={`${iconBtn} hover:!text-rose-600 hover:!bg-rose-50`} onClick={() => del(i)} aria-label="Eliminar paquete"
+                <button type="button" className={`${iconBtn} hover:text-rose-600! hover:bg-rose-50!`} onClick={() => del(i)} aria-label="Eliminar paquete"
                   data-testid={`offer-package-delete-${i}`}><Trash2 size={15} /></button>
               </div>
             </div>
             <textarea value={p._inc} onChange={(e) => upd(i, { _inc: e.target.value })} rows={3}
               placeholder={"Qué incluye (uno por renglón)\nEj.: 8 horas de cobertura\nÁlbum impreso 30x30\nVideo resumen de 3 min"}
               data-testid={`offer-package-includes-${i}`}
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-violet-300 resize-y" />
+              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-700 focus:outline-hidden focus:ring-2 focus:ring-violet-300 resize-y" />
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-[11px] font-bold text-slate-500 mr-1">Aparece en:</span>
               <button type="button" onClick={() => upd(i, { event_types: [] })}
@@ -208,15 +208,15 @@ function EventTypesEditor() {
             <motion.div key={k} layout className={`bg-white rounded-2xl border border-slate-200 ${hidden ? "opacity-60" : ""}`} data-testid={`offer-type-${i}`}>
               <div className="flex items-center gap-2 p-2.5">
                 <button type="button" onClick={() => setOpen(isOpen ? null : k)} title="Cambiar color e icono"
-                  className="relative w-10 h-10 shrink-0 rounded-xl grid place-items-center text-white shadow" style={{ background: `linear-gradient(140deg, ${c.fg}, ${c.fg}cc)` }}>
+                  className="relative w-10 h-10 shrink-0 rounded-xl grid place-items-center text-white shadow-sm" style={{ background: `linear-gradient(140deg, ${c.fg}, ${c.fg}cc)` }}>
                   <Icon size={18} />
-                  <span className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-white grid place-items-center shadow"><Palette size={9} className="text-slate-500" /></span>
+                  <span className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-white grid place-items-center shadow-sm"><Palette size={9} className="text-slate-500" /></span>
                 </button>
                 <input value={cfg.name ?? k} placeholder={k} maxLength={40} title="Escribe para cambiarle el nombre"
                   onChange={(e) => updateEventTypeConfig(k, { name: e.target.value === k ? undefined : e.target.value })}
                   onBlur={(e) => { if (!e.target.value.trim()) updateEventTypeConfig(k, { name: undefined }); }}
                   data-testid={`offer-type-name-${i}`}
-                  className="flex-1 min-w-0 bg-transparent px-2 py-2 text-sm font-bold text-slate-800 rounded-lg focus:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-violet-300" />
+                  className="flex-1 min-w-0 bg-transparent px-2 py-2 text-sm font-bold text-slate-800 rounded-lg focus:bg-slate-50 focus:outline-hidden focus:ring-2 focus:ring-violet-300" />
                 {custom && <span className="hidden sm:inline text-[10px] font-black uppercase tracking-wide text-violet-600 bg-violet-50 rounded-full px-2 py-0.5">Tuyo</span>}
                 <button type="button" className={iconBtn} title={hidden ? "Mostrar al crear reservas" : "Ocultar al crear reservas"}
                   disabled={!hidden && visibleCount <= 1} data-testid={`offer-type-visible-${i}`}
@@ -230,7 +230,7 @@ function EventTypesEditor() {
                     <button type="button" onClick={() => remove(k)} data-testid={`offer-type-delete-confirm-${i}`}
                       className="shrink-0 px-2.5 h-8 rounded-lg bg-rose-600 text-white text-[11px] font-black">¿Eliminar?</button>
                   ) : (
-                    <button type="button" className={`${iconBtn} hover:!text-rose-600 hover:!bg-rose-50`} onClick={() => setConfirmDel(k)}
+                    <button type="button" className={`${iconBtn} hover:text-rose-600! hover:bg-rose-50!`} onClick={() => setConfirmDel(k)}
                       aria-label="Eliminar tipo" data-testid={`offer-type-delete-${i}`}><Trash2 size={15} /></button>
                   )
                 ) : (
@@ -279,7 +279,7 @@ function EventTypesEditor() {
       <form className="flex gap-2 pt-1" onSubmit={(e) => { e.preventDefault(); add(); }}>
         <input value={newName} onChange={(e) => setNewName(e.target.value)} maxLength={40}
           placeholder="Nuevo tipo de evento (ej. Bautizo, Graduación, Sesión de fotos)" data-testid="offer-type-new"
-          className="flex-1 min-w-0 bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-violet-300" />
+          className="flex-1 min-w-0 bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-sm text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-violet-300" />
         <button type="submit" disabled={!newName.trim()} data-testid="offer-type-add"
           className="shrink-0 flex items-center gap-1.5 px-4 rounded-xl btn-primary text-white text-sm font-bold disabled:opacity-50">
           <Plus size={15} /> Agregar
