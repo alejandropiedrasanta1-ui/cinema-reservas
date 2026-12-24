@@ -20,6 +20,8 @@ import webbrowser
 import winreg
 from pathlib import Path
 
+import puerto
+
 NO_WINDOW = 0x08000000
 HOME = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
 _prespawned = {"proc": None}
@@ -38,6 +40,12 @@ def _spawn_server():
     script = _server_script(app_dir)
     if not py.exists() or not script:
         return None
+    try:                                              # antes que el servidor: si los dos lo crean a la vez no casan
+        import ssl_bootstrap
+        if not (ssl_bootstrap._cert_dir() / "cert.pem").exists():
+            ssl_bootstrap.ensure_local_certificate()
+    except Exception:
+        pass                                          # lo creará el servidor
     log = open(app_dir / "server_log.txt", "w", encoding="utf-8", errors="ignore")
     return subprocess.Popen([str(py), script], cwd=str(app_dir), stdout=log, stderr=subprocess.STDOUT,
                             creationflags=NO_WINDOW, env={**os.environ, "CP_NO_BROWSER": "1", "CP_MANAGED_INSTALL": "1"})
@@ -50,11 +58,8 @@ def _early_prespawn() -> None:
         return
     if (HOME / "_anterior" / "cambio.json").exists():
         return                                        # hay un cambio de versión en marcha o a medias: main() decide
-    try:
-        with socket.create_connection(("127.0.0.1", 8001), timeout=0.15):
-            return                                    # ya esta corriendo
-    except OSError:
-        pass
+    if puerto.abierto(8001, 0.15):
+        return                                        # ya esta corriendo
     try:
         import license_core
         if not license_core.check_local().valid:
@@ -66,25 +71,17 @@ def _early_prespawn() -> None:
 
 _early_prespawn()
 
-from PySide6.QtCore import QRectF, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QFont, QLinearGradient, QPainter
-from PySide6.QtWidgets import QApplication, QLabel, QMessageBox
-
+# Qt es solo la interfaz de respaldo (PC sin WebView2): se carga desde launcher_qt.py y solo si
+# hace falta. Cargarla siempre retrasaba cada apertura unos 0.3 s.
 import instalacion as inst
 import license_core as lic
-from license_ui import ask_license
-from ui_common import PORT, Frameless, GradientButton, font, paint_bokeh
 
+PORT = 8001
 UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\CinemaReservas"
-TEAL, BRONZE = "#14808a", "#a97a4c"
 
 
 def port_open(timeout=0.4) -> bool:
-    try:
-        with socket.create_connection(("127.0.0.1", PORT), timeout=timeout):
-            return True
-    except OSError:
-        return False
+    return puerto.abierto(PORT, timeout)
 
 
 def base_url() -> str:
@@ -141,82 +138,6 @@ def stop_server() -> None:
                    creationflags=NO_WINDOW)
 
 
-# ── splash de arranque ───────────────────────────────────────────
-class Splash(Frameless):
-    status = Signal(float, str, str)
-    failed = Signal(str, str)
-    done = Signal()
-
-    def __init__(self):
-        super().__init__()
-        self.setFixedSize(600, 330)
-        self.drag_height = 330
-        self.pct = self.shown = 0.0
-        self.bad = False
-        self.t = QLabel("Iniciando…", self)
-        self.t.setGeometry(0, 168, 600, 34)
-        self.t.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.t.setFont(font(14, QFont.Weight.DemiBold))
-        self.t.setStyleSheet("color:#fff;background:transparent;")
-        self.d = QLabel("", self)
-        self.d.setGeometry(40, 244, 520, 40)
-        self.d.setWordWrap(True)
-        self.d.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.d.setFont(font(9.5, QFont.Weight.Normal, "Consolas"))
-        self.d.setStyleSheet("color:#8fa4ab;background:transparent;")
-        self.retry = GradientButton("Reintentar", TEAL, BRONZE, self, 44)
-        self.retry.setGeometry(220, 276, 160, 44)
-        self.retry.hide()
-        self.status.connect(self._status)
-        self.failed.connect(self._failed)
-        tm = QTimer(self)
-        tm.timeout.connect(self._tick)
-        tm.start(16)
-        self.center()
-
-    def paint_bg(self, p: QPainter, r: QRectF):
-        g = QLinearGradient(r.topLeft(), r.bottomRight())
-        g.setColorAt(0, QColor("#06222c"))
-        g.setColorAt(1, QColor("#2c2926"))
-        p.fillRect(r, g)
-        paint_bokeh(p, r, 5, ["#7fe3ee", "#f1c28a", "#ffffff"], 18)
-        p.setPen(QColor("#ffffff"))
-        p.setFont(font(24, QFont.Weight.Black))
-        p.drawText(QRectF(0, 40, r.width(), 44), Qt.AlignmentFlag.AlignCenter, "CINEMA RESERVAS")
-        p.setPen(QColor("#8fa4ab"))
-        p.setFont(font(9, QFont.Weight.DemiBold))
-        p.drawText(QRectF(0, 86, r.width(), 22), Qt.AlignmentFlag.AlignCenter,
-                   "G E S T O R   D E   R E S E R V A S")
-        tr = QRectF(100, 218, 400, 10)
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QColor("#1d3340"))
-        p.drawRoundedRect(tr, 5, 5)
-        w = max(10.0, tr.width() * self.shown / 100)
-        p.setBrush(QColor("#ff6b6b") if self.bad else QColor("#2bb9c4"))
-        p.drawRoundedRect(QRectF(tr.left(), tr.top(), w, tr.height()), 5, 5)
-
-    def _status(self, pct, title, detail):
-        if pct >= 0:
-            self.pct = pct
-        if title:
-            self.t.setText(title)
-            self.t.setStyleSheet("color:#fff;background:transparent;")
-        if detail is not None:
-            self.d.setText(detail[:160])
-
-    def _failed(self, title, detail):
-        self.bad = True
-        self.pct = 100
-        self.t.setText(title)
-        self.t.setStyleSheet("color:#ff8f8f;background:transparent;")
-        self.d.setText(detail)
-        self.retry.show()
-
-    def _tick(self):
-        self.shown += (self.pct - self.shown) * 0.15
-        self.update()
-
-
 def prespawn_server() -> None:
     """Rapidez: arranca el servidor YA, mientras se dibuja la pantalla de carga (antes se
     esperaba a que la pantalla terminara de cargar: ~1 s perdido en cada apertura)."""
@@ -237,7 +158,7 @@ def start_server(ui) -> None:
     _prespawned["proc"] = None                    # "Reintentar" vuelve a lanzarlo de cero
     if proc is None or (proc.poll() is not None and not port_open()):
         proc = _spawn_server()
-    for i in range(330):                          # hasta ~35 s, mirando cada 0.1 s
+    for i in range(1500):                         # hasta 45 s, mirando cada 0.03 s
         if port_open(0.25):
             url = base_url()
             opener = getattr(ui, "open", None)       # interfaz web: ventana propia de Windows
@@ -257,8 +178,9 @@ def start_server(ui) -> None:
             else:
                 ui.failed("El servidor se cerro al iniciar", tail or "Revisa app\\server_log.txt")
             return
-        ui.status(min(98, 55 + i * 0.15), None, "esperando servidor (%ds)" % (i // 10 + 1))
-        time.sleep(0.1)
+        if i % 10 == 0:
+            ui.status(min(98, 55 + i * 0.05), None, "esperando servidor (%ds)" % (i * 0.03 + 1))
+        time.sleep(0.03)
     ui.failed("El servidor no respondio", "Revisa app\\server_log.txt (¿puerto %d ocupado?)" % PORT)
 
 
@@ -347,21 +269,6 @@ def _delete_reg_tree(key: str) -> None:
         pass
 
 
-def uninstall(app: QApplication) -> int:
-    box = QMessageBox(QMessageBox.Icon.Question, "Desinstalar Cinema Reservas",
-                      "¿Desinstalar Cinema Reservas?\n\nTus reservas y respaldos (carpeta app) se pueden conservar.")
-    keep = box.addButton("Desinstalar y conservar mis datos", QMessageBox.ButtonRole.AcceptRole)
-    wipe = box.addButton("Desinstalar todo", QMessageBox.ButtonRole.DestructiveRole)
-    box.addButton("Cancelar", QMessageBox.ButtonRole.RejectRole)
-    box.exec()
-    c = box.clickedButton()
-    if c not in (keep, wipe):
-        return 0
-    do_uninstall(c is wipe)
-    QMessageBox.information(None, "Cinema Reservas", "Cinema Reservas se desinstalo correctamente.")
-    return 0
-
-
 # ── actualización ligera ─────────────────────────────────────────
 def update_starter(zip_path: str, sha: str, new_v: str):
     """start_server para la pantalla de arranque: cambia el programa y lo abre."""
@@ -372,6 +279,7 @@ def update_starter(zip_path: str, sha: str, new_v: str):
             return
 
         def volver(cambio, motivo: str) -> None:
+            inst.cerrar_app(HOME)                     # si la app vieja sigue abierta: que no queden dos ventanas
             stop_server()
             if cambio:
                 cambio.deshacer()
@@ -414,7 +322,8 @@ def run_web(view: str, reason: str = "", start=start_server) -> int:
         prespawn_server()
     import web_launcher
     rc = web_launcher.run(view, reason, version=version, start_server=start,
-                          stop_server=stop_server, do_uninstall=do_uninstall)
+                          stop_server=stop_server, do_uninstall=do_uninstall,
+                          una_ventana=start is start_server)      # al actualizar se cierra la app: ventana aparte
     if _prespawned["proc"] is not None:          # se cerro antes de usarlo: no dejarlo solo
         _prespawned["proc"] = None
         stop_server()
@@ -473,32 +382,8 @@ def main() -> int:
             traceback.print_exc()          # sin WebView2 / error: interfaz Qt de respaldo
             st = lic.check_local()
 
-    app = QApplication(sys.argv)
-    app.setStyle("Fusion")
-    if arg == "--uninstall":
-        return uninstall(app)
-
-    if not st.valid:
-        if not ask_license(app, version(), st.reason if st.key else ""):
-            return 0
-
-    from types import SimpleNamespace
-    splash = Splash()
-    splash.show()
-    splash.setWindowOpacity(1.0)
-    ui = SimpleNamespace(status=splash.status.emit, failed=splash.failed.emit, done=splash.done.emit)
-
-    def go():
-        splash.retry.hide()
-        splash.bad = False
-        splash.pct = splash.shown = 0
-        ui.status(20, "Preparando…", "")
-        threading.Thread(target=starter, args=(ui,), daemon=True).start()
-
-    splash.retry.clicked.connect(go)
-    splash.done.connect(lambda: QTimer.singleShot(1500, app.quit))
-    QTimer.singleShot(250, go)
-    return app.exec()
+    import launcher_qt
+    return launcher_qt.main(arg, st, starter, version, do_uninstall)
 
 
 if __name__ == "__main__":

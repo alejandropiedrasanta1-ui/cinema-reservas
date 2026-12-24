@@ -448,7 +448,10 @@ def run_web() -> None:
     api._win = webui.Window(api, "setup", 920, 640, "Instalar Cinema Reservas")
     api._win.can_close = lambda: not api._busy
     api._win.w.events.shown += lambda *_: close_splash()    # la ventana ya se ve: quitar la imagen
-    webui.start()
+    # carpeta propia: WebView2 no deja usar la de la app mientras esta sigue abierta
+    carpeta = Path(tempfile.gettempdir()) / "CinemaReservasInstalador"
+    webui.start(carpeta)
+    shutil.rmtree(carpeta, ignore_errors=True)
 
 
 # ─────────────────────────────── UI ────────────────────────────────

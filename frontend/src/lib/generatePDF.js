@@ -82,9 +82,10 @@ function loadImageAsBase64(url) {
     const img = new Image();
     img.crossOrigin = "anonymous";
     img.onload = () => {
+      const k = Math.min(1, 600 / Math.max(img.width, img.height));    // de sobra para imprimir; antes el PDF pesaba 1 MB
       const canvas = document.createElement("canvas");
-      canvas.width = img.width; canvas.height = img.height;
-      canvas.getContext("2d").drawImage(img, 0, 0);
+      canvas.width = Math.round(img.width * k); canvas.height = Math.round(img.height * k);
+      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
       resolve(canvas.toDataURL("image/png"));
     };
     img.onerror = () => resolve(null);
@@ -92,18 +93,32 @@ function loadImageAsBase64(url) {
   });
 }
 
+/** Pone el logo dentro del recuadro sin deformarlo. */
+async function drawLogo(doc, logo, x, y, boxW, boxH) {
+  try {
+    const data = logo === undefined ? await loadImageAsBase64(window.location.origin + "/logo.png")
+      : logo && await loadImageAsBase64(logo) || logo;
+    if (!data) return;
+    const { width, height } = doc.getImageProperties(data);
+    const k = Math.min(boxW / width, boxH / height);
+    doc.addImage(data, "PNG", x, y + (boxH - height * k) / 2, width * k, height * k);
+  } catch { /* un logo que no se puede leer no impide el PDF */ }
+}
+
+const fmtDate = (d) => (/^\d{4}-\d{2}-\d{2}/.test(d || "") ? d.slice(0, 10).split("-").reverse().join("/") : "—");
+
 const STATUS_COLORS = {
+  Reservado: [139, 92, 246], Pagado: [16, 185, 129],
   Pendiente: [245, 158, 11], Confirmado: [59, 130, 246], Completado: [16, 185, 129], Cancelado: [239, 68, 68],
 };
-const STATUS_LABELS = {
-  Pendiente: "PENDIENTE", Confirmado: "CONFIRMADO", Completado: "COMPLETADO", Cancelado: "CANCELADO",
-};
+const DEFAULT_COMPANY = "Cinema Reservas";
 
 // ─── INDIVIDUAL RESERVATION PDF ───────────────────────────────
-export async function generateReservationPDF(reservation, formatCurrency, logoBase64 = undefined, pdfThemeId = "oscuro") {
+/** opts: { company: nombre del negocio, statusLabel: (estado) => nombre que le puso el cliente } */
+export async function generateReservationPDF(reservation, formatCurrency, logoBase64 = undefined, pdfThemeId = "oscuro", opts = {}) {
   const t = PDF_THEMES[pdfThemeId] || PDF_THEMES.oscuro;
   const jsPDF = await loadJsPDF();
-  const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+  const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
   const W = doc.internal.pageSize.getWidth();
   const H = doc.internal.pageSize.getHeight();
   const ml = 20, mr = W - 20, contentW = mr - ml;
@@ -132,11 +147,7 @@ export async function generateReservationPDF(reservation, formatCurrency, logoBa
   // Logo
   const headerLogoY = t.fullHeaderBg ? 10 : (t.accentBarH > 0 ? t.accentBarH + 5 : 16);
   const headerLogoH = t.fullHeaderBg ? 28 : 26;
-  try {
-    let imgData = logoBase64;
-    if (imgData === undefined) imgData = await loadImageAsBase64(window.location.origin + "/logo.png");
-    if (imgData) doc.addImage(imgData, "PNG", ml + 4, headerLogoY, 52, headerLogoH);
-  } catch {}
+  await drawLogo(doc, logoBase64, ml + 4, headerLogoY, 52, headerLogoH);
 
   // Header text (right side)
   const textX  = mr - 5;
@@ -158,7 +169,9 @@ export async function generateReservationPDF(reservation, formatCurrency, logoBa
   let y = contentStartY;
   doc.setTextColor(...t.clientNameColor);
   doc.setFontSize(20); doc.setFont("helvetica", "bold");
-  doc.text(reservation.client_name || "Sin nombre", ml, y);
+  const name = reservation.client_name || "Sin nombre", nameW = contentW - 40;      // sin pisar el estado
+  if (doc.getTextWidth(name) > nameW) doc.setFontSize(14);
+  doc.text(doc.splitTextToSize(name, nameW)[0], ml, y);
 
   y += 7;
   doc.setFontSize(10); doc.setFont("helvetica", "normal");
@@ -167,7 +180,7 @@ export async function generateReservationPDF(reservation, formatCurrency, logoBa
 
   // Status badge
   const sc = STATUS_COLORS[reservation.status] || [120, 120, 120];
-  const st = STATUS_LABELS[reservation.status] || reservation.status;
+  const st = String(opts.statusLabel?.(reservation.status) || reservation.status || "").toUpperCase();
   const bW = 32;
   doc.setFillColor(...sc);
   doc.roundedRect(mr - bW - 2, contentStartY - 4, bW, 8, 2, 2, "F");
@@ -202,8 +215,6 @@ export async function generateReservationPDF(reservation, formatCurrency, logoBa
     doc.text(String(value || "—"), x, yPos + 5);
     return yPos + 11;
   }
-
-  const fmtDate = (d) => { if (!d) return "—"; const [yr, m, day] = d.split("-"); return `${day}/${m}/${yr}`; };
 
   // Left column
   let y1 = sectionHeader(col1x, "INFORMACIÓN DEL EVENTO", y);
@@ -249,14 +260,16 @@ export async function generateReservationPDF(reservation, formatCurrency, logoBa
     doc.setDrawColor(230, 230, 240); doc.setLineWidth(0.3);
     doc.line(ml, maxY, mr, maxY);
     const nY = maxY + 8;
+    doc.setFontSize(8); doc.setFont("helvetica", "normal");
+    const lines = doc.splitTextToSize(reservation.notes, contentW - 8).slice(0, Math.floor((H - 30 - nY) / 3.4));
     doc.setFillColor(...t.notesBg);
-    doc.roundedRect(ml, nY - 4, contentW, 16, 2, 2, "F");
+    doc.roundedRect(ml, nY - 4, contentW, 12 + lines.length * 3.4, 2, 2, "F");
     doc.setTextColor(...t.notesLabelColor);
     doc.setFontSize(7); doc.setFont("helvetica", "bold");
     doc.text("NOTAS", ml + 3, nY);
     doc.setTextColor(...t.notesValueColor);
     doc.setFontSize(8); doc.setFont("helvetica", "normal");
-    doc.text(doc.splitTextToSize(reservation.notes, contentW - 8), ml + 3, nY + 5);
+    doc.text(lines, ml + 3, nY + 5);
   }
 
   // ─── FOOTER ───────────────────────────────────────────────────
@@ -267,7 +280,7 @@ export async function generateReservationPDF(reservation, formatCurrency, logoBa
   doc.rect(ml, fY, contentW, 12, "F");
   doc.setTextColor(...t.footerTextColor);
   doc.setFontSize(7); doc.setFont("helvetica", "normal");
-  doc.text("Cinema Productions — Sistema de Gestión de Reservas", ml + 3, fY + 5);
+  doc.text(opts.company || DEFAULT_COMPANY, ml + 3, fY + 5);
   doc.setTextColor(...t.footerSubColor);
   doc.text(`Impreso el ${today}`, mr - 3, fY + 5, { align: "right" });
   doc.setFontSize(6.5);
@@ -277,22 +290,19 @@ export async function generateReservationPDF(reservation, formatCurrency, logoBa
 }
 
 // ─── ALL RESERVATIONS REPORT PDF ──────────────────────────────
-const ALL_STATUS_ORDER  = ["Confirmado", "Pendiente", "Completado", "Cancelado"];
-const ALL_STATUS_COLORS = {
-  Confirmado: [59, 130, 246], Pendiente: [245, 158, 11], Completado: [16, 185, 129], Cancelado: [239, 68, 68],
-};
+const ALL_STATUS_ORDER  = ["Reservado", "Confirmado", "Pendiente", "Pagado", "Completado", "Cancelado"];
 const ALL_STATUS_LIGHT = {
+  Reservado: [245, 243, 255], Pagado: [236, 253, 245],
   Confirmado: [235, 244, 255], Pendiente: [255, 251, 235], Completado: [236, 253, 245], Cancelado: [254, 242, 242],
 };
 
-export async function generateAllReservationsPDF(reservations, formatCurrency, logoBase64 = undefined, pdfThemeId = "oscuro") {
+export async function generateAllReservationsPDF(reservations, formatCurrency, logoBase64 = undefined, pdfThemeId = "oscuro", opts = {}) {
   const t = PDF_THEMES[pdfThemeId] || PDF_THEMES.oscuro;
   const jsPDF = await loadJsPDF();
-  const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+  const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
   const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight();
   const ml = 14, mr = W - 14, contentW = mr - ml;
   const today = new Date().toLocaleDateString("es-GT", { day:"2-digit", month:"2-digit", year:"numeric" });
-  const fmtDate = (d) => { if (!d) return "—"; const [yr, m, day] = d.split("-"); return `${day}/${m}/${yr}`; };
 
   // ── HEADER ────────────────────────────────────────────────────
   if (t.fullHeaderBg) {
@@ -315,11 +325,7 @@ export async function generateAllReservationsPDF(reservations, formatCurrency, l
 
   // Logo in header
   const hLogoY = t.fullHeaderBg ? 10 : (t.accentBarH > 0 ? t.accentBarH + 8 : 8);
-  try {
-    let imgData = logoBase64;
-    if (imgData === undefined) imgData = await loadImageAsBase64(window.location.origin + "/logo.png");
-    if (imgData) doc.addImage(imgData, "PNG", ml, hLogoY, 46, 26);
-  } catch {}
+  await drawLogo(doc, logoBase64, ml, hLogoY, 46, 26);
 
   // Header title
   const hTextY = t.fullHeaderBg ? 18 : (t.accentBarH > 0 ? t.accentBarH + 16 : 18);
@@ -341,8 +347,8 @@ export async function generateAllReservationsPDF(reservations, formatCurrency, l
   const totalAdv = active.reduce((s, r) => s + (r.advance_paid  || 0), 0);
   const sData = [
     { label: "ACTIVAS",     value: String(active.length) },
-    { label: "CONFIRMADAS", value: String(reservations.filter(r => r.status === "Confirmado").length) },
-    { label: "PENDIENTES",  value: String(reservations.filter(r => r.status === "Pendiente").length) },
+    { label: "PAGADAS",     value: String(active.filter(r => (r.total_amount || 0) - (r.advance_paid || 0) < 0.005).length) },
+    { label: "TOTAL VENDIDO", value: formatCurrency(totalInc) },
     { label: "SALDO TOTAL", value: formatCurrency(totalInc - totalAdv) },
   ];
   sData.forEach((s, i) => {
@@ -364,20 +370,20 @@ export async function generateAllReservationsPDF(reservations, formatCurrency, l
   const ROW_H = 7.5;
 
   function drawGroupHeader(yPos, status) {
-    const col = ALL_STATUS_COLORS[status] || [100, 100, 100];
-    const count = reservations.filter(r => r.status === status).length;
+    const col = STATUS_COLORS[status] || [100, 100, 100];
+    const count = reservations.filter(r => (r.status || "Sin estado") === status).length;
     doc.setFillColor(...col);
     doc.roundedRect(ml, yPos, contentW, 9, 2, 2, "F");
     doc.setTextColor(255, 255, 255);
     doc.setFontSize(8.5); doc.setFont("helvetica", "bold");
-    doc.text(`${status.toUpperCase()}  ·  ${count} reserva${count !== 1 ? "s" : ""}`, ml + 5, yPos + 6.2);
+    doc.text(`${String(opts.statusLabel?.(status) || status).toUpperCase()}  ·  ${count} reserva${count !== 1 ? "s" : ""}`, ml + 5, yPos + 6.2);
     return yPos + 11;
   }
 
   function drawColHeader(yPos, status) {
     doc.setFillColor(...(ALL_STATUS_LIGHT[status] || [242, 244, 255]));
     doc.rect(ml, yPos, contentW, 6.5, "F");
-    doc.setTextColor(...(ALL_STATUS_COLORS[status] || [80, 80, 180]));
+    doc.setTextColor(...(STATUS_COLORS[status] || [80, 80, 180]));
     doc.setFontSize(6); doc.setFont("helvetica", "bold");
     COL_H.forEach((h, i) => doc.text(h, COL_X[i] + 1.5, yPos + 4.5));
     return yPos + 7;
@@ -401,9 +407,13 @@ export async function generateAllReservationsPDF(reservations, formatCurrency, l
   }
 
   // ── GROUPS ────────────────────────────────────────────────────
-  for (const status of ALL_STATUS_ORDER) {
-    const group = reservations.filter(r => r.status === status);
-    if (!group.length) continue;
+  // todos los estados que haya, también los que el cliente creó (antes los que no estaban en la
+  // lista fija no salían: con «Reservado» y «Pagado» el reporte quedaba vacío)
+  const present = [...new Set(reservations.map(r => r.status || "Sin estado"))];
+  const order = [...ALL_STATUS_ORDER.filter(s => present.includes(s)), ...present.filter(s => !ALL_STATUS_ORDER.includes(s))];
+  for (const status of order) {
+    const group = reservations.filter(r => (r.status || "Sin estado") === status)
+      .sort((a, b) => (a.event_date || "").localeCompare(b.event_date || ""));
     if (y + 22 > H - 22) { doc.addPage(); y = 20; }
     y = drawGroupHeader(y, status);
     y = drawColHeader(y, status);
@@ -424,7 +434,7 @@ export async function generateAllReservationsPDF(reservations, formatCurrency, l
     doc.rect(ml, H - 13.5, contentW, 10, "F");
     doc.setTextColor(...t.footerTextColor);
     doc.setFontSize(6.5); doc.setFont("helvetica", "normal");
-    doc.text("Cinema Productions — Reporte de Reservas", ml + 3, H - 6.5);
+    doc.text(`${opts.company || DEFAULT_COMPANY} — Reporte de reservas`, ml + 3, H - 6.5);
     doc.text(`Pág. ${i} / ${pageCount}`, mr - 3, H - 6.5, { align: "right" });
   }
 

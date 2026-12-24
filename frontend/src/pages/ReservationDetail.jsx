@@ -7,7 +7,7 @@ import {
   Calendar as CalIcon, Clock, MapPin, Users, Package as PackageIcon,
   Phone, Mail, Sparkles, Wallet, CheckCircle2, AlarmClock,
   TrendingUp, StickyNote, CircleDollarSign,
-  Hash, User, Edit2, Check
+  Hash, User, Edit2, Check, FileText
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
@@ -17,6 +17,7 @@ import { PrettyDatePicker, PrettyTimePicker } from "@/components/PrettyDateTime"
 import TeamSection from "@/components/TeamSection";
 import ReservationForm from "@/components/ReservationForm";
 import { apiMsg } from "@/lib/apiMsg";
+import { usePdf } from "@/components/ExportCard";
 import { getEventConfig, getEventTypeName } from "@/lib/eventConfig";
 import { splitTax, taxLabel } from "@/lib/offer";
 import { ClientMessageButtons } from "@/components/ClientMessageSection";
@@ -44,6 +45,15 @@ export default function ReservationDetail() {
   const [draft, setDraft] = useState({});
   const [saving, setSaving] = useState(false);
 
+  const [missing, setMissing] = useState(false);
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const makePdf = usePdf();
+  const handlePdf = async () => {
+    setPdfBusy(true);
+    try { await makePdf("one", reservation); } catch (err) { toast({ title: apiMsg(err, "No se pudo crear el PDF"), variant: "destructive" }); }
+    finally { setPdfBusy(false); }
+  };
+
   const [lightbox, setLightbox] = useState(null);
   const [editing, setEditing] = useState(false);   // formulario completo: precio, impuesto, anticipo…
   const [dragOver, setDragOver] = useState(false);
@@ -65,7 +75,10 @@ export default function ReservationDetail() {
         client_email: data.client_email ?? "",
       });
     }
-    catch { toast({ title: dt.toasts?.loadError || "Error", variant: "destructive" }); }
+    catch (err) {
+      setMissing(err?.response?.status === 404);       // la borraron: no es un error de la app
+      if (err?.response?.status !== 404) toast({ title: apiMsg(err, "No se pudo cargar la reserva"), variant: "destructive" });
+    }
     finally { if (!silent) setLoading(false); }
   };
 
@@ -196,7 +209,14 @@ export default function ReservationDetail() {
       <div className="h-56 glass rounded-3xl animate-pulse" />
     </div>
   );
-  if (!reservation) return <div className="px-6 py-8 text-center text-slate-400 font-medium">No encontrado</div>;
+  if (!reservation) return (
+    <div className="px-6 py-16 text-center" data-testid="reservation-missing">
+      <p className="text-lg font-black text-slate-800">{missing ? "Esta reserva ya no existe" : "No se pudo cargar la reserva"}</p>
+      <p className="mt-1 text-sm text-slate-500">{missing ? "Puede que la hayan eliminado desde otro equipo." : "Tus datos siguen guardados."}</p>
+      <button type="button" onClick={() => (missing ? navigate("/calendario") : load())}
+        className="mt-5 px-5 py-2.5 rounded-xl btn-primary text-white text-sm font-black">{missing ? "Ir al calendario" : "Reintentar"}</button>
+    </div>
+  );
 
   const remaining = (reservation.total_amount||0) - (reservation.advance_paid||0);
   const paidPct = reservation.total_amount > 0 ? Math.min(100, ((reservation.advance_paid||0)/reservation.total_amount)*100) : 0;
@@ -321,6 +341,15 @@ export default function ReservationDetail() {
               <Save size={14} />
               <span>{saving ? "Guardando..." : "Guardar"}</span>
               {isDirty && !saving && <span className="w-1.5 h-1.5 rounded-full bg-white/90 animate-pulse" />}
+            </motion.button>
+            <motion.button
+              whileHover={{ scale: 1.05, y: -1 }} whileTap={{ scale: 0.95 }}
+              onClick={handlePdf} disabled={pdfBusy}
+              data-testid="reservation-pdf-btn" title="Descargar esta reserva en PDF"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold text-slate-700 bg-white/80 border border-white shadow-md hover:shadow-lg transition-all disabled:opacity-60"
+            >
+              <FileText size={14} />
+              <span>{pdfBusy ? "Creando…" : "PDF"}</span>
             </motion.button>
             <motion.button
               whileHover={{ scale: 1.05, y: -1 }} whileTap={{ scale: 0.95 }}

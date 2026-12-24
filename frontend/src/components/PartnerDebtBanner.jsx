@@ -400,7 +400,7 @@ export default function PartnerDebtBanner({
             WebkitTextFillColor: "transparent",
           }}
         >
-          <CountUp value={totalDebt} duration={1600} format={formatCurrency} />
+          <CountUp value={totalDebt} duration={600} format={formatCurrency} />
         </p>
         <p className="text-[10px] text-white/60 font-bold mt-1">
           {socioCount} {socioCount === 1 ? "socio pendiente" : "socios pendientes"}
@@ -476,7 +476,7 @@ export default function PartnerDebtBanner({
                 style={{ fontFamily: "Cabinet Grotesk, sans-serif" }}
                 data-testid="banner-debt-count"
               >
-                <CountUp value={socioCount} duration={1000} format={roundNum} />
+                <CountUp value={socioCount} duration={500} format={roundNum} />
               </p>
               <p className="text-white/70 text-xs font-bold pb-2 leading-tight">
                 {socioCount === 1 ? "por pagar" : "por pagar"}

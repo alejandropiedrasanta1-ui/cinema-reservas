@@ -393,10 +393,52 @@ _CHROME_JS = r"""
 """
 
 
-def app_window(url: str, on_closed=None):
+class _Api:
+    """Junta en un solo objeto las funciones que puede llamar la pagina."""
+
+    def __init__(self, chrome, extra):
+        for obj, names in ((chrome, [n for n in dir(chrome) if n.startswith("win_")]),
+                           (extra, ("init", "start", "minimize", "close"))):
+            for n in names:
+                setattr(self, n, getattr(obj, n))
+
+
+class AppSplash:
+    """La ventana de la app mostrando primero la pantalla de arranque (misma interfaz que Window)."""
+
+    def __init__(self, api, on_closed=None):
+        self.w = app_window(_page_url("splash"), on_closed, extra=api)
+        self._lock = threading.Lock()
+
+    def push(self, throttle: float = 0.0, **state) -> None:
+        """Hasta que la pantalla de arranque carga no hay a quien avisar: solo se espera si es un fallo."""
+        if not self.w.events.loaded.is_set():
+            if not state.get("failed"):
+                return
+            self.w.events.loaded.wait(20)
+        Window.push(self, throttle, **state)
+
+    _last = 0.0
+
+    def ir(self, url: str) -> None:
+        """Pasa a la app. Si la ventana aun no termino de crearse, se abre directamente en ella."""
+        self.w.real_url = url
+        self.w.events.loaded.wait(20)
+        if not (self.w.get_current_url() or "").startswith("http"):
+            self.w.load_url(url)
+
+    def minimize(self) -> None:
+        self.w.minimize()
+
+    def close(self) -> None:
+        self.w.destroy()
+
+
+def app_window(url: str, on_closed=None, extra=None):
     """Abre la app en su ventana. En Windows sin la barra del sistema (botones propios dentro
     de la app); en Mac con la barra nativa (semaforo). Recuerda tamano, posicion y si estaba
-    maximizada (la primera vez se abre maximizada)."""
+    maximizada (la primera vez se abre maximizada). extra: funciones de la pantalla de arranque,
+    si la ventana empieza en ella."""
     import webview
     g = _load_geom()
     state = {"max": g.get("maximized", True)}
@@ -406,7 +448,8 @@ def app_window(url: str, on_closed=None):
     if IS_WIN:
         # el tamano guardado esta en pixeles reales (Win32): se aplica al mostrarse
         chrome = _WinChrome(state["max"], (g["x"], g["y"], g["width"], g["height"]) if g else None)
-        kw.update(width=1440, height=900, frameless=True, easy_drag=False, js_api=chrome)
+        kw.update(width=1440, height=900, frameless=True, easy_drag=False,
+                  js_api=_Api(chrome, extra) if extra else chrome)
     else:
         if g:
             kw.update(x=g["x"], y=g["y"])
@@ -426,7 +469,8 @@ def app_window(url: str, on_closed=None):
 
         def loaded(*_):
             try:
-                w.evaluate_js(_CHROME_JS)
+                if (w.get_current_url() or "").startswith("http"):   # la pantalla de arranque trae los suyos
+                    w.evaluate_js(_CHROME_JS)
             except Exception:
                 pass
         w.events.shown += shown
@@ -515,15 +559,79 @@ def focus_app_window() -> bool:
         return False
 
 
-def start() -> None:
+def _huella_clave(der: bytes) -> str:
+    """SHA-256 (base64) de la clave pública de un certificado, como la pide Chromium."""
+    import base64
+    import hashlib
+
+    def campo(i: int) -> tuple[int, int]:                # (donde empieza el contenido, donde termina)
+        n, i = der[i + 1], i + 2
+        if n & 0x80:
+            k = n & 0x7F
+            n, i = int.from_bytes(der[i:i + k], "big"), i + k
+        return i, i + n
+    i, _ = campo(0)                                      # Certificate
+    i, _ = campo(i)                                      # TBSCertificate
+    if der[i] == 0xA0:                                   # version (opcional)
+        _, i = campo(i)
+    for _ in range(5):                                   # serie, algoritmo, emisor, vigencia, titular
+        _, i = campo(i)
+    return base64.b64encode(hashlib.sha256(der[i:campo(i)[1]]).digest()).decode()
+
+
+def _navegador_libre(store: Path, opciones: str) -> bool:
+    """WebView2 no abre una carpeta que otro proceso está usando con opciones distintas (la ventana
+    saldría vacía). Pasa justo al actualizar: la versión anterior se está cerrando. Mientras vive,
+    Chromium mantiene «lockfile»; al terminar lo borra."""
+    nota, candado = store / "opciones.txt", store / "EBWebView" / "lockfile"
+    try:
+        if nota.read_text(encoding="utf-8") == opciones:
+            return True                                  # mismas opciones: se puede compartir
+    except OSError:
+        pass
+    limite = time.monotonic() + 15
+    while candado.exists():
+        if time.monotonic() > limite:
+            return False
+        time.sleep(0.05)
+    nota.write_text(opciones, encoding="utf-8")
+    return True
+
+
+def _confiar_en_certificado_propio(store: Path) -> None:
+    """WebView2 reconoce el certificado de la app (solo ese, por su clave). Con IGNORE_SSL_ERRORS a
+    secas cada petición daba error, se perdonaba y se reiniciaba; con muchas a la vez alguna llegaba
+    al tope de 32 (ERR_TOO_MANY_RETRIES) y la app se veía sin estilos. Tampoco usaba la caché."""
+    if not IS_WIN:
+        return
+    try:
+        import ssl
+        ruta = data_dir() / "ssl" / "cert.pem"
+        if not ruta.exists():                            # primera vez: se crea ya, antes que el servidor
+            import ssl_bootstrap
+            ssl_bootstrap.ensure_local_certificate()
+        pem = ruta.read_text(encoding="ascii")
+        arg = "--ignore-certificate-errors-spki-list=" + _huella_clave(ssl.PEM_cert_to_DER_cert(pem))
+        if not _navegador_libre(store, arg):
+            return
+        var = "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"
+        os.environ[var] = (os.environ.get(var, "") + " " + arg).strip()
+    except Exception:
+        pass                                             # queda IGNORE_SSL_ERRORS, como antes
+
+
+def start(carpeta: Path | None = None) -> None:
+    """carpeta: datos del navegador aparte (el instalador, que corre con la app todavía abierta)."""
     import webview
+    store = carpeta or data_dir() / "webview"
+    store.mkdir(parents=True, exist_ok=True)
+    if not carpeta:
+        _confiar_en_certificado_propio(store)
     # La app corre en https://localhost con certificado propio (ssl_bootstrap): se acepta
     # dentro de esta ventana. Los enlaces externos se abren en el navegador del sistema.
     webview.settings["IGNORE_SSL_ERRORS"] = True
     webview.settings["ALLOW_DOWNLOADS"] = True              # exportar Excel, respaldos, PDF
     webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = True
-    store = data_dir() / "webview"
-    store.mkdir(parents=True, exist_ok=True)
     webview.start(gui="edgechromium" if IS_WIN else None, debug=bool(os.environ.get("CP_UI_DEBUG")),
                   private_mode=False, storage_path=str(store),   # conserva sesion y ajustes
                   localization=_ES)

@@ -30,7 +30,7 @@ import time
 import asyncio
 import sys
 from pathlib import Path
-from pydantic import BaseModel, field_validator, model_validator
+from pydantic import BaseModel, ValidationError, field_validator, model_validator
 from datetime import datetime, timedelta, UTC
 from bson import ObjectId
 
@@ -318,6 +318,18 @@ def _write_data_atomic(text: str) -> None:
     tmp.replace(DATA_FILE)
 
 
+_tareas: set = set()
+
+
+def _en_segundo_plano(coro) -> asyncio.Task:
+    """Lanza una tarea sin esperarla, guardando una referencia: asyncio solo tiene referencias
+    débiles y Python podía descartarla a medias (p. ej. un guardado en disco)."""
+    t = asyncio.create_task(coro)
+    _tareas.add(t)
+    t.add_done_callback(_tareas.discard)
+    return t
+
+
 async def _save_embedded_data():
     """Guarda la base local. Solo actua en modo local (nunca escribe datos de la nube
     sobre el archivo local) y agrupa guardados seguidos."""
@@ -566,27 +578,27 @@ async def lifespan(app_instance: FastAPI):
         if _using_embedded:
             # en segundo plano: el servidor ya puede contestar mientras se guarda (y si no
             # cambio nada, ni siquiera se escribe el archivo)
-            asyncio.create_task(_save_embedded_data())
+            _en_segundo_plano(_save_embedded_data())
     except Exception as _theme_seed_err:
         logger.warning(f"No se pudo sembrar tema por defecto: {_theme_seed_err}")
 
     # ── Pull inicial de themes desde GitHub (best-effort, sin bloquear) ─────
-    asyncio.create_task(_pull_themes_from_github_safe())
+    _en_segundo_plano(_pull_themes_from_github_safe())
 
     # ── Check for updates in background ──────────────────────────────────────
     if not _EN_NUBE:   # en la nube no: avisos, recordatorios y copias diarias los hace la PC
-        asyncio.create_task(_check_for_updates())
+        _en_segundo_plano(_check_for_updates())
     # aviso de version nueva (notificacion + correo/Telegram/celular), una vez por version
     if not _EN_NUBE:
-        asyncio.create_task(_update_announce_loop())
+        _en_segundo_plano(_update_announce_loop())
 
     # ── Recordatorios con notificación emergente del sistema ─────────────────
     _rem_task = asyncio.create_task(_reminder_loop() if not _EN_NUBE else asyncio.sleep(0))
 
     # ── Copia de seguridad automática diaria (en la carpeta de datosackups) ─
     if not _EN_NUBE:
-        asyncio.create_task(_daily_auto_backup())
-        asyncio.create_task(_sync_loop())           # PC + nube a la vez
+        _en_segundo_plano(_daily_auto_backup())
+        _en_segundo_plano(_sync_loop())           # PC + nube a la vez
 
     # ── Sincronización con el programa Comprobantes (si está instalado) ─────
     _sync_task = None
@@ -956,7 +968,7 @@ async def create_reservation(reservation: ReservationCreate):
     doc["id"] = str(result.inserted_id)
     doc.pop("_id", None)
     if _using_embedded:
-        asyncio.create_task(_save_embedded_data())
+        _en_segundo_plano(_save_embedded_data())
     _avisar_comprobantes()
     return doc
 
@@ -1002,7 +1014,7 @@ async def update_reservation(reservation_id: str, reservation: ReservationUpdate
         raise HTTPException(status_code=404, detail="Reserva no encontrada")
     doc = await db.reservations.find_one({"_id": oid})
     if _using_embedded:
-        asyncio.create_task(_save_embedded_data())
+        _en_segundo_plano(_save_embedded_data())
     _avisar_comprobantes()
     return doc_to_dict(doc)
 
@@ -1019,7 +1031,7 @@ async def delete_reservation(reservation_id: str):
         raise HTTPException(status_code=404, detail="Reserva no encontrada")
     _borrar_imagenes_recibos(previa.get("receipt_images") or [])
     if _using_embedded:
-        asyncio.create_task(_save_embedded_data())
+        _en_segundo_plano(_save_embedded_data())
     _avisar_comprobantes()
     return {"message": "Reserva eliminada"}
 
@@ -1151,7 +1163,7 @@ async def upload_receipt(reservation_id: str, file: UploadFile = File(...)):
     if result.matched_count == 0:
         raise HTTPException(status_code=404, detail="Reserva no encontrada")
     if _using_embedded:
-        asyncio.create_task(_save_embedded_data())
+        _en_segundo_plano(_save_embedded_data())
     return {k: v for k, v in receipt.items() if k != "data"}
 
 
@@ -1175,7 +1187,7 @@ async def delete_receipt(reservation_id: str, receipt_id: str):
             await db.reservations.update_one(
                 {"_id": oid}, {"$addToSet": {"comprobante_sync.recibos_quitados": quitado["comprobante_pago_id"]}})
     if _using_embedded:
-        asyncio.create_task(_save_embedded_data())
+        _en_segundo_plano(_save_embedded_data())
     return {"message": "Comprobante eliminado"}
 
 
@@ -1230,7 +1242,7 @@ async def create_socio(socio: SocioCreate):
     doc["id"] = str(result.inserted_id)
     doc.pop("_id", None)
     if _using_embedded:
-        asyncio.create_task(_save_embedded_data())
+        _en_segundo_plano(_save_embedded_data())
     return doc
 
 
@@ -1264,7 +1276,7 @@ async def update_socio(socio_id: str, socio: SocioUpdate):
         raise HTTPException(status_code=404, detail="Socio no encontrado")
     doc = await db.socios.find_one({"_id": oid})
     if _using_embedded:
-        asyncio.create_task(_save_embedded_data())
+        _en_segundo_plano(_save_embedded_data())
     return doc_to_dict(doc)
 
 
@@ -1278,7 +1290,7 @@ async def delete_socio(socio_id: str):
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Socio no encontrado")
     if _using_embedded:
-        asyncio.create_task(_save_embedded_data())
+        _en_segundo_plano(_save_embedded_data())
     return {"message": "Socio eliminado"}
 
 
@@ -1298,7 +1310,7 @@ async def upload_socio_photo(socio_id: str, file: UploadFile = File(...)):
     if result.matched_count == 0:
         raise HTTPException(status_code=404, detail="Socio no encontrado")
     if _using_embedded:
-        asyncio.create_task(_save_embedded_data())
+        _en_segundo_plano(_save_embedded_data())
     return {"message": "Foto actualizada"}
 
 
@@ -1312,7 +1324,7 @@ async def delete_socio_photo(socio_id: str):
     if result.matched_count == 0:
         raise HTTPException(status_code=404, detail="Socio no encontrado")
     if _using_embedded:
-        asyncio.create_task(_save_embedded_data())
+        _en_segundo_plano(_save_embedded_data())
     return {"message": "Foto eliminada"}
 
 
@@ -1379,8 +1391,8 @@ async def update_app_settings(settings: NotificationSettingsModel):
     else:
         await db.app_settings.insert_one(update_doc)
     if _using_embedded:
-        asyncio.create_task(_save_embedded_data())
-    asyncio.create_task(_run_reminders())             # aplicar ya los nuevos ajustes de aviso
+        _en_segundo_plano(_save_embedded_data())
+    _en_segundo_plano(_run_reminders())             # aplicar ya los nuevos ajustes de aviso
     saved = await db.app_settings.find_one({}, {"_id": 0})
     if saved and saved.get("resend_api_key"):
         key = saved["resend_api_key"]
@@ -1598,7 +1610,7 @@ async def clear_all_data_endpoint():
     soc_result = await db.socios.delete_many({})
     await db.app_settings.delete_many({})
     if _using_embedded:
-        asyncio.create_task(_save_embedded_data())
+        _en_segundo_plano(_save_embedded_data())
     return {
         "ok": True,
         "deleted_reservations": res_result.deleted_count,
@@ -1630,7 +1642,7 @@ async def cleanup_data(action: str = "cancelled", months_old: int = 6):
     if action == "cancelled":
         result = await db.reservations.delete_many({"status": "Cancelado"})
         if _using_embedded:
-            asyncio.create_task(_save_embedded_data())
+            _en_segundo_plano(_save_embedded_data())
         return {"ok": True, "deleted": result.deleted_count, "message": f"{result.deleted_count} reservas canceladas eliminadas"}
 
     if action == "old_completed":
@@ -1641,7 +1653,7 @@ async def cleanup_data(action: str = "cancelled", months_old: int = 6):
         if ids_to_delete:
             result = await db.reservations.delete_many({"_id": {"$in": ids_to_delete}})
             if _using_embedded:
-                asyncio.create_task(_save_embedded_data())
+                _en_segundo_plano(_save_embedded_data())
             return {"ok": True, "deleted": result.deleted_count, "message": f"{result.deleted_count} reservas completadas antiguas eliminadas"}
         return {"ok": True, "deleted": 0, "message": "No hay reservas completadas antiguas para eliminar"}
 
@@ -2078,6 +2090,31 @@ async def optimize_database():
 
 # ─── Import / Export adicionales ──────────────────────────
 
+def _monto_csv(s: str) -> float:
+    """«1,500.50», «1.500,50», «Q 1500» o «1.500» (mil quinientos) → número."""
+    s = re.sub(r"[^\d.,-]", "", s or "")
+    if not re.search(r"\d", s):
+        return 0.0
+    ultimo = max(s.rfind(","), s.rfind("."))
+    # el último signo es el decimal si le siguen 1 o 2 cifras; con 3 son miles
+    if ultimo >= 0 and len(s) - ultimo - 1 in (1, 2):
+        entero, dec = s[:ultimo], s[ultimo + 1:]
+    else:
+        entero, dec = s, "0"
+    return float(re.sub(r"[.,]", "", entero or "0") + "." + dec)
+
+
+def _fecha_csv(s: str) -> str:
+    """AAAA-MM-DD, o día/mes/año como la escribe Excel en español."""
+    s = (s or "").strip().split(" ")[0].split("T")[0]
+    for f in ("%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y", "%d.%m.%Y", "%Y/%m/%d", "%d/%m/%y"):
+        try:
+            return datetime.strptime(s, f).strftime("%Y-%m-%d")
+        except ValueError:
+            continue
+    raise ValueError(f"fecha no válida «{s}» (usa AAAA-MM-DD o día/mes/año)" if s else "falta la fecha del evento")
+
+
 @api_router.post("/import/reservations")
 async def import_reservations_csv(file: UploadFile = File(...)):
     content = await file.read()
@@ -2085,12 +2122,14 @@ async def import_reservations_csv(file: UploadFile = File(...)):
         text = content.decode("utf-8-sig")
     except UnicodeDecodeError:
         text = content.decode("latin-1")
-    reader = csv.DictReader(io.StringIO(text))
+    cabecera = text.lstrip().split("\n", 1)[0]
+    separador = max(",;\t", key=cabecera.count)            # Excel en español separa con «;»
+    reader = csv.DictReader(io.StringIO(text, newline=""), delimiter=separador)
     FIELD_MAP = {
         "client_name":  ["client_name", "nombre", "cliente", "name"],
         "client_phone": ["client_phone", "telefono", "teléfono", "phone"],
         "client_email": ["client_email", "email", "correo"],
-        "event_type":   ["event_type", "tipo_evento", "tipo", "type"],
+        "event_type":   ["event_type", "tipo_evento", "tipo evento", "tipo de evento", "tipo", "type"],
         "event_date":   ["event_date", "fecha", "date", "fecha_evento"],
         "event_time":   ["event_time", "hora", "time"],
         "venue":        ["venue", "lugar", "location", "ubicacion"],
@@ -2114,30 +2153,27 @@ async def import_reservations_csv(file: UploadFile = File(...)):
 
     for i, row in enumerate(reader, start=2):
         try:
-            headers = list(row.keys())
-            def get(field):
+            headers = [h for h in row if h]
+
+            def get(field, headers=headers, row=row):
                 col = find_col(headers, FIELD_MAP.get(field, [field]))
-                return row.get(col, "").strip() if col else ""
+                return (row.get(col) or "").strip() if col else ""
             client_name = get("client_name")
             if not client_name:
                 errors.append(f"Fila {i}: nombre vacío — omitida")
                 continue
-
-            def to_float(s):
-                s = re.sub(r"[^\d.]", "", s)
-                return float(s) if s else 0.0
 
             doc = {
                 "client_name":   client_name,
                 "client_phone":  get("client_phone") or None,
                 "client_email":  get("client_email") or None,
                 "event_type":    get("event_type") or "Otro",
-                "event_date":    get("event_date") or "",
+                "event_date":    _fecha_csv(get("event_date")),
                 "event_time":    get("event_time") or None,
                 "venue":         get("venue") or None,
                 "guests_count":  int(get("guests_count")) if get("guests_count").isdigit() else None,
-                "total_amount":  to_float(get("total_amount") or "0"),
-                "advance_paid":  to_float(get("advance_paid") or "0"),
+                "total_amount":  _monto_csv(get("total_amount")),
+                "advance_paid":  _monto_csv(get("advance_paid")),
                 "status":        get("status") or "Pendiente",
                 "notes":         get("notes") or None,
                 "receipts":      [],
@@ -2146,18 +2182,22 @@ async def import_reservations_csv(file: UploadFile = File(...)):
                 "created_at":    now_str,
                 "imported_from_csv": True,
             }
+            ReservationCreate(**{k: doc[k] for k in ReservationCreate.model_fields if k in doc})   # mismas reglas que el formulario
             await db.reservations.insert_one(doc)
             imported += 1
+        except ValidationError as e:
+            errors.append(f"Fila {i}: " + "; ".join(x["msg"].removeprefix("Value error, ") for x in e.errors()))
         except Exception as e:
-            errors.append(f"Fila {i}: {str(e)}")
+            errors.append(f"Fila {i}: {e}")
 
     if _using_embedded:
-        asyncio.create_task(_save_embedded_data())
+        _en_segundo_plano(_save_embedded_data())
     return {
         "ok": True,
         "imported": imported,
         "errors": errors[:10],
-        "message": f"{imported} reservas importadas correctamente" + (f" ({len(errors)} errores)" if errors else ""),
+        "message": f"{imported} reservas importadas correctamente"
+                   + (f". {len(errors)} filas no se importaron. {errors[0]}" if errors else ""),
     }
 
 
@@ -2397,6 +2437,16 @@ def _managed_asset_ok(name: str) -> bool:
 _managed_ssl_ctx = actualizador.contexto_ssl
 
 
+def _leer_url(peticion, espera: int) -> bytes:
+    import urllib.request
+    with urllib.request.urlopen(peticion, timeout=espera) as resp:
+        return resp.read()
+
+
+def _bajar_a(peticion, destino: Path, espera: int) -> None:
+    destino.write_bytes(_leer_url(peticion, espera))
+
+
 def _light_asset(version: str) -> str:
     """Nombre del paquete ligero que sirve para este equipo ("" si no aplica: Mac o motor viejo)."""
     id_motor = actualizador.motor(ROOT_DIR) if sys.platform == "win32" else ""
@@ -2558,7 +2608,7 @@ async def _announce_update_once() -> dict:
                                       subject="Nueva versión de Cinema Reservas: %s" % v, icon="✨"))
     await db.app_settings.update_one({}, {"$set": {"update_notified_version": v}}, upsert=True)
     if _using_embedded:
-        asyncio.create_task(_save_embedded_data())
+        _en_segundo_plano(_save_embedded_data())
     logger.info("Aviso de actualizacion %s enviado: %s" % (v, out))
     return out
 
@@ -3248,8 +3298,8 @@ async def create_saved_theme(payload: dict = Body(...)):
     }
     result = await db.saved_themes.insert_one(doc)
     if _using_embedded:
-        asyncio.create_task(_save_embedded_data())
-    asyncio.create_task(_write_themes_local_json_desktop())
+        _en_segundo_plano(_save_embedded_data())
+    _en_segundo_plano(_write_themes_local_json_desktop())
     return {"id": str(result.inserted_id), "name": name, "created_at": doc["created_at"]}
 
 
@@ -3263,7 +3313,7 @@ async def delete_saved_theme(theme_id: str):
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Tema no encontrado")
     if _using_embedded:
-        asyncio.create_task(_save_embedded_data())
+        _en_segundo_plano(_save_embedded_data())
     return {"message": "Tema eliminado"}
 
 
@@ -3286,7 +3336,7 @@ async def update_saved_theme(theme_id: str, payload: dict = Body(...)):
         raise HTTPException(status_code=404, detail="Tema no encontrado")
     doc = await db.saved_themes.find_one({"_id": oid})
     if _using_embedded:
-        asyncio.create_task(_save_embedded_data())
+        _en_segundo_plano(_save_embedded_data())
     return {
         "id": str(doc["_id"]),
         "name": doc.get("name", ""),
@@ -3315,7 +3365,7 @@ async def set_default_theme(theme_id: str):
         upsert=True,
     )
     if _using_embedded:
-        asyncio.create_task(_save_embedded_data())
+        _en_segundo_plano(_save_embedded_data())
     return {"success": True, "default_theme_id": str(oid), "name": doc.get("name", "")}
 
 
@@ -3431,7 +3481,7 @@ async def set_app_password_endpoint(payload: dict = Body(...)):
                     f"{_REMOTE_MIN_PASSWORD} caracteres")
     _remote_reset_sessions()
     if _using_embedded:
-        asyncio.create_task(_save_embedded_data())
+        _en_segundo_plano(_save_embedded_data())
     return {"message": msg}
 
 
@@ -3460,7 +3510,7 @@ async def _attempt_failed(cfg: dict, base_msg: str):
                "security_config.locked_until": (datetime.now(UTC) + timedelta(seconds=lock_s)).isoformat()}
     await db.app_settings.update_one({}, {"$set": upd}, upsert=True)
     if _using_embedded:
-        asyncio.create_task(_save_embedded_data())
+        _en_segundo_plano(_save_embedded_data())
     if failed >= max_att:
         raise HTTPException(status_code=429, detail=f"Demasiados intentos fallidos. Espera {lock_s} segundos.")
     left = max_att - failed
@@ -3472,7 +3522,7 @@ async def _attempts_reset(cfg: dict):
         await db.app_settings.update_one({}, {"$set": {"security_config.failed_attempts": 0,
                                                        "security_config.locked_until": ""}})
         if _using_embedded:
-            asyncio.create_task(_save_embedded_data())
+            _en_segundo_plano(_save_embedded_data())
 
 
 @api_router.post("/security/verify")
@@ -3530,7 +3580,7 @@ async def remove_app_password_endpoint(payload: dict = Body(...)):
     await asyncio.to_thread(_stop_tunnel)
     _remote_reset_sessions()
     if _using_embedded:
-        asyncio.create_task(_save_embedded_data())
+        _en_segundo_plano(_save_embedded_data())
     return {"message": "Contraseña eliminada"}
 
 
@@ -3539,7 +3589,7 @@ async def set_page_protection_endpoint(payload: dict = Body(...)):
     enabled = bool(payload.get("enabled"))
     await db.app_settings.update_one({}, {"$set": {"page_protection_enabled": enabled}}, upsert=True)
     if _using_embedded:
-        asyncio.create_task(_save_embedded_data())
+        _en_segundo_plano(_save_embedded_data())
     return {"enabled": enabled}
 
 
@@ -4449,11 +4499,9 @@ async def apply_update_and_restart(payload: dict = Body(default={})):
 
     if _update_server_url:
         # Descarga vía HTTP
-        import urllib.request
         dl_url = f"{_update_server_url}/api/updates/download"
         try:
-            with urllib.request.urlopen(dl_url, timeout=60) as resp:
-                zip_path.write_bytes(resp.read())
+            await asyncio.to_thread(_bajar_a, dl_url, zip_path, 60)
         except Exception as e:
             raise HTTPException(status_code=502, detail=f"Descarga falló: {e}")
     else:
@@ -4753,7 +4801,7 @@ async def get_update_history_local():
             github_records = _gh_hist_cache["data"] or []
         else:
             if not _gh_hist_cache["loading"]:
-                asyncio.create_task(_fetch_gh_tag_records_local(owner, repo, token))
+                _en_segundo_plano(_fetch_gh_tag_records_local(owner, repo, token))
             github_records = _gh_hist_cache["data"] or []
         seen_versions = {r["version"] for r in local_records}
         for gr in github_records:
@@ -4906,7 +4954,7 @@ async def save_github_config(payload: dict = Body(...)):
         update["github_config.token"] = ""
     await db.app_settings.update_one({}, {"$set": update}, upsert=True)
     if _using_embedded:
-        asyncio.create_task(_save_embedded_data())
+        _en_segundo_plano(_save_embedded_data())
     return {"success": True, "repo_url": repo_url, "branch": branch}
 
 
@@ -4947,7 +4995,7 @@ async def check_github_updates(refresh: bool = False):
 
     # Ejecutar en paralelo el fetch de commits y version.txt para responder rápido
     async def _fetch_commits():
-        async with httpx.AsyncClient(timeout=6) as http:
+        async with httpx.AsyncClient(timeout=6, follow_redirects=True) as http:
             return await http.get(
                 f"https://api.github.com/repos/{owner}/{repo}/commits",
                 headers=headers, params={"sha": branch, "per_page": 10},
@@ -5007,7 +5055,7 @@ async def check_github_updates(refresh: bool = False):
         set_fields["github_config.last_commit_sha"] = remote_sha
     await db.app_settings.update_one({}, {"$set": set_fields}, upsert=True)
     if _using_embedded:
-        asyncio.create_task(_save_embedded_data())
+        _en_segundo_plano(_save_embedded_data())
 
     return {
         "has_updates": has_updates,
@@ -5089,8 +5137,7 @@ async def apply_github_update(payload: dict = Body(default={})):
 
         tar_path = tmp_dir / "repo.tar.gz"
         try:
-            with urllib.request.urlopen(req, timeout=90) as resp:
-                tar_path.write_bytes(resp.read())
+            await asyncio.to_thread(_bajar_a, req, tar_path, 90)
         except Exception as e:
             raise HTTPException(status_code=502, detail=f"Descarga desde GitHub falló: {e}")
 
@@ -5242,8 +5289,7 @@ async def github_connect(payload: dict = Body(...)):
                 "User-Agent": "cinema-productions",
             },
         )
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            user_data = _json.loads(resp.read().decode())
+        user_data = _json.loads((await asyncio.to_thread(_leer_url, req, 10)).decode())
     except urllib.error.HTTPError as e:
         detail = "Token inválido o expirado" if e.code == 401 else f"GitHub API error: {e.code}"
         raise HTTPException(status_code=400, detail=detail)
@@ -5266,7 +5312,7 @@ async def github_connect(payload: dict = Body(...)):
         upsert=True,
     )
     if _using_embedded:
-        asyncio.create_task(_save_embedded_data())
+        _en_segundo_plano(_save_embedded_data())
 
     return {
         "success": True,
@@ -5291,7 +5337,7 @@ async def github_disconnect():
         upsert=True,
     )
     if _using_embedded:
-        asyncio.create_task(_save_embedded_data())
+        _en_segundo_plano(_save_embedded_data())
     return {"success": True}
 
 
@@ -5539,7 +5585,7 @@ async def github_push_all(payload: dict = Body(default={})):
     _desktop_push_state["error"] = None
     _set_desktop_push(progress=1, message="En cola…", status="running", step=0,
                       detail="Preparando push desde la app de escritorio")
-    asyncio.create_task(_do_desktop_push(payload))
+    _en_segundo_plano(_do_desktop_push(payload))
     return {"status": "started",
             "message": "Push iniciado. Sigue el progreso en /github/push-status."}
 
@@ -5587,7 +5633,7 @@ async def upsert_meta(meta: MetaUpsert):
         upsert=True,
     )
     if _using_embedded:
-        asyncio.create_task(_save_embedded_data())
+        _en_segundo_plano(_save_embedded_data())
     return {"ok": True, **payload}
 
 
@@ -5595,7 +5641,7 @@ async def upsert_meta(meta: MetaUpsert):
 async def delete_meta(year: int, type: str, month: int | None = None):
     await db.metas.delete_one({"year": year, "type": type, "month": month})
     if _using_embedded:
-        asyncio.create_task(_save_embedded_data())
+        _en_segundo_plano(_save_embedded_data())
     return {"ok": True}
 
 
@@ -5708,7 +5754,7 @@ async def save_ai_context(payload: dict = Body(...)):
         {}, {"$set": {"ai_context": {"content": content,
                                      "updated_at": datetime.now(UTC).isoformat()}}}, upsert=True)
     if _using_embedded:
-        asyncio.create_task(_save_embedded_data())
+        _en_segundo_plano(_save_embedded_data())
     return {"success": True, "updated_at": datetime.now(UTC).isoformat()}
 
 
@@ -5718,7 +5764,7 @@ async def reset_ai_context():
         {}, {"$set": {"ai_context": {"content": _DEFAULT_AI_CONTEXT,
                                      "updated_at": datetime.now(UTC).isoformat()}}}, upsert=True)
     if _using_embedded:
-        asyncio.create_task(_save_embedded_data())
+        _en_segundo_plano(_save_embedded_data())
     return {"success": True, "content": _DEFAULT_AI_CONTEXT}
 
 
@@ -5745,7 +5791,7 @@ async def set_advanced_security_config(payload: dict = Body(...)):
     if update:
         await db.app_settings.update_one({}, {"$set": update}, upsert=True)
         if _using_embedded:
-            asyncio.create_task(_save_embedded_data())
+            _en_segundo_plano(_save_embedded_data())
     return {"success": True, "updated_keys": list(update.keys())}
 
 
@@ -5780,7 +5826,7 @@ async def set_zip_password(payload: dict = Body(...)):
         upsert=True,
     )
     if _using_embedded:
-        asyncio.create_task(_save_embedded_data())
+        _en_segundo_plano(_save_embedded_data())
     return {"success": True, "password": new_pwd}
 
 
@@ -5793,7 +5839,7 @@ async def reset_zip_password():
         upsert=True,
     )
     if _using_embedded:
-        asyncio.create_task(_save_embedded_data())
+        _en_segundo_plano(_save_embedded_data())
     return {"success": True, "password": DEFAULT_ZIP_PASSWORD_STANDALONE}
 
 
@@ -6111,7 +6157,7 @@ async def _run_reminders() -> dict:
         if ok_items:
             await db.reminder_log.delete_many({"event_date": {"$lt": (now.date() - timedelta(days=1)).isoformat()}})
             if _using_embedded:
-                asyncio.create_task(_save_embedded_data())
+                _en_segundo_plano(_save_embedded_data())
         return {"sent": len(ok_items), "due": len(pending)}
 
 
@@ -6153,7 +6199,7 @@ async def _sync_windows_schedule(upcoming: list, settings: dict) -> None:
         await db.reminder_sched.insert_many([{"key": it["key"], "at": it["at"].strftime("%Y-%m-%dT%H:%M")}
                                              for it in items])
     if _using_embedded:
-        asyncio.create_task(_save_embedded_data())
+        _en_segundo_plano(_save_embedded_data())
 
 
 async def _reminder_loop():
@@ -6732,7 +6778,7 @@ async def run_diagnostic():
             f"{free_mb} MB libres",
             severity="warning",
         )
-    except Exception as e:
+    except Exception:
         add("disk_space", "Espacio libre en disco", True, "N/A")
 
     # Score global
@@ -6789,7 +6835,8 @@ async def diagnostic_fix(payload: dict = Body(...)):
         out = ""
         for cmd in attempts:
             try:
-                r = subprocess.run(cmd, cwd=str(ROOT_DIR), capture_output=True, text=True, timeout=300)
+                r = await asyncio.to_thread(subprocess.run, cmd, cwd=str(ROOT_DIR), capture_output=True,
+                                            text=True, timeout=300)
                 out = ((r.stdout or "") + (r.stderr or ""))[-600:]
                 if r.returncode == 0:
                     break
@@ -7483,7 +7530,7 @@ async def set_storage_modes(payload: dict = Body(...)):
             # la primera sincronización puede tardar (sube todo): se hace en segundo plano
             # para que la pantalla no se quede esperando; la tarjeta muestra «Sincronizando…»
             _sync["status"] = "syncing"
-            asyncio.create_task(_sync_once())
+            _en_segundo_plano(_sync_once())
             msg = ("Conectado: tus datos se guardan en esta PC y en la nube. "
                    "La primera sincronización sigue en segundo plano.")
         else:
@@ -7508,7 +7555,7 @@ async def set_storage_modes(payload: dict = Body(...)):
         _sync_save_cfg({"enabled": False, "url": url})
         msg = "Listo: tus datos se guardan solo en la nube (la PC necesita internet)."
     if _using_embedded:
-        asyncio.create_task(_save_embedded_data())
+        _en_segundo_plano(_save_embedded_data())
     return {"ok": True, "message": msg, **(await storage_modes())}
 
 
@@ -7580,7 +7627,7 @@ def _remote_reset_sessions():
     """Cierra todas las sesiones del celular (al cambiar o quitar la contraseña)."""
     _remote_sessions.clear()
     _sec_cache["t"] = -99.0
-    asyncio.create_task(_db_sessions_clear())
+    _en_segundo_plano(_db_sessions_clear())
 
 
 async def _db_sessions_clear():
@@ -8040,11 +8087,11 @@ async def remote_enable(request: Request, payload: dict = Body(...)):
                 "caracteres. Cámbiala en Ajustes › Seguridad y vuelve a intentarlo."))
     await db.app_settings.update_one({}, {"$set": {"remote_access_enabled": enabled}}, upsert=True)
     if _using_embedded:
-        asyncio.create_task(_save_embedded_data())
+        _en_segundo_plano(_save_embedded_data())
     _sec_cache["t"] = -99.0
     if enabled:
         _remote_state.update(fails=0, next_try=0)
-        asyncio.create_task(_start_tunnel())
+        _en_segundo_plano(_start_tunnel())
     else:
         await asyncio.to_thread(_stop_tunnel)
         _remote_reset_sessions()
@@ -8055,7 +8102,7 @@ async def remote_enable(request: Request, payload: dict = Body(...)):
 async def remote_set_notify(payload: dict = Body(...)):
     await db.app_settings.update_one({}, {"$set": {"remote_notify": bool(payload.get("notify"))}}, upsert=True)
     if _using_embedded:
-        asyncio.create_task(_save_embedded_data())
+        _en_segundo_plano(_save_embedded_data())
     return {"ok": True}
 
 
@@ -8090,7 +8137,7 @@ async def remote_logout_all():
 async def remote_restart():
     """Pide una dirección nueva (la anterior deja de funcionar)."""
     await asyncio.to_thread(_stop_tunnel)
-    asyncio.create_task(_start_tunnel())
+    _en_segundo_plano(_start_tunnel())
     return {"ok": True}
 
 
@@ -8101,9 +8148,11 @@ _atexit_remote.register(_stop_tunnel)
 # ─── App config ───────────────────────────────────────────
 
 app.include_router(api_router)
+# Solo páginas de esta misma PC (la app y las pantallas de desarrollo). Antes era "*": cualquier
+# página web abierta en el navegador podía leer las reservas o borrarlas mientras la app corría.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origin_regex=r"https?://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -8116,7 +8165,7 @@ async def _save_local_after_changes(request, call_next):
     response = await call_next(request)
     if (_using_embedded and request.method in ("POST", "PUT", "PATCH", "DELETE")
             and request.url.path.startswith("/api/") and response.status_code < 400):
-        asyncio.create_task(_save_embedded_data())
+        _en_segundo_plano(_save_embedded_data())
         if not request.url.path.startswith(("/api/storage/", "/api/remote/")):
             _sync_kick()                    # PC + nube: sube el cambio en unos segundos
     return response
@@ -8176,6 +8225,26 @@ async def _only_local_origin_for_updates(request, call_next):
                 client not in ("127.0.0.1", "::1", "localhost", "testclient"):
             return JSONResponse({"detail": "Las actualizaciones solo se instalan desde la propia app."},
                                 status_code=403)
+    return await call_next(request)
+
+
+@app.middleware("http")
+async def _solo_paginas_propias(request, call_next):
+    """Rechaza lo que pida otra página web. Los programas (Comprobantes, el lanzador) no mandan
+    «Origin» y siguen igual; el celular y otra PC usan la misma dirección que los sirve."""
+    if request.url.path.startswith("/api/"):
+        from urllib.parse import urlparse
+        origen, host = request.headers.get("origin"), (request.headers.get("host") or "").lower()
+        ajeno = request.headers.get("sec-fetch-site") == "cross-site" and request.headers.get("sec-fetch-mode") != "navigate"
+        if origen:
+            o = urlparse(origen)
+            ajeno = (o.netloc.lower() != host and (o.hostname or "") not in ("localhost", "127.0.0.1", "::1"))
+        # «DNS rebinding»: una página ajena que finge ser esta PC con su propio nombre
+        cliente = request.client.host if request.client else ""
+        if not _EN_NUBE and cliente in _LOOPBACK and not any(h in request.headers for h in _PROXY_HEADERS):
+            ajeno = ajeno or not _is_local_request(request)
+        if ajeno:
+            return JSONResponse({"detail": "Origen no permitido."}, status_code=403)
     return await call_next(request)
 
 # ─── Serve React build (SPA) ─────────────────────────────

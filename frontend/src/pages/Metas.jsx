@@ -170,7 +170,7 @@ const motionOff = () =>
   document.documentElement.dataset.animations === "false" ||
   (typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
 
-function useCountUp(target, duration = 900) {
+function useCountUp(target, duration = 450) {
   const [val, setVal] = useState(target || 0);
   const raf = useRef();
   const prev = useRef(target || 0);
@@ -1690,7 +1690,7 @@ export default function Metas() {
             <div className="flex-1 min-w-0">
               <p className="text-xs font-black text-slate-500 uppercase tracking-widest mb-1">Gastos totales · {year}</p>
               <p className="text-5xl font-black text-slate-900 tracking-tight leading-none" style={{ fontFamily: "Cabinet Grotesk, sans-serif" }} data-testid="annual-actual">
-                <CountUp value={annualActual} duration={1100} render={formatCurrency} />
+                <CountUp value={annualActual} duration={500} render={formatCurrency} />
               </p>
               <p className="text-xs text-slate-500 font-medium mt-2">
                 En este apartado solo se registra el proceso mensual. Los gastos no requieren meta.
@@ -1745,7 +1745,7 @@ export default function Metas() {
                   lo de al lado no salte de línea mientras anima */}
               <p className="text-5xl font-black text-slate-900 tracking-tight leading-none tabular-nums inline-grid" style={{ fontFamily: "Cabinet Grotesk, sans-serif" }} data-testid="annual-actual">
                 <span className="invisible col-start-1 row-start-1" aria-hidden="true">{formatCurrency(data?.annual_actual || 0)}</span>
-                <span className="col-start-1 row-start-1"><CountUp value={annualActual} duration={1100} render={formatCurrency} /></span>
+                <span className="col-start-1 row-start-1"><CountUp value={annualActual} duration={500} render={formatCurrency} /></span>
               </p>
               <div className="flex items-center gap-1">
                 <span className="text-slate-400 text-sm font-bold">/</span>
@@ -1869,7 +1869,7 @@ export default function Metas() {
               <circle cx="50" cy="50" r="42" fill="none" stroke="rgba(148,163,184,0.2)" strokeWidth="8" />
               {/* el anillo avanza con el mismo contador que el % (antes framer reiniciaba una
                   animación de 1.5 s en cada frame del contador) */}
-              <CountUp value={annualPct} duration={1100} render={(v) => (
+              <CountUp value={annualPct} duration={500} render={(v) => (
                 <circle
                   cx="50" cy="50" r="42" fill="none"
                   stroke="url(#gradMeta)" strokeWidth="8" strokeLinecap="round"
@@ -1886,7 +1886,7 @@ export default function Metas() {
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center">
               <p className="text-3xl font-black text-slate-900 tracking-tight leading-none" style={{ fontFamily: "Cabinet Grotesk, sans-serif" }} data-testid="annual-percent">
-                <CountUp value={annualPct} duration={1100} render={(v) => Math.round(v)} />%
+                <CountUp value={annualPct} duration={500} render={(v) => Math.round(v)} />%
               </p>
               <p className="text-[10px] text-slate-500 font-bold uppercase tracking-wider mt-1">del sueño</p>
             </div>

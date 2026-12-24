@@ -250,6 +250,12 @@ export const getPendingNotifications = () => api.get("/notifications/pending").t
 export const getBackupHistory = () => api.get("/backup/history").then(r => r.data);
 export const createServerBackup = () => api.post("/backup/create").then(r => r.data);
 export const deleteBackupFile = (filename) => api.delete(`/backup/${filename}`).then(r => r.data);
+export const exportReservationsXlsx = () => api.get("/export/reservations/xlsx", { responseType: "blob" }).then(r => r.data);
+export const importReservationsCsv = (file) => {
+  const form = new FormData();
+  form.append("file", file);
+  return api.post("/import/reservations", form).then(r => r.data);
+};
 export const downloadBackupUrl = () => `${BASE}/backup/download`;
 export const downloadBackupFileUrl = (filename) => `${BASE}/backup/${encodeURIComponent(filename)}/download`;
 export const restoreBackup = (file) => {

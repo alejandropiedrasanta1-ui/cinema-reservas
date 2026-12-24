@@ -275,7 +275,7 @@ export default function MonthlyEventsBanner({
                 }}
                 data-testid="banner-month-count"
               >
-                <CountUp value={monthCount} duration={1000} />
+                <CountUp value={monthCount} duration={500} />
               </p>
               <span className="absolute -right-4 -top-2">
                 <Sparkles size={22} className="text-pink-300" />

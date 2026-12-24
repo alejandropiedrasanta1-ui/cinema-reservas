@@ -15,17 +15,32 @@
         <link rel="preconnect" href="https://cdn.fontshare.com" crossorigin />
         <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=cabinet-grotesk@400,500,600,700,800,900&f[]=satoshi@400,500,600,700&display=swap" media="print" onload="this.media='all'" />
         <noscript><link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=cabinet-grotesk@400,500,600,700,800,900&f[]=satoshi@400,500,600,700&display=swap" /></noscript>
+        <!-- Si la hoja de estilos no llega, se pide otra vez: sin ella la app no se puede usar -->
+        <script>
+            addEventListener("error", function (e) {
+                var l = e.target;
+                if (!l || l.tagName !== "LINK" || l.rel !== "stylesheet" || l.href.indexOf(location.origin) !== 0) return;
+                var n = +(l.dataset.intento || 0) + 1;
+                if (n > 5) return;
+                var c = document.createElement("link");
+                c.rel = "stylesheet"; c.dataset.intento = n;
+                c.href = l.href.split("?")[0] + "?intento=" + n;
+                setTimeout(function () { l.replaceWith(c); }, 60 * n);
+            }, true);
+        </script>
         <title>Cinema Productions | Gestión de Eventos</title>
         <link rel="icon" type="image/x-icon" href="/favicon.ico" />
         <link rel="apple-touch-icon" href="/logo.png" />
         <script>window.addEventListener("error",function(e){if(e.error instanceof DOMException&&e.error.name==="DataCloneError"&&e.message&&e.message.includes("PerformanceServerTiming")){e.stopImmediatePropagation();e.preventDefault()}},true);</script>
-      <script type="module" crossorigin src="/assets/index-2BAI3vP0.js"></script>
+      <script type="module" crossorigin src="/assets/index-Dra2CYNb.js"></script>
       <link rel="modulepreload" crossorigin href="/assets/rolldown-runtime-BLXQ4ufn.js">
-      <link rel="modulepreload" crossorigin href="/assets/vendor-icons-CQPNUFTB.js">
-      <link rel="modulepreload" crossorigin href="/assets/vendor-motion-DMF0iUG9.js">
-      <link rel="modulepreload" crossorigin href="/assets/vendor-radix-Bf1DY7_D.js">
-      <link rel="modulepreload" crossorigin href="/assets/vendor-react-C-l6fRHA.js">
+      <link rel="modulepreload" crossorigin href="/assets/vendor-icons-DZIAftn4.js">
+      <link rel="modulepreload" crossorigin href="/assets/vendor-motion-D11vEK85.js">
+      <link rel="modulepreload" crossorigin href="/assets/vendor-radix-BTChd0qU.js">
+      <link rel="modulepreload" crossorigin href="/assets/vendor-react-DIo1npky.js">
       <link rel="modulepreload" crossorigin href="/assets/vendor-misc-DBZ6iGkW.js">
+      <link rel="modulepreload" crossorigin href="/assets/preload-helper-D3w1SgxO.js">
+      <link rel="modulepreload" crossorigin href="/assets/api-INwxBwdT.js">
       <link rel="modulepreload" crossorigin href="/assets/utils-BwnMrWFT.js">
       <link rel="stylesheet" crossorigin href="/assets/index-DNYghX9z.css">
     </head>

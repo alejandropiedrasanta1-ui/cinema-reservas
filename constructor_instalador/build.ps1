@@ -115,7 +115,7 @@ from pathlib import Path
 here, srv, embed = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
 h = hashlib.sha256()
 def suma(n, b): h.update(n.encode() + b"\0" + hashlib.sha256(b).digest())
-for f in ("launcher.py", "web_launcher.py", "webui.py", "license_ui.py", "ui_common.py", "instalacion.py",
+for f in ("launcher.py", "launcher_qt.py", "puerto.py", "web_launcher.py", "webui.py", "license_ui.py", "ui_common.py", "instalacion.py",
           "ui_web/index.html", "ui_web/app.css"):
     suma(f, (here / f).read_bytes().replace(b"\r\n", b"\n"))
 for f in ("requirements.txt", "license_core.py"):

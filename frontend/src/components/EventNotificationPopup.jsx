@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, CalendarDays, Bell, Sparkles, ArrowRight, Clock } from "lucide-react";
@@ -9,16 +9,23 @@ import { getEventConfig, getEventTypeName } from "@/lib/eventConfig";
  * Shows for the current session only (dismissable + sessionStorage flag).
  */
 export default function EventNotificationPopup({
-  events = [],
+  events: monthEvents = [],
   monthName = "",
   language = "es",
   onClose,
   onView,
 }) {
   const [open, setOpen] = useState(false);
+  // Solo los que faltan: los que ya pasaron este mes salían como «HOY»
+  const events = useMemo(() => {
+    const d = new Date();
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    return (monthEvents || []).filter((e) => (e.event_date || "") >= today)
+      .sort((a, b) => a.event_date.localeCompare(b.event_date));
+  }, [monthEvents]);
 
   useEffect(() => {
-    if (!events || events.length === 0) return;
+    if (events.length === 0) return;
     const key = `evt-popup-${new Date().getFullYear()}-${new Date().getMonth()}`;
     if (sessionStorage.getItem(key)) return;
     const t = setTimeout(() => setOpen(true), 550);

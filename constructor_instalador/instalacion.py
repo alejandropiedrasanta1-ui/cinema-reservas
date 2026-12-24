@@ -233,7 +233,7 @@ def probar(python: Path, app: Path) -> str:
               "mongomock_motor,resend,pyzipper,multipart,dotenv,license_core,ssl_bootstrap,app;"
               "from pathlib import Path;"
               "assert Path(app.__file__).parent==Path(sys.argv[1]),app.__file__;"
-              "assert len(app.app.routes)>100,'faltan funciones';"
+              "assert len(app.app.openapi()['paths'])>100,'faltan funciones';"
               "assert (Path(sys.argv[1])/'build'/'index.html').exists(),'faltan las pantallas'")
     entorno = {**os.environ, "MONGO_URL": "embedded", "CP_NO_BROWSER": "1", "PYTHONDONTWRITEBYTECODE": "1"}
     try:
@@ -261,6 +261,8 @@ def copia_de_datos(app: Path) -> str:
         return ""
     copia = datos.with_name("cinema_data.copia-%s.json" % time.strftime("%Y%m%d-%H%M%S"))
     shutil.copy2(datos, copia)
+    for vieja in sorted(datos.parent.glob("cinema_data.copia-*.json"))[:-5]:
+        vieja.unlink(missing_ok=True)
     return copia.name
 
 
@@ -303,19 +305,19 @@ def aplicar_ligera(raiz: Path, zip_: Path, sha: str, version: str, paso, registr
         if hashlib.file_digest(f, "sha256").hexdigest() != sha:
             raise ValueError("la descarga está dañada")
     shutil.rmtree(prep, ignore_errors=True)
-    entradas = extraer(zip_, prep / "app", lambda f: paso(10 + 15 * f, "Preparando la versión nueva…"))
-    log("Extraído: " + ", ".join(entradas))
-    paso(28, "Probando la versión nueva…")
-    if error := probar(raiz / "python" / "python.exe", prep / "app"):
-        raise RuntimeError("la versión nueva no pasó la prueba: " + error)
-    log("Prueba correcta")
-    paso(45, "Guardando tus datos…")
-    if not cerrar_app(raiz, log):
-        raise RuntimeError("no se pudo cerrar la app abierta")
-    if copia := copia_de_datos(app):
-        log("Copia de tus datos: " + copia)
-    paso(55, "Cambiando a la versión nueva…")
     try:
+        entradas = extraer(zip_, prep / "app", lambda f: paso(10 + 15 * f, "Preparando la versión nueva…"))
+        log("Extraído: " + ", ".join(entradas))
+        paso(28, "Probando la versión nueva…")
+        if error := probar(raiz / "python" / "python.exe", prep / "app"):
+            raise RuntimeError("la versión nueva no pasó la prueba: " + error)
+        log("Prueba correcta")
+        paso(45, "Guardando tus datos…")
+        if not cerrar_app(raiz, log):
+            raise RuntimeError("no se pudo cerrar la app abierta")
+        if copia := copia_de_datos(app):
+            log("Copia de tus datos: " + copia)
+        paso(55, "Cambiando a la versión nueva…")
         for n in entradas:
             if n not in DATOS or not (app / n).exists():
                 cambio.poner(prep / "app" / n, "app/" + n)

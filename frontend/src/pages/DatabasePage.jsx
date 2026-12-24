@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useRef, memo } from "react";
 import BackupsSimple from "@/components/BackupsSimple";
 import StorageModes from "@/components/StorageModes";
+import ExportCard from "@/components/ExportCard";
 import DatabaseBanner from "@/components/DatabaseBanner";
 import ComprobantesCard from "@/components/ComprobantesCard";
 import { createPortal } from "react-dom";
@@ -1283,7 +1284,8 @@ export default function DatabasePage() {
           </motion.div>
         )}
         {!advancedMode && showMoreSimple && (
-          <motion.div variants={fadeUp} initial="hidden" animate="show">
+          <motion.div variants={fadeUp} initial="hidden" animate="show" className="space-y-6">
+            <ExportCard onImported={loadDbStats} />
             <BackupsSimple onShowAdvanced={() => {
               // «Conectar la nube»: ahora se hace con la tarjeta «En la nube» de arriba
               document.querySelector('[data-testid="storage-card-cloud"]')

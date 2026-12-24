@@ -77,7 +77,7 @@ encendida con la app abierta. Cambia cada vez que reinicias la app.
 > Root Directory `app_servidor` · Build `pip install -r requirements.txt` ·
 > Start `uvicorn app:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips="*"` ·
 > Instance type **Free** · Variables: `MONGO_URL` (tu dirección de Atlas), `CR_NUBE` = `1`,
-> `PYTHON_VERSION` = `3.14.11`.
+> `PYTHON_VERSION` = `3.12.10`.
 
 ## 4. En el celular
 

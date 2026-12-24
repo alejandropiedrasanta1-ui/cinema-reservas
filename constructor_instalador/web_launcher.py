@@ -28,6 +28,7 @@ class LauncherApi:
         self._busy = False
         self._started = False
         self._app_open = False
+        self._una = False
 
     def init(self):
         return {"view": self._view, "version": self._h.version(), "reason": self._reason,
@@ -47,7 +48,7 @@ class LauncherApi:
         webui.copy_text(str(text))
 
     def start(self):
-        if self._busy:
+        if self._busy or (self._una and self._app_open):
             return
         self._busy = True
         self._started = True
@@ -65,6 +66,8 @@ class LauncherApi:
 
         def done():
             self._busy = False
+            if self._una:                    # la ventana ya es la de la app
+                return
             w.push(done=True)
             threading.Timer(0.9, w.close).start()
 
@@ -74,7 +77,10 @@ class LauncherApi:
 
         def open_app(url):
             self._app_open = True
-            webui.app_window(url, on_closed=self._h.stop_server)
+            if self._una:
+                w.ir(url)
+            else:
+                webui.app_window(url, on_closed=self._h.stop_server)
 
         ui = SimpleNamespace(status=lambda pct, title, detail: w.push(pct=pct, title=title, detail=detail),
                              failed=failed, done=done, open=open_app)
@@ -94,11 +100,18 @@ class LauncherApi:
         self._win.close()
 
 
-def run(view: str, reason: str = "", **hooks) -> int:
-    """Muestra licencia / arranque / desinstalar y, si arranca, la ventana de la app."""
+def run(view: str, reason: str = "", una_ventana: bool = False, **hooks) -> int:
+    """Muestra licencia / arranque / desinstalar y, si arranca, la ventana de la app.
+    una_ventana (Windows): la propia ventana de la app muestra el arranque y pasa a la app;
+    crear una segunda ventana web costaba cerca de medio segundo en cada apertura."""
     h = SimpleNamespace(**hooks)
     api = LauncherApi(view, reason, h)
-    api._win = webui.Window(api, view, *SIZES[view])
+    if una_ventana and view == "splash" and webui.IS_WIN:
+        api._una = True
+        api._win = webui.AppSplash(api, on_closed=h.stop_server)
+        api.start()                                      # sin esperar a que se dibuje la pantalla de arranque
+    else:
+        api._win = webui.Window(api, view, *SIZES[view])
     webui.start()
     # Se cerro todo: si se llego a arrancar el servidor (aunque se cerrara la ventana de
     # arranque antes de terminar, o con Cmd+Q en Mac), no dejarlo corriendo solo.
