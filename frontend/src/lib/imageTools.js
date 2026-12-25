@@ -93,8 +93,8 @@ function pedirIA(imagen, onProgress) {
 
 /**
  * Quita el fondo de una imagen con IA en este equipo (gratis, sin enviar la foto a ningún
- * servidor). Usa la tarjeta gráfica si se puede y, si falla, el procesador. La primera vez
- * descarga el modelo (~100 MB) y luego queda en caché. onProgress(0..100): avance de la descarga.
+ * servidor). Usa la tarjeta gráfica si se puede y, si falla, el procesador. El modelo viene con el
+ * programa: onProgress(0..100) es el avance al leerlo del disco.
  */
 export function removeBackground(file, onProgress) {
   // un GIF perdería la animación y un SVG ya viene recortado: se usan tal cual
@@ -104,13 +104,15 @@ export function removeBackground(file, onProgress) {
       // 1600 px bastan (la IA mira la foto a 1024): una de 12 MP tardaba y ocupaba mucho más
       const imagen = await shrinkImage(file, { max: 1600, keepAlpha: file.type !== "image/jpeg", quality: 0.92 });
       let blob;
-      try {
-        blob = await pedirIA(imagen, onProgress);
-      } catch (e) {
-        cerrarIA();
-        if (!e.fallaGpu) throw e;
-        iaSoloCpu = true;                 // esta gráfica no puede: el resto de la sesión, con el procesador
-        blob = await pedirIA(imagen, onProgress);
+      for (let intento = 1; !blob; intento++) {
+        try {
+          blob = await pedirIA(imagen, onProgress);
+        } catch (e) {
+          cerrarIA();                     // se repite con un proceso nuevo: en Mac la primera lectura a veces se corta
+          if (e.fallaGpu) iaSoloCpu = true;   // esta gráfica no puede: el resto de la sesión, con el procesador
+          if (intento === 3) throw e;
+          await new Promise((ok) => setTimeout(ok, 400));
+        }
       }
       return new File([blob], (file.name || "imagen").replace(/\.\w+$/, "") + "-sin-fondo.png", { type: "image/png" });
     } finally {
