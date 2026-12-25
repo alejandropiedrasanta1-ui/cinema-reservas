@@ -3037,7 +3037,10 @@ def _mac_auto_install(dmg: Path, bundle: Path) -> None:
     exe_path = str(bundle / "Contents" / "MacOS" / "CinemaReservas")
     script = f"""#!/bin/bash
 APP={q(str(bundle))}; TMP={q(str(bundle) + '.nuevo')}; OLD={q(str(bundle) + '.anterior')}
-FLAG={q(str(ROOT_DIR / '_cp_update_failed.flag'))}
+FLAG={q(str(ROOT_DIR / '_cp_update_failed.flag'))}; EXE={q(exe_path)}
+# por su PID: en macOS, pkill se salta a quien lo lanzo (esta misma app), y la version vieja seguia abierta
+vivos() {{ ps -axww -o pid=,command= | awk -v e="$EXE" 'index($0, e) && !/awk/ {{print $1}}'; }}
+cierra() {{ for s in TERM KILL; do kill -$s $(vivos) 2>/dev/null; for i in $(seq 24); do [ -z "$(vivos)" ] && return 0; sleep 0.25; done; done; return 1; }}
 fallo() {{ echo "$1" > "$FLAG"; rm -rf "$TMP"; hdiutil detach "$MNT" -quiet 2>/dev/null; [ -d "$APP" ] && open "$APP"; exit 1; }}
 sleep 2
 MNT=$(mktemp -d /tmp/cr_upd.XXXXXX)
@@ -3047,14 +3050,12 @@ NEW=$(ls -d "$MNT"/*.app | head -1)
 rm -rf "$TMP" "$OLD"
 ditto "$NEW" "$TMP" || fallo "No se pudo copiar la versión nueva (¿hay espacio en el disco?)."
 hdiutil detach "$MNT" -quiet
-pkill -f {q(exe_path)}
-sleep 1
-pkill -9 -f {q(exe_path)} 2>/dev/null
+cierra || fallo "No se pudo cerrar la app para cambiarla. Ciérrala y vuelve a intentarlo."
 mv "$APP" "$OLD" || fallo "No se pudo reemplazar la app."
 mv "$TMP" "$APP" || {{ mv "$OLD" "$APP"; fallo "No se pudo reemplazar la app."; }}
 rm -rf "$OLD" "$FLAG"
 xattr -dr com.apple.quarantine "$APP" 2>/dev/null
-open "$APP"
+for i in 1 2 3 4 5 6; do open "$APP"; sleep 2; [ -n "$(vivos)" ] && break; done
 """
     fd, path = tempfile.mkstemp(prefix="cr_actualizar_", suffix=".sh")
     with os.fdopen(fd, "w") as f:

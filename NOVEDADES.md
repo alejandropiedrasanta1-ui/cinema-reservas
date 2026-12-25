@@ -3,6 +3,10 @@
 Lo que ve el cliente en el instalador, en la pantalla Actualizaciones y en el release de GitHub.
 Una sección `## versión` y una línea `- **Título.** Detalle` por novedad.
 
+## 1.22.1
+
+- **Mac: se actualiza y vuelve sola.** Antes seguía abierta la versión anterior. Solo por esta vez, al terminar ciérrala y ábrela tú.
+
 ## 1.22.0
 
 - **10 rediseños totales.** Salidas, Comandas, Órbita, Baraja, Consola, Jardín, Edificio, Viñetas, Gravedad y Formas. Cambian toda la app; tus reservas son las mismas.

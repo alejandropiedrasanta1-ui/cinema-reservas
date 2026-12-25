@@ -68,6 +68,13 @@ export default function UpdatesSimple({ localVersion }) {
     return () => clearInterval(t);
   }, [state, follow]);
 
+  // si a los 75 s sigue abierta, no se pudo cerrar sola: ya está instalada y solo falta abrirla de nuevo
+  useEffect(() => {
+    if (state !== "installing") return undefined;
+    const t = setTimeout(() => setState("reopen"), 75000);
+    return () => clearTimeout(t);
+  }, [state]);
+
   const download = async () => {
     try { follow(await downloadUpdate()); } catch (e) { fail("download", apiMsg(e, "No se pudo empezar la descarga.")); }
   };
@@ -95,7 +102,7 @@ export default function UpdatesSimple({ localVersion }) {
   const waiting = progress?.message;
 
   const [showNews, setShowNews] = useState(false);
-  const isNew = ["available", "downloading", "ready", "installing"].includes(state) || (state === "error" && errKind !== "check");
+  const isNew = ["available", "downloading", "ready", "installing", "reopen"].includes(state) || (state === "error" && errKind !== "check");
   const newsItem = history.find((v) => v.version === (isNew ? remote : localVersion)) || history[0];
 
   const look = {
@@ -108,6 +115,7 @@ export default function UpdatesSimple({ localVersion }) {
       sub: light ? "Se reinicia en segundos" : "Se reinicia en un minuto" },
     installing: { title: `Instalando la ${remote}`,
       sub: "Vuelve sola en un momento" },
+    reopen: { title: "Ciérrala y ábrela", sub: `La ${remote} ya está instalada` },
     error: { sub: error,
       title: { check: "No se pudo revisar", download: "La descarga se detuvo", install: "No se pudo instalar" }[errKind] },
   }[state];
@@ -115,7 +123,7 @@ export default function UpdatesSimple({ localVersion }) {
   return (
     <div className="max-w-xl mx-auto space-y-4" data-testid="updates-simple">
       <div className="rounded-[32px] bg-white shadow-xl px-5 pt-5 pb-7 text-center" data-testid={`updates-state-${state}`}>
-        <EscenaActualizar estado={state} pct={pct} />
+        <EscenaActualizar estado={state === "reopen" ? "latest" : state} pct={pct} />
         {state === "downloading" && <p className="proceso-num text-5xl! text-slate-900">{pct}%</p>}
         <p className="mt-6 text-3xl font-black text-slate-900" style={{ fontFamily: "Cabinet Grotesk, sans-serif" }}>{look.title}</p>
         <p className="text-sm text-slate-500 mt-1 wrap-break-word">{look.sub}</p>
