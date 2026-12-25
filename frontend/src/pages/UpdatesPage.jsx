@@ -1,3 +1,4 @@
+import { confirmar } from "@/lib/confirmar";
 import { useEffect, useState, useRef } from "react";
 import UpdatesSimple from "@/components/UpdatesSimple";
 import UpdatesBanner from "@/components/UpdatesBanner";
@@ -125,7 +126,7 @@ export default function UpdatesPage() {
   };
 
   const handleApplyGithub = async () => {
-    if (!window.confirm("¿Aplicar la actualización desde GitHub?\n\nSe descargará el código nuevo, se aplicará automáticamente y la app se reiniciará. Tus datos (reservas, socios, .env) se conservan.")) return;
+    if (!(await confirmar({ tipo: "pregunta", titulo: "¿Actualizar ahora?", detalle: "La app se reinicia. Tus datos se conservan.", si: "Actualizar" }))) return;
     if (ghApplying) return;
     setGhApplying(true);
     let restarting = false;
@@ -293,7 +294,7 @@ export default function UpdatesPage() {
   };
 
   const handleDelete = async (id) => {
-    if (!window.confirm("¿Eliminar esta versión?")) return;
+    if (!(await confirmar({ titulo: "¿Eliminar esta versión?", si: "Eliminar" }))) return;
     try { await deleteUpdate(id); toast({ title: "Versión eliminada" }); load(); }
     catch { toast({ title: "Error al eliminar", variant: "destructive" }); }
   };

@@ -1,0 +1,43 @@
+/* Movimiento de los dibujos (Grafico.jsx), los avisos, el momento y las preguntas. */
+.grafico { display: block; flex: none; overflow: visible; }
+.grafico * { transform-box: fill-box; transform-origin: center; }
+.grafico .gr-q { font: 800 34px "Cabinet Grotesk", system-ui, sans-serif; fill: currentColor; }
+.gr-traza { stroke-dasharray: 1; animation: gr-traza .5s var(--r, 0s) cubic-bezier(.65, 0, .35, 1) both; } @keyframes gr-traza { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.gr-llena { transform: rotate(-90deg); stroke-dasharray: 1; animation: gr-traza .8s cubic-bezier(.65, 0, .35, 1) both; }
+.gr-gira { animation: gr-gira .8s cubic-bezier(.3, 1.4, .5, 1) both; } @keyframes gr-gira { from { transform: scaleX(-1) scale(.6); } }
+.gr-chispa { transform-origin: 50px 50px !important; transform-box: view-box !important; fill: currentColor; animation: gr-chispa .55s .65s ease-out both; } @keyframes gr-chispa { 0% { transform: scale(.7); opacity: 0; } 35% { opacity: 1; } 100% { transform: scale(1.18); opacity: 0; } }
+.gr-salta { animation: gr-salta .55s var(--r, .15s) cubic-bezier(.3, 1.9, .5, 1) both; } @keyframes gr-salta { from { transform: scale(0); } }
+.gr-cae { animation: gr-cae .5s cubic-bezier(.5, 0, .75, .6) both; } @keyframes gr-cae { from { transform: translateY(-46px) rotate(-14deg); opacity: 0; } to { transform: translateY(14px); } }
+.gr-tapa { transform-origin: 50% 100% !important; animation: gr-tapa .45s .42s cubic-bezier(.3, 1.6, .5, 1) both; } @keyframes gr-tapa { 0% { transform: none; } 40% { transform: scale(1.05, .86); } 100% { transform: none; } }
+.gr-hoja-a { animation: gr-hoja-a .55s cubic-bezier(.3, 1.5, .5, 1) both; } .gr-hoja-b { animation: gr-hoja-b .55s cubic-bezier(.3, 1.5, .5, 1) both; } @keyframes gr-hoja-a { from { transform: translate(6px, 7px); } } @keyframes gr-hoja-b { from { transform: translate(-6px, -7px); opacity: .4; } }
+.gr-atras { transform-origin: center; } .gr-sube { animation: gr-sube .6s cubic-bezier(.16, 1, .3, 1) both; } @keyframes gr-sube { from { transform: translateY(22px); opacity: 0; } }
+.gr-baja { animation: gr-baja .6s cubic-bezier(.3, 1.5, .5, 1) both; } @keyframes gr-baja { from { transform: translateY(-26px); opacity: 0; } }
+.gr-gira-todo { transform-box: view-box !important; transform-origin: 50px 50px !important; animation: gr-vuelta .8s cubic-bezier(.65, 0, .35, 1) both; } @keyframes gr-vuelta { from { transform: rotate(-360deg); } }
+.gr-tapadera { transform-origin: 100% 100% !important; animation: gr-tapadera .6s cubic-bezier(.3, 1.4, .5, 1) both; } @keyframes gr-tapadera { 0%, 100% { transform: none; } 40% { transform: rotate(24deg) translateY(-6px); } }
+.gr-entra { animation: gr-entra .55s cubic-bezier(.3, 1.5, .5, 1) both; } @keyframes gr-entra { from { transform: translateX(26px); opacity: 0; } }
+.gr-iris { animation: gr-iris .6s cubic-bezier(.3, 1.5, .5, 1) both; } @keyframes gr-iris { 0% { transform: scale(1); } 45% { transform: scale(.25); } 100% { transform: scale(1); } }
+.gr-vuela { animation: gr-vuela .7s cubic-bezier(.16, 1, .3, 1) both; } @keyframes gr-vuela { from { transform: translate(-40px, 34px) rotate(-14deg); opacity: 0; } }
+.gr-voltea { transform-origin: 0 50% !important; animation: gr-voltea .6s cubic-bezier(.65, 0, .35, 1) both; } @keyframes gr-voltea { from { transform: scaleX(-1); } }
+.gr-niega { animation: gr-niega .5s both; } @keyframes gr-niega { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+/* mientras dura un proceso */
+.gr-bucle :is(.gr-hoja-a, .gr-hoja-b, .gr-sube, .gr-baja, .gr-cae, .gr-entra, .gr-iris, .gr-vuela, .gr-salta, .gr-voltea, .gr-llena, .gr-traza) { animation-duration: 1.3s; animation-delay: 0s; animation-iteration-count: infinite; animation-direction: alternate; }
+.gr-bucle .gr-gira-todo { animation: gr-vuelta 1.2s linear infinite; } .gr-bucle .gr-chispa { animation: none; opacity: 0; }
+
+/* avisos: un dibujo y dos o tres palabras */
+.aviso-caja { background: #1f1840; color: #fff; border-radius: 1.25rem; padding: .5rem .9rem .5rem .5rem; gap: .8rem; width: auto; max-width: min(26rem, 100%); margin-left: auto; box-shadow: 0 14px 34px -10px rgb(31 24 64 / .55); }
+.aviso-dibujo { width: 3rem; height: 3rem; flex: none; border-radius: .9rem; display: grid; place-items: center; background: var(--c, #6b3bd1); color: #fff; }
+.aviso-caja button { border-color: rgb(255 255 255 / .35); color: #fff; } .aviso-caja button:hover { background: rgb(255 255 255 / .16); }
+
+/* momento: lo importante se celebra un segundo, en grande */
+.momento { position: fixed; inset: 0; z-index: 990; display: grid; place-content: center; justify-items: center; gap: 1rem; pointer-events: none; }
+.momento > div { width: 11rem; height: 11rem; border-radius: 50%; display: grid; place-items: center; background: var(--c, #6b3bd1); color: #fff; box-shadow: 0 24px 60px -16px var(--c, #6b3bd1); animation: momento 1.5s both; } @keyframes momento { 0% { transform: scale(0); } 22% { transform: scale(1.09); } 32%, 80% { transform: none; opacity: 1; } 100% { transform: scale(.86) translateY(-18px); opacity: 0; } }
+.momento > p { font: 800 1.75rem/1 "Cabinet Grotesk", system-ui, sans-serif; letter-spacing: -.02em; color: #fff; background: #1f1840; border-radius: 99px; padding: .55rem 1.2rem .65rem; animation: momento-p 1.5s .12s both; } @keyframes momento-p { 0% { transform: translateY(16px); opacity: 0; } 22%, 78% { transform: none; opacity: 1; } 100% { transform: translateY(-12px); opacity: 0; } }
+
+/* preguntas y procesos */
+.pregunta-dibujo { width: 5.5rem; height: 5.5rem; border-radius: 50%; display: grid; place-items: center; margin-inline: auto; background: var(--c, #6b3bd1); color: #fff; animation: pregunta .5s cubic-bezier(.3, 1.6, .5, 1) both; } @keyframes pregunta { from { transform: scale(.4); } }
+.proceso { display: grid; justify-items: center; gap: .9rem; padding: 1.6rem 1rem; } .proceso-dibujo { width: 7rem; height: 7rem; border-radius: 50%; display: grid; place-items: center; color: #fff; position: relative; background: conic-gradient(#fff calc(var(--p, 0) * 1%), rgb(255 255 255 / .28) 0) border-box, var(--c, #6b3bd1); } .proceso-dibujo::before { content: ""; position: absolute; inset: 6px; border-radius: 50%; background: var(--c, #6b3bd1); } .proceso-dibujo > * { position: relative; }
+.proceso-num { font: 800 1.6rem/1 "Cabinet Grotesk", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+
+[data-animations="false"] :is(.grafico *, .momento > *, .pregunta-dibujo) { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; }
+[data-animations="false"] .momento { display: none; }
+@media (prefers-reduced-motion: reduce) { .grafico *, .momento > *, .pregunta-dibujo { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; } .momento { display: none; } }

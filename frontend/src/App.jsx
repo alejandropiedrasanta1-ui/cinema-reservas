@@ -3,30 +3,27 @@ import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-route
 import { motion, MotionConfig } from "framer-motion";
 import { SettingsProvider, useSettings } from "@/context/SettingsContext";
 import { AuthProvider } from "@/context/AuthContext";
+import Prueba from "@/components/Prueba";
+import Momento from "@/components/motion/Momento";
+import Confirmar from "@/components/motion/Confirmar";
 import Layout from "@/components/Layout";
 import { Toaster } from "@/components/ui/toaster";
 import LockScreen from "@/components/LockScreen";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import PageErrorBoundary from "@/components/PageErrorBoundary";
 import ServerStatus from "@/components/ServerStatus";
+import AvisoDatos from "@/components/AvisoDatos";
 import IncidentsNotifier from "@/components/IncidentsNotifier";
 import { installGlobalErrorHandlers } from "@/lib/errorReporter";
-import { lazy, Suspense, useEffect } from "react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { lazyPage } from "@/lib/lazyPage";
+import { loadReservationForm } from "@/components/ReservationFormLazy";
+import { getStats, getReservations, getSociosLite } from "@/lib/api";
+import { bloqueadaAlAbrir } from "@/lib/bloqueo";
+import { InterfazActiva, esVistaPropia, useInterfaz } from "@/interfaces/Marco";
+import { Suspense, useEffect } from "react";
 
 // Rapidez al abrir: cada pantalla se descarga/compila solo cuando se usa (antes se cargaban
-// todas al arrancar). Si falla la carga de un trozo (p. ej. justo después de actualizar la
-// app), se recarga la ventana una vez para coger la versión nueva.
-const lazyPage = (loader) => lazy(() => loader().catch((err) => {
-  try {
-    if (!sessionStorage.getItem("cp_chunk_reload")) {
-      sessionStorage.setItem("cp_chunk_reload", "1");
-      window.location.reload();
-      return new Promise(() => {});
-    }
-  } catch { /* ignore */ }
-  throw err;
-}));
+// todas al arrancar).
 const PAGE_LOADERS = [
   () => import("@/pages/Dashboard"),
   () => import("@/pages/CalendarView"),
@@ -49,6 +46,13 @@ const AppearancePage = lazyPage(loadAppearance);
 const Settings = lazyPage(loadSettings);
 const UpdatesPage = lazyPage(loadUpdates);
 
+// Casi siempre se abre en el Panel: su pantalla y sus datos se piden ya, mientras React arranca.
+// Antes iban en cadena (arrancar → pedir la pantalla → montarla → pedir los datos).
+if (!bloqueadaAlAbrir() && /^\/(dashboard\/?)?$/.test(window.location.pathname)) {
+  loadDashboard().catch(() => {});
+  for (const pedir of [getStats, getReservations, getSociosLite]) pedir().catch(() => {});
+}
+
 // Con la app ya pintada y quieta, se precargan las demás pantallas de una en una (en
 // ratos libres): así cambiar de pantalla sigue siendo instantáneo.
 function usePrefetchPages() {
@@ -56,11 +60,12 @@ function usePrefetchPages() {
     try { sessionStorage.removeItem("cp_chunk_reload"); } catch { /* ignore */ }
     const idle = window.requestIdleCallback || ((cb) => setTimeout(() => cb({ timeRemaining: () => 0 }), 200));
     const cancelIdle = window.cancelIdleCallback || clearTimeout;
+    const pending = [loadReservationForm, ...PAGE_LOADERS];
     let i = 0, handle = null, cancelled = false;
     const next = () => {
-      if (cancelled || i >= PAGE_LOADERS.length) return;
+      if (cancelled || i >= pending.length) return;
       handle = idle(() => {
-        PAGE_LOADERS[i++]().catch(() => {}).finally(next);
+        pending[i++]().catch(() => {}).finally(next);
       }, { timeout: 4000 });
     };
     const start = setTimeout(next, 1500);
@@ -68,19 +73,10 @@ function usePrefetchPages() {
   }, []);
 }
 
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      staleTime: 30_000,
-      refetchOnWindowFocus: false,
-      retry: 1,
-    },
-  },
-});
-
 function AnimatedRoutes() {
   const location = useLocation();
   const { pageTransition } = useSettings();
+  const interfaz = useInterfaz();
 
   // Rapidez: la página nueva entra AL INSTANTE (sin esperar a que salga la anterior
   // y sin desenfoque, que es caro de pintar en páginas grandes). Solo un fundido corto.
@@ -101,6 +97,10 @@ function AnimatedRoutes() {
     };
   };
 
+  // Otra interfaz (Apariencia › Interfaz): agenda, equipo y metas las dibuja ella, sin volver a
+  // montarse al pasar de una a otra. El resto de las páginas son las de siempre.
+  if (interfaz !== "clasica" && esVistaPropia(location)) return <InterfazActiva id={interfaz} />;
+
   // Suspense va FUERA del bloque animado: al cambiar de pantalla React mantiene visible la
   // anterior mientras llega la nueva (sin parpadeo ni spinner); el hueco vacío solo se ve
   // la primera vez que se abre la app.
@@ -111,7 +111,7 @@ function AnimatedRoutes() {
         <Routes location={location}>
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
           <Route path="/dashboard" element={<Dashboard />} />
-          <Route path="/reservaciones" element={<Navigate to="/calendario" replace />} />
+          <Route path="/reservaciones" element={<Navigate to="/calendario?vista=lista" replace />} />
           <Route path="/reservaciones/:id" element={<ReservationDetail />} />
           <Route path="/calendario" element={<CalendarView />} />
           <Route path="/ajustes" element={<Settings />} />
@@ -224,11 +224,15 @@ function ProtectedApp() {
         </div>
         <BrowserRouter>
           <Layout>
+            <AvisoDatos />
             <AnimatedRoutes />
           </Layout>
         </BrowserRouter>
         <Toaster />
         <ServerStatus />
+        <Prueba />
+        <Momento />
+        <Confirmar />
       </div>
     </MotionConfig>
   );
@@ -241,14 +245,12 @@ function App() {
 
   return (
     <ErrorBoundary>
-      <QueryClientProvider client={queryClient}>
-        <AuthProvider>
-          <SettingsProvider>
-            <ProtectedApp />
-            <IncidentsNotifier />
-          </SettingsProvider>
-        </AuthProvider>
-      </QueryClientProvider>
+      <AuthProvider>
+        <SettingsProvider>
+          <ProtectedApp />
+          <IncidentsNotifier />
+        </SettingsProvider>
+      </AuthProvider>
     </ErrorBoundary>
   );
 }

@@ -103,7 +103,6 @@ export default function ShareGuide({ st }) {
         <span className="w-11 h-11 shrink-0 rounded-2xl grid place-items-center text-white" style={{ background: "linear-gradient(135deg,#0ea5e9,#14b8a6)" }}><MonitorSmartphone size={20} /></span>
         <span className="flex-1 min-w-0">
           <span className="block text-base font-black text-slate-900">Usar la app en otro equipo</span>
-          <span className="block text-xs text-slate-500">Paso a paso para que otra persona vea las mismas reservas en su computadora.</span>
         </span>
         <ChevronDown size={18} className={`shrink-0 text-slate-400 transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
@@ -112,8 +111,8 @@ export default function ShareGuide({ st }) {
           <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.2 }} className="overflow-hidden">
             <div className="px-5 pb-6 space-y-5">
               <div className="grid sm:grid-cols-2 gap-2.5">
-                {[["cloud", Cloud, "Con la nube", "La mejor opción si van a trabajar los dos. Cada PC tiene la app y no depende de la otra."],
-                  ["link", Link2, "Con un enlace", "Lo más rápido, sin crear cuentas. Tu PC tiene que estar encendida."]].map(([k, Icon, t, d]) => (
+                {[["cloud", Cloud, "Con la nube", "Para trabajar los dos."],
+                  ["link", Link2, "Con un enlace", "Lo más rápido. Tu PC, encendida."]].map(([k, Icon, t, d]) => (
                   <button key={k} type="button" onClick={() => setWay(k)} aria-pressed={way === k} data-testid={`share-way-${k}`}
                     className={`text-left rounded-2xl border-2 p-3.5 transition-colors ${way === k ? "border-sky-500 bg-sky-50" : "border-slate-200 hover:border-slate-300"}`}>
                     <span className="flex items-center gap-2 text-sm font-black text-slate-800"><Icon size={16} className="text-sky-600" /> {t}</span>

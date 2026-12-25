@@ -1,6 +1,6 @@
 // Foto del socio que se toca (o se le suelta una imagen encima) para subirla o cambiarla.
 // La foto se achica en el navegador antes de subirla.
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { Camera, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
@@ -14,6 +14,7 @@ export default function SocioAvatarUpload({ socio, size = 52, onChanged, rounded
   const [busy, setBusy] = useState(false);
   const [over, setOver] = useState(false);
   const [preview, setPreview] = useState(null);
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
 
   const upload = async (file) => {
     if (!file) return;

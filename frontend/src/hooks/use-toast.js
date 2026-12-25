@@ -1,6 +1,10 @@
 "use client";
 // Inspired by react-hot-toast library
 import * as React from "react"
+import { momentoDe } from "@/lib/avisos"
+
+/** Se lanza con lo que se celebra en grande (components/motion/Momento.jsx) */
+export const MOMENTO = "cp:momento"
 
 const TOAST_LIMIT = 1
 const TOAST_REMOVE_DELAY = 1000000
@@ -116,6 +120,12 @@ function toast({
       toast: { ...props, id },
     })
   const dismiss = () => dispatch({ type: "DISMISS_TOAST", toastId: id })
+  const momento = momentoDe(props)
+  if (momento) {
+    window.dispatchEvent(new CustomEvent(MOMENTO, { detail: momento }))
+    // sin nada que pulsar, el momento basta: el aviso queda solo para los lectores de pantalla
+    if (!props.action && document.documentElement.dataset.animations !== "false") props = { ...props, soloVoz: true, duration: 1700 }
+  }
 
   dispatch({
     type: "ADD_TOAST",
@@ -136,24 +146,30 @@ function toast({
   }
 }
 
-function useToast() {
+// Lo que se está mostrando: solo para quien dibuja los avisos (components/ui/toaster.jsx)
+function useToastState() {
   const [state, setState] = React.useState(memoryState)
 
   React.useEffect(() => {
     listeners.push(setState)
+    setState(memoryState)
     return () => {
       const index = listeners.indexOf(setState)
       if (index > -1) {
         listeners.splice(index, 1)
       }
     };
-  }, [state])
+  }, [])
 
-  return {
-    ...state,
-    toast,
-    dismiss: (toastId) => dispatch({ type: "DISMISS_TOAST", toastId }),
-  };
+  return state;
 }
 
-export { useToast, toast }
+// Para lanzar avisos. Siempre es el mismo objeto y no está suscrito a nada: antes cada aviso
+// volvía a dibujar 2 o 3 veces la página entera que lo había lanzado.
+const toastApi = {
+  toast,
+  dismiss: (toastId) => dispatch({ type: "DISMISS_TOAST", toastId }),
+}
+const useToast = () => toastApi
+
+export { useToast, useToastState, toast }

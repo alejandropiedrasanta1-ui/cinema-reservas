@@ -1,5 +1,6 @@
 // Mensaje para el cliente: el editor (Ajustes › Mensaje para el cliente) y los botones
 // Copiar / WhatsApp que lo usan (formulario y detalle de la reserva). Ver lib/offer.js.
+import Ayuda from "@/components/motion/Ayuda";
 import { useEffect, useRef, useState } from "react";
 import { Check, Copy, Loader2, MessageCircle, RotateCcw, Save } from "lucide-react";
 import { Section } from "@/components/appearance/SectionShell";
@@ -120,10 +121,8 @@ export default function ClientMessageSection() {
       keywords="mensaje whatsapp confirmacion cliente texto plantilla personalizar copiar enviar">
       {!offer ? <div className="h-32 rounded-2xl bg-white/40 animate-pulse" /> : (
         <div className="space-y-3" data-testid="client-message">
-          <p className="text-xs text-slate-500">
-            Escribe tu mensaje y toca un dato para insertarlo: se llena solo con cada reserva. Si a la reserva le falta
-            un dato (por ejemplo, el lugar), esa parte no sale. Para <b>negrita</b> en WhatsApp usa *asteriscos*.
-          </p>
+          <Ayuda>Escribe tu mensaje y toca un dato para insertarlo: se llena solo con cada reserva. Si a la reserva le falta
+            un dato (por ejemplo, el lugar), esa parte no sale. Para <b>negrita</b> en WhatsApp usa *asteriscos*.</Ayuda>
           <div className="grid sm:grid-cols-2 gap-3">
             {[["name", "Tu empresa", "Nombre de tu empresa"], ["phone", "Tu teléfono", "Con código de país, ej. +593 99 123 4567"]].map(([k, label, ph]) => (
               <label key={k} className="text-[11px] font-bold text-slate-600">{label}
@@ -144,10 +143,9 @@ export default function ClientMessageSection() {
             <textarea ref={area} value={text} onChange={(e) => setText(e.target.value)} rows={16} maxLength={3000} data-testid="msg-template"
               aria-label="Texto del mensaje"
               className="w-full bg-white border border-slate-200 rounded-2xl p-3.5 text-[13px] leading-relaxed text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-violet-300 resize-y" />
-            <div className="rounded-2xl p-3.5" style={{ background: "#e7ddd2" }}>
+            <div className="wa-chat rounded-2xl p-3.5">
               <p className="text-[11px] font-bold text-slate-600 mb-2">Así le llega (datos de ejemplo)</p>
-              <p className="ml-auto w-fit max-w-[95%] whitespace-pre-wrap wrap-break-word rounded-xl rounded-tr-sm px-3 py-2 text-[13px] leading-relaxed text-slate-800 shadow-xs"
-                style={{ background: "#d9fdd3" }} data-testid="msg-preview">{preview}</p>
+              <p className="wa-bubble ml-auto w-fit max-w-[95%] whitespace-pre-wrap wrap-break-word rounded-xl rounded-tr-sm px-3 py-2 text-[13px] leading-relaxed text-slate-800 shadow-xs" data-testid="msg-preview">{preview}</p>
             </div>
           </div>
           <div className="flex flex-wrap gap-2">

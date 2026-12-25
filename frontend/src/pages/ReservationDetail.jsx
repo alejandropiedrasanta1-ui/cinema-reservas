@@ -1,7 +1,8 @@
+import { confirmar } from "@/lib/confirmar";
 import { useEffect, useState, useRef, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { useParams, useNavigate } from "react-router-dom";
-import { getReservation, uploadReceipt, deleteReceipt, updateReservation, deleteReservation, receiptSrc } from "@/lib/api";
+import { getReservation, peekApi, uploadReceipt, deleteReceipt, updateReservation, deleteReservation, receiptSrc } from "@/lib/api";
 import {
   ArrowLeft, Upload, Trash2, Save, X, ImageIcon,
   Calendar as CalIcon, Clock, MapPin, Users, Package as PackageIcon,
@@ -15,8 +16,9 @@ import { useSettings } from "@/context/SettingsContext";
 import LocationsSection from "@/components/LocationsSection";
 import { PrettyDatePicker, PrettyTimePicker } from "@/components/PrettyDateTime";
 import TeamSection from "@/components/TeamSection";
-import ReservationForm from "@/components/ReservationForm";
+import ReservationForm from "@/components/ReservationFormLazy";
 import { apiMsg } from "@/lib/apiMsg";
+import { shrinkImage } from "@/lib/imageTools";
 import { usePdf } from "@/components/ExportCard";
 import { getEventConfig, getEventTypeName } from "@/lib/eventConfig";
 import { splitTax, taxLabel } from "@/lib/offer";
@@ -33,16 +35,29 @@ const STATUS_META = {
 
 const easeOut = [0.22, 1, 0.36, 1];
 
+const draftOf = (data) => ({
+  client_name: data.client_name ?? "",
+  event_date: data.event_date ?? "",
+  event_time: data.event_time ?? "",
+  venue: data.venue ?? "",
+  guests_count: data.guests_count ?? "",
+  package_type: data.package_type ?? "",
+  client_phone: data.client_phone ?? "",
+  client_email: data.client_email ?? "",
+});
+
 export default function ReservationDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { toast } = useToast();
   const { tr, formatMoney } = useSettings();
   const dt = tr.detail;
-  const [reservation, setReservation] = useState(null);
-  const [loading, setLoading] = useState(true);
+  // si ya se abrió hace poco, sale al instante y se refresca en silencio
+  const [cached] = useState(() => peekApi(`/reservations/${id}`) ?? null);
+  const [reservation, setReservation] = useState(cached);
+  const [loading, setLoading] = useState(!cached);
   const [uploading, setUploading] = useState(false);
-  const [draft, setDraft] = useState({});
+  const [draft, setDraft] = useState(() => (cached ? draftOf(cached) : {}));
   const [saving, setSaving] = useState(false);
 
   const [missing, setMissing] = useState(false);
@@ -59,30 +74,32 @@ export default function ReservationDetail() {
   const [dragOver, setDragOver] = useState(false);
   const fileRef = useRef();
 
-  const load = async ({ silent = false } = {}) => {
+  const reservationRef = useRef(cached);
+  const turn = useRef(0);
+  const load = async ({ silent = false, resetDraft = false } = {}) => {
     if (!silent) setLoading(true);
+    const mine = ++turn.current;
     try {
       const data = await getReservation(id);
+      if (mine !== turn.current) return;               // se guardó algo mientras tanto: esta lectura ya es vieja
+      const before = reservationRef.current;
+      reservationRef.current = data;
       setReservation(data);
-      setDraft({
-        client_name: data.client_name ?? "",
-        event_date: data.event_date ?? "",
-        event_time: data.event_time ?? "",
-        venue: data.venue ?? "",
-        guests_count: data.guests_count ?? "",
-        package_type: data.package_type ?? "",
-        client_phone: data.client_phone ?? "",
-        client_email: data.client_email ?? "",
-      });
+      const fresh = draftOf(data);
+      // al recargar por añadir un socio, una foto o una ubicación no se pierde lo que estabas escribiendo
+      setDraft((prev) => (silent && before && !resetDraft ? Object.fromEntries(Object.entries(fresh).map(([k, v]) =>
+        [k, k in prev && String(prev[k] ?? "") !== String(before[k] ?? "") ? prev[k] : v])) : fresh));
     }
     catch (err) {
-      setMissing(err?.response?.status === 404);       // la borraron: no es un error de la app
+      const gone = err?.response?.status === 404;      // la borraron: no es un error de la app
+      setMissing(gone);
+      if (gone) setReservation(null);                  // aunque se estuviera viendo la copia en memoria
       if (err?.response?.status !== 404) toast({ title: apiMsg(err, "No se pudo cargar la reserva"), variant: "destructive" });
     }
     finally { if (!silent) setLoading(false); }
   };
 
-  useEffect(() => { load(); }, [id]);
+  useEffect(() => { load({ silent: reservationRef.current?.id === id }); }, [id]);
 
   const formatDate = (d) => { if (!d) return "-"; const [y,m,day] = d.split("-"); return `${day}/${m}/${y}`; };
   const formatLongDate = (d) => {
@@ -97,9 +114,11 @@ export default function ReservationDetail() {
   const handleFileUpload = async (files) => {
     const allowed = ["image/jpeg","image/png","image/gif","image/webp","application/pdf"];
     for (const file of files) {
-      if (!allowed.includes(file.type)) { toast({ title: "Tipo no soportado", variant: "destructive" }); continue; }
+      if (!allowed.includes(file.type)) { toast({ title: "Ese archivo no se puede usar", description: `${file.name}: elige una foto (JPG, PNG, WEBP, GIF) o un PDF.`, variant: "destructive" }); continue; }
       setUploading(true);
-      try { await uploadReceipt(id, file); toast({ title: dt.toasts?.uploadSuccess || "Comprobante subido" }); load({ silent: true }); }
+      // una foto del celular pesa 3-5 MB y se guarda con los datos: a 2000 px se lee igual y pesa ~10 veces menos
+      const light = file.type.startsWith("image/") && file.size > 500_000 ? await shrinkImage(file, { max: 2000, quality: 0.85 }).catch(() => file) : file;
+      try { await uploadReceipt(id, light.size < file.size ? light : file); toast({ title: dt.toasts?.uploadSuccess || "Comprobante subido" }); load({ silent: true }); }
       catch (e) { toast({ title: "Error al subir", description: e.response?.data?.detail || "Error", variant: "destructive" }); }
       finally { setUploading(false); }
     }
@@ -108,7 +127,7 @@ export default function ReservationDetail() {
   const handleDrop = (e) => { e.preventDefault(); setDragOver(false); handleFileUpload(Array.from(e.dataTransfer.files)); };
 
   const handleDeleteReceipt = async (receiptId) => {
-    if (!window.confirm("¿Eliminar comprobante?")) return;
+    if (!(await confirmar({ titulo: "¿Eliminar comprobante?", si: "Eliminar" }))) return;
     try { await deleteReceipt(id, receiptId); toast({ title: "Eliminado" }); load({ silent: true }); }
     catch { toast({ title: "Error", variant: "destructive" }); }
   };
@@ -125,6 +144,24 @@ export default function ReservationDetail() {
       return String(orig) !== String(cur);
     });
   }, [draft, reservation]);
+
+  // Salir con cambios sin guardar: se pregunta (antes se perdían sin avisar)
+  const okToLeave = () => (isDirty ? confirmar({ tipo: "guardar", titulo: "¿Salir sin guardar?", si: "Salir" }) : Promise.resolve(true));
+  useEffect(() => {
+    if (!isDirty) return;
+    const onLink = (e) => {
+      const a = e.target.closest?.("a[href^='/']");
+      if (!a || a.target === "_blank" || e.ctrlKey || e.metaKey) return;
+      e.preventDefault(); e.stopPropagation();                      // primero se pregunta y luego, si acepta, se va
+      const destino = a.getAttribute("href");
+      okToLeave().then((si) => { if (si) navigate(destino); });
+    };
+    const onUnload = (e) => { e.preventDefault(); };
+    document.addEventListener("click", onLink, true);
+    window.addEventListener("beforeunload", onUnload);
+    return () => { document.removeEventListener("click", onLink, true); window.removeEventListener("beforeunload", onUnload); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isDirty]);
 
   const handleSaveAll = async () => {
     if (!reservation || !isDirty || saving) return;
@@ -150,7 +187,9 @@ export default function ReservationDetail() {
     setSaving(true);
     try {
       await updateReservation(id, payload);
-      setReservation(prev => ({ ...prev, ...payload }));
+      turn.current += 1;
+      setReservation(prev => (reservationRef.current = { ...prev, ...payload }));
+      load({ silent: true });
       toast({ title: "Cambios guardados" });
     } catch (err) {
       toast({ title: "Error al guardar", description: apiMsg(err), variant: "destructive" });
@@ -160,7 +199,7 @@ export default function ReservationDetail() {
   };
 
   const handleDeleteReservation = async () => {
-    if (!window.confirm("¿Eliminar reservación por completo? Esta acción no se puede deshacer.")) return;
+    if (!(await confirmar({ titulo: "¿Eliminar la reserva?", detalle: "No se puede deshacer.", si: "Eliminar" }))) return;
     try {
       await deleteReservation(id);
       toast({ title: "Reservación eliminada" });
@@ -180,8 +219,10 @@ export default function ReservationDetail() {
     if ((reservation.advance_paid || 0) >= total && reservation.status === "Pagado") return;
     try {
       await updateReservation(id, { advance_paid: total, status: "Pagado" });
-      setReservation(prev => ({ ...prev, advance_paid: total, status: "Pagado" }));
+      turn.current += 1;
+      setReservation(prev => (reservationRef.current = { ...prev, advance_paid: total, status: "Pagado" }));
       setDraft(prev => ({ ...prev, advance_paid: total, status: "Pagado" }));
+      load({ silent: true });
       toast({ title: dt.markedPaid || "Marcada como pagada" });
     } catch {
       toast({ title: "Error al actualizar", variant: "destructive" });
@@ -204,7 +245,7 @@ export default function ReservationDetail() {
   }, [reservation?.client_name]);
 
   if (loading) return (
-    <div className="px-4 sm:px-6 py-6 sm:py-8 max-w-7xl mx-auto space-y-4">
+    <div className="px-4 sm:px-6 py-6 sm:py-8 max-w-7xl mx-auto space-y-4 cp-tarda">
       <div className="h-10 w-64 glass rounded-2xl animate-pulse" />
       <div className="h-56 glass rounded-3xl animate-pulse" />
     </div>
@@ -237,7 +278,7 @@ export default function ReservationDetail() {
 
   return (
     <div className="px-4 sm:px-6 py-6 sm:py-8 max-w-7xl mx-auto">
-      {editing && <ReservationForm reservation={reservation} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); load({ silent: true }); }} />}
+      {editing && <ReservationForm reservation={reservation} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); load({ silent: true, resetDraft: true }); }} />}
       {/* ============= HERO ============= */}
       <motion.div
         initial={{ opacity: 0, y: -8 }}
@@ -254,7 +295,7 @@ export default function ReservationDetail() {
           <motion.button
             whileHover={{ scale: 1.1, x: -3 }}
             whileTap={{ scale: 0.9 }}
-            onClick={() => navigate(-1)}
+            onClick={async () => { if (await okToLeave()) navigate(-1); }}
             className="self-start p-3 rounded-2xl bg-white/75 border border-white/50 text-slate-700 hover:bg-white transition-colors shadow-xs"
             data-testid="back-btn"
           >
@@ -319,7 +360,7 @@ export default function ReservationDetail() {
             </motion.h1>
             <motion.p
               initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.22 }}
-              className="text-sm text-slate-500 font-medium mt-1 capitalize"
+              className="text-sm text-slate-500 font-medium mt-1 first-letter:uppercase"
             >
               {formatLongDate(reservation.event_date)}
               {reservation.event_time && <span className="text-slate-400"> · {reservation.event_time}</span>}
@@ -409,7 +450,7 @@ export default function ReservationDetail() {
                   </div>
                   <div className="flex-1">
                     <p className="text-[10px] font-black text-amber-600 uppercase tracking-widest mb-1">{dt.notes}</p>
-                    <p className="text-sm text-slate-700 leading-relaxed">{reservation.notes}</p>
+                    <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-line wrap-break-word">{reservation.notes}</p>
                   </div>
                 </div>
               </motion.div>
@@ -438,7 +479,7 @@ export default function ReservationDetail() {
               )}
             </div>
 
-            <input ref={fileRef} type="file" accept="image/*,application/pdf" multiple className="hidden" data-testid="file-input" onChange={e => handleFileUpload(Array.from(e.target.files))} />
+            <input ref={fileRef} type="file" accept="image/*,application/pdf" multiple className="hidden" data-testid="file-input" onChange={e => { const f = Array.from(e.target.files); e.target.value = ""; handleFileUpload(f); }} />
 
             {(!reservation.receipt_images || reservation.receipt_images.length === 0) && (
               <motion.div
@@ -639,7 +680,7 @@ export default function ReservationDetail() {
                 <p className="text-2xl font-black text-slate-900 leading-none" style={{ fontFamily: 'Cabinet Grotesk, sans-serif' }}>
                   {(reservation.receipt_images||[]).length}
                 </p>
-                <p className="text-xs text-slate-400 mt-1">{dt.filesUploaded}</p>
+                <p className="text-xs text-slate-400 mt-1">{(reservation.receipt_images || []).length === 1 ? "archivo subido" : "archivos subidos"}</p>
               </div>
             </div>
           </motion.div>

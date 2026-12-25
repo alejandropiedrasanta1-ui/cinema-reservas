@@ -1,6 +1,8 @@
 // ¿Dónde se guardan tus datos? Dos tarjetas que se deslizan (en el celular) con su
 // interruptor: «En esta PC» y «En la nube». Se pueden activar las dos a la vez: la PC trabaja
 // con su copia local y la sincroniza con MongoDB Atlas (ver /api/storage/modes en app.py).
+import Proceso from "@/components/motion/Proceso";
+import Ayuda from "@/components/motion/Ayuda";
 import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { HardDrive, Cloud, Check, Loader2, Smartphone, WifiOff, RefreshCw, AlertTriangle } from "lucide-react";
@@ -9,12 +11,13 @@ import DataLocation from "@/components/DataLocation";
 import ShareGuide from "@/components/ShareGuide";
 import { apiMsg } from "@/lib/apiMsg";
 import { clearApiCache, getStorageModes, setStorageModes, syncStorageNow } from "@/lib/api";
+import { enUso } from "@/lib/enUso";
 
 function Switch({ on, onChange, label, testId, busy }) {
   return (
     <button type="button" role="switch" aria-checked={on} aria-label={label} data-testid={testId} disabled={busy}
       onClick={(e) => { e.stopPropagation(); onChange(!on); }}
-      className={`relative w-[52px] h-[30px] rounded-full transition-colors shrink-0 disabled:opacity-60 ${on ? "bg-white/95" : "bg-white/40"}`}>
+      className={`keep-light relative w-[52px] h-[30px] rounded-full transition-colors shrink-0 disabled:opacity-60 ${on ? "bg-white/95" : "bg-white/40"}`}>
       <span className={`absolute top-[3px] w-6 h-6 rounded-full shadow-sm transition-all flex items-center justify-center ${on ? "left-[25px] btn-primary" : "left-[3px] bg-white"}`}>
         {busy && <Loader2 size={12} className="animate-spin text-white" />}
       </span>
@@ -42,7 +45,7 @@ export default function StorageModes() {
   const track = useRef(null);
 
   const load = () => getStorageModes().then(setSt).catch(() => {});
-  useEffect(() => { load(); const t = setInterval(load, 15000); return () => clearInterval(t); }, []);
+  useEffect(() => { load(); const t = setInterval(() => { if (enUso()) load(); }, 15000); return () => clearInterval(t); }, []);
 
   const apply = async (local, cloud, newUrl) => {
     setErr("");
@@ -98,7 +101,7 @@ export default function StorageModes() {
         <div className="p-5 text-white" style={{ background: "linear-gradient(135deg,#0ea5e9,#14b8a6)" }}>
           <Cloud size={34} />
           <p className="mt-4 text-2xl font-black" style={{ fontFamily: "Cabinet Grotesk, sans-serif" }}>En la nube</p>
-          <p className="text-sm text-white/90">Estás usando la versión en la nube: tus datos están en MongoDB Atlas y la PC los recibe sola.</p>
+          <p className="text-sm text-white/90">Tus datos están en Atlas.</p>
         </div>
       </div>
     );
@@ -108,18 +111,19 @@ export default function StorageModes() {
   const counts = st.counts || {};
   const localStatus = st.local
     ? `${counts.reservations ?? 0} reservas · ${counts.socios ?? 0} socios · copia diaria`
-    : "Apagado: la PC usa la nube directamente";
+    : st.offline_since ? "Guardando aquí por ahora" : "Apagado";
   const cloudStatus = !st.cloud ? "Apagado"
+    : st.offline_since ? "Sin conexión. Se sube al volver."
     : st.mode === "cloud" ? "Conectado directamente"
       : sync?.status === "error" ? `Sin conexión: ${sync.error || "se reintenta solo"}`
         : sync?.status === "syncing" ? "Sincronizando…"
           : sync?.last_ok ? `Sincronizado ${ago(sync.last_ok)}` : "Conectando…";
-  const cloudBad = st.cloud && sync?.status === "error";
+  const cloudBad = st.cloud && (sync?.status === "error" || !!st.offline_since);
 
   const cards = [
-    { k: "local", icon: HardDrive, title: "En esta PC", desc: "Rápido, privado y funciona sin internet.", on: st.local,
+    { k: "local", icon: HardDrive, title: "En esta PC", on: st.local,
       toggle: (v) => apply(v, st.cloud), grad: "linear-gradient(135deg,#6366f1,#8b5cf6)", status: localStatus },
-    { k: "cloud", icon: Cloud, title: "En la nube", desc: "PC y celular con los mismos datos, en cualquier lugar.", on: st.cloud,
+    { k: "cloud", icon: Cloud, title: "En la nube", on: st.cloud,
       toggle: (v) => apply(st.local, v), grad: "linear-gradient(135deg,#0ea5e9,#14b8a6)", status: cloudStatus },
   ];
 
@@ -136,22 +140,20 @@ export default function StorageModes() {
                 <Switch on={c.on} onChange={c.toggle} label={c.title} testId={`storage-switch-${c.k}`} busy={busy === c.k} />
               </div>
               <p className="mt-6 text-2xl font-black" style={{ fontFamily: "Cabinet Grotesk, sans-serif" }}>{c.title}</p>
-              <p className="text-sm text-white/90">{c.desc}</p>
             </div>
             <div className="p-4 flex-1">
+              {c.k === "cloud" && (busy === "sync" || busy === "cloud") && <Proceso tipo={busy === "sync" ? "sincro" : "nube"} texto="Conectando" className="py-3" />}
               <p className={`text-xs font-bold flex items-start gap-1.5 ${c.k === "cloud" && cloudBad ? "text-amber-700" : c.on ? "text-emerald-600" : "text-slate-400"}`}>
                 {c.k === "cloud" && cloudBad ? <AlertTriangle size={13} className="shrink-0 mt-px" /> : c.on ? <Check size={13} className="shrink-0 mt-px" /> : null}
                 <span className="min-w-0 wrap-break-word">{c.status}</span>
               </p>
               {c.k === "local" && (
                 <>
-                  <p className="text-[11px] text-slate-500 mt-2 flex items-center gap-1.5"><WifiOff size={12} /> Sigue funcionando aunque se vaya el internet</p>
                   {st.local && <DataLocation compact />}
                 </>
               )}
               {c.k === "cloud" && st.cloud && (
                 <>
-                  <p className="text-[11px] text-slate-500 mt-2 flex items-center gap-1.5"><Smartphone size={12} /> Mira abajo cómo usarla en otro equipo</p>
                   {st.mode === "both" && (
                     <button onClick={syncNow} disabled={busy === "sync"} data-testid="storage-sync-now"
                       className="mt-3 flex items-center gap-1.5 text-xs font-bold text-sky-700 hover:text-sky-900 disabled:opacity-60">
@@ -175,7 +177,7 @@ export default function StorageModes() {
                       </button>
                     </div>
                     {err && <p className="text-[11px] text-rose-600 font-semibold">{err}</p>}
-                    <p className="text-[10px] text-slate-500">La encuentras en Atlas › Connect › Drivers. Cambia &lt;db_password&gt; por tu contraseña.</p>
+                    <Ayuda>La encuentras en Atlas › Connect › Drivers. Cambia &lt;db_password&gt; por tu contraseña.</Ayuda>
                   </motion.form>
                 )}
               </AnimatePresence>

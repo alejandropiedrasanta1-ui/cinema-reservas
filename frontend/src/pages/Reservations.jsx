@@ -1,56 +1,230 @@
-import { useEffect, useState, useMemo } from "react";
-import { useNavigate } from "react-router-dom";
-import { getReservations, deleteReservation } from "@/lib/api";
+import { confirmar } from "@/lib/confirmar";
+import { memo, useCallback, useDeferredValue, useEffect, useRef, useState, useMemo } from "react";
+import { useNavigate, useNavigationType } from "react-router-dom";
+import { getReservations, deleteReservation, peekApi } from "@/lib/api";
 import { Plus, Trash2, Eye, Search, FileDown, ChevronDown, ChevronUp, SlidersHorizontal, CalendarCheck, CalendarRange, Layers, Tag, CheckCircle2, Clock3, LayoutGrid } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useSettings, STATUS_COLOR_CLASSES } from "@/context/SettingsContext";
-import ReservationForm from "@/components/ReservationForm";
+import ReservationForm from "@/components/ReservationFormLazy";
 import { useToast } from "@/hooks/use-toast";
-import { generateReservationPDF } from "@/lib/generatePDF";
+import { usePdf } from "@/components/ExportCard";
 import { getEventConfig, getEventTypeName, getEventTypeList } from "@/lib/eventConfig";
 import PageHeader from "@/components/PageHeader";
 import FancySelect from "@/components/ui/FancySelect";
 import { apiMsg } from "@/lib/apiMsg";
 
+// «jose» encuentra «José»: sin acentos ni mayúsculas
+const plain = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+// Búsqueda y filtros en uso: se conservan al abrir una reserva y volver atrás
+let lastFilters = {};
+
 const FALLBACK_COLOR = "bg-slate-100/80 text-slate-700 border-slate-200/60";
 
+const formatDate = (d) => { if (!d) return "-"; const [y,m,day] = d.split("-"); return `${day}/${m}/${y}`; };
+
+// Una reserva de la lista. Memorizada: al escribir en el buscador solo se dibujan las que entran
+const ReservationRow = memo(function ReservationRow({ r, delay, es, tr, statusColors, swapNameEventType, formatMoney, onOpen, onPdf, onDelete }) {
+  const cfg = getEventConfig(r.event_type);
+  const EvIcon = cfg.icon;
+  const paidPercent = r.total_amount > 0 ? Math.min(100, ((r.advance_paid || 0) / r.total_amount) * 100) : 0;
+  const statusClass = statusColors[r.status] || FALLBACK_COLOR;
+
+  return (
+    <motion.div
+        initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, transition: { duration: 0.12 } }}
+      transition={{ delay, duration: 0.2, ease: "easeOut" }}
+      whileHover={{ scale: 1.008, x: 4 }}
+      className="group relative cursor-pointer"
+      onClick={() => onOpen(r.id)}
+      data-testid={`reservation-row-${r.id}`}
+    >
+      {/* Glow lateral animado */}
+      <div
+        className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full opacity-70 group-hover:opacity-100 group-hover:w-1.5 transition-all duration-300"
+        style={{ background: `linear-gradient(180deg, ${cfg.fg}, ${cfg.fg}88)` }}
+      ></div>
+      {/* Hover glow background */}
+      <div
+        className="absolute inset-0 rounded-3xl opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none -z-10"
+        style={{ background: `linear-gradient(90deg, ${cfg.fg}12, transparent 60%)` }}
+      ></div>
+
+      <div className="glass rounded-3xl border-white/50 shadow-xs group-hover:shadow-xl group-hover:border-white/80 transition-all duration-300 px-4 sm:px-5 py-4 pl-5 sm:pl-6">
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-2 sm:gap-4">
+          {/* Avatar/Icono principal */}
+          <motion.div
+            whileHover={{ rotate: [0, -6, 6, 0], scale: 1.08 }}
+            transition={{ duration: 0.4 }}
+            className="relative w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center shrink-0 shadow-xs"
+            style={{ background: `linear-gradient(135deg, ${cfg.fg}22, ${cfg.fg}10)` }}
+          >
+            {swapNameEventType ? (
+              <EvIcon size={22} style={{ color: cfg.fg }} strokeWidth={2} />
+            ) : (
+              <span className="text-lg font-black" style={{ color: cfg.fg }}>
+                {r.client_name?.charAt(0).toUpperCase()}
+              </span>
+            )}
+            {/* Badge tipo evento (esquina) */}
+            {!swapNameEventType && (
+              <div
+                className="absolute -bottom-1 -right-1 w-6 h-6 rounded-xl flex items-center justify-center shadow-md border-2 border-white"
+                style={{ background: cfg.fg }}
+              >
+                <EvIcon size={11} className="text-white" strokeWidth={2.5} />
+              </div>
+            )}
+          </motion.div>
+
+          {/* Info principal */}
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <p className="font-black text-slate-900 text-base truncate">
+                {swapNameEventType ? getEventTypeName(r.event_type) : r.client_name}
+              </p>
+              <span className={`text-[10px] px-2.5 py-0.5 rounded-full border font-black uppercase tracking-wider ${statusClass}`}>
+                {tr.statuses[r.status] || r.status}
+              </span>
+            </div>
+            <div className="flex items-center gap-3 mt-1 text-xs text-slate-500 flex-wrap">
+              <span className="flex items-center gap-1 font-semibold">
+                <EvIcon size={12} style={{ color: cfg.fg }} strokeWidth={2} />
+                {swapNameEventType ? r.client_name : getEventTypeName(r.event_type)}
+              </span>
+              <span className="sm:hidden font-bold text-slate-700">{formatDate(r.event_date)}</span>
+              {r.client_phone && (
+                <>
+                  <span className="text-slate-300">·</span>
+                  <span className="font-medium">{r.client_phone}</span>
+                </>
+              )}
+              {r.venue && (
+                <>
+                  <span className="text-slate-300 hidden sm:inline">·</span>
+                  <span className="font-medium hidden sm:inline truncate max-w-[180px]">{r.venue}</span>
+                </>
+              )}
+            </div>
+          </div>
+
+          {/* Fecha */}
+          <div className="hidden sm:flex flex-col items-end shrink-0 min-w-[90px]">
+            <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider">{es ? "Fecha" : "Date"}</span>
+            <span className="font-black text-slate-800 text-sm mt-0.5">{formatDate(r.event_date)}</span>
+          </div>
+
+          {/* Monto + Progreso */}
+          <div className="hidden md:flex flex-col items-end shrink-0 min-w-[140px]">
+            <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider">{es ? "Pagado" : "Paid"}</span>
+            <div className="flex items-baseline gap-1.5 mt-0.5">
+              <span className="font-black text-emerald-600 text-sm">{formatMoney(r.advance_paid)}</span>
+              <span className="text-[10px] text-slate-400 font-semibold">/ {formatMoney(r.total_amount)}</span>
+            </div>
+            {r.total_amount > 0 && (
+              <div className="w-28 h-1.5 bg-slate-100 rounded-full mt-1.5 overflow-hidden">
+                <motion.div
+                  initial={{ scaleX: 0 }}
+                  animate={{ scaleX: paidPercent / 100 }}
+                  transition={{ duration: 0.35, delay, ease: "easeOut" }}
+                  style={{ transformOrigin: "left" }}
+                  className="h-full w-full rounded-full theme-progress"
+                />
+              </div>
+            )}
+          </div>
+
+          {/* Acciones */}
+          <div className="flex items-center justify-end gap-1 shrink-0 basis-full sm:basis-auto -mt-1 sm:mt-0" onClick={e => e.stopPropagation()}>
+            <motion.button
+              whileHover={{ scale: 1.15, rotate: -5 }}
+              whileTap={{ scale: 0.9 }}
+              onClick={() => onOpen(r.id)}
+              className="p-2.5 rounded-2xl bg-white/40 hover:bg-indigo-500/90 text-slate-400 hover:text-white transition-colors shadow-xs hover:shadow-md"
+              data-testid={`view-btn-${r.id}`}
+              title={es ? "Ver detalle" : "View"}
+            >
+              <Eye size={15} />
+            </motion.button>
+            <motion.button
+              whileHover={{ scale: 1.15, rotate: 5 }}
+              whileTap={{ scale: 0.9 }}
+              onClick={e => onPdf(r, e)}
+              className="p-2.5 rounded-2xl bg-white/40 hover:bg-emerald-500/90 text-slate-400 hover:text-white transition-colors shadow-xs hover:shadow-md"
+              data-testid={`pdf-btn-${r.id}`}
+              title="PDF"
+            >
+              <FileDown size={15} />
+            </motion.button>
+            <motion.button
+              whileHover={{ scale: 1.15, rotate: -5 }}
+              whileTap={{ scale: 0.9 }}
+              onClick={e => onDelete(r, e)}
+              className="p-2.5 rounded-2xl bg-white/40 hover:bg-red-500/90 text-slate-400 hover:text-white transition-colors shadow-xs hover:shadow-md"
+              data-testid={`delete-btn-${r.id}`}
+              title={es ? "Eliminar" : "Delete"}
+            >
+              <Trash2 size={15} />
+            </motion.button>
+          </div>
+        </div>
+      </div>
+    </motion.div>
+  );
+});
+
+const byDate = (list) => [...list].sort((a, b) => (a.event_date || "").localeCompare(b.event_date || ""));
+
 export default function Reservations({ embedded = false }) {
-  const [reservations, setReservations] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState("");
-  const [filterType, setFilterType] = useState("all");
-  const [filterStatus, setFilterStatus] = useState("all");
-  const [filterPackage, setFilterPackage] = useState("all");
-  const [filterDateFrom, setFilterDateFrom] = useState("");
-  const [filterDateTo, setFilterDateTo] = useState("");
-  const [filterMonth, setFilterMonth] = useState("current"); // "current" | "all"
-  const [visibleCount, setVisibleCount] = useState(12);
+  // lo último leído: la lista sale al instante y se refresca en silencio
+  const [cached] = useState(() => peekApi("/reservations"));
+  const [reservations, setReservations] = useState(() => byDate(cached ?? []));
+  const [loading, setLoading] = useState(!cached);
+  const kept = useNavigationType() === "POP" ? lastFilters : {};
+  const [search, setSearch] = useState(kept.search ?? "");
+  const [filterType, setFilterType] = useState(kept.filterType ?? "all");
+  const [filterStatus, setFilterStatus] = useState(kept.filterStatus ?? "all");
+  const [filterPackage, setFilterPackage] = useState(kept.filterPackage ?? "all");
+  const [filterDateFrom, setFilterDateFrom] = useState(kept.filterDateFrom ?? "");
+  const [filterDateTo, setFilterDateTo] = useState(kept.filterDateTo ?? "");
+  const [filterMonth, setFilterMonth] = useState(kept.filterMonth ?? "current"); // "current" | "all"
+  const [visibleCount, setVisibleCount] = useState(kept.visibleCount ?? 12);
+  useEffect(() => {
+    lastFilters = { search, filterType, filterStatus, filterPackage, filterDateFrom, filterDateTo, filterMonth, visibleCount };
+  }, [search, filterType, filterStatus, filterPackage, filterDateFrom, filterDateTo, filterMonth, visibleCount]);
   const [showExtraFilters, setShowExtraFilters] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { tr, formatMoney, logoUrl, pdfLogoUrl, usePdfLogo, useCustomPdfLogo, pdfTheme, activeStatuses, swapNameEventType } = useSettings();
+  const { tr, formatMoney, activeStatuses, swapNameEventType, eventConfigs } = useSettings();
+  const makePdf = usePdf();
   const l = tr.list;
   const es = l.colClient !== "Client";
 
   // Build dynamic status color lookup from activeStatuses
-  const statusColors = Object.fromEntries(
+  const statusColors = useMemo(() => Object.fromEntries(
     activeStatuses.map(s => [s.key, STATUS_COLOR_CLASSES[s.color] || FALLBACK_COLOR])
-  );
+  ), [activeStatuses]);
 
-  const getEffectivePdfLogo = () => {
-    if (!usePdfLogo) return null;
-    if (useCustomPdfLogo && pdfLogoUrl) return pdfLogoUrl;
-    return logoUrl || undefined;
-  };
+  // Acciones de las filas: siempre la misma función por fuera (así las filas memorizadas no se
+  // vuelven a dibujar) y la más reciente por dentro
+  const actions = useRef({});
+  const openRow = useCallback((id) => navigate(`/reservaciones/${id}`), [navigate]);
+  const handleDownloadPDF = useCallback((r, e) => actions.current.pdf(r, e), []);
+  const handleDelete = useCallback((r, e) => actions.current.remove(r, e), []);
+  // Las filas entran una tras otra solo la primera vez; al buscar o filtrar salen sin espera
+  const settled = useRef(false);
+  useEffect(() => { if (!loading) settled.current = true; }, [loading]);
 
-  const handleDownloadPDF = async (r, e) => {
+  actions.current.pdf = async (r, e) => {
     e.stopPropagation();
     try {
-      await generateReservationPDF(r, formatMoney, getEffectivePdfLogo(), pdfTheme);
-      toast({ title: "PDF generado exitosamente" });
-    } catch {
-      toast({ title: "Error al generar PDF", variant: "destructive" });
+      await makePdf("one", r);
+      toast({ title: es ? "PDF descargado" : "PDF downloaded" });
+    } catch (err) {
+      toast({ title: es ? "No se pudo crear el PDF" : "Could not create the PDF", description: apiMsg(err), variant: "destructive" });
     }
   };
 
@@ -60,21 +234,20 @@ export default function Reservations({ embedded = false }) {
     if (!silent) setLoading(true);
     try {
       const data = await getReservations();
-      setReservations([...data].sort((a, b) => (a.event_date || "").localeCompare(b.event_date || "")));
+      setReservations(byDate(data));
     } catch (err) { toast({ title: "No se pudieron cargar las reservas", description: apiMsg(err), variant: "destructive" }); }
     finally { if (!silent) setLoading(false); }
   };
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load({ silent: !!cached }); }, []);
 
-  const handleDelete = async (id, e) => {
+  actions.current.remove = async (r, e) => {
     e.stopPropagation();
-    if (!window.confirm("¿Eliminar?")) return;
-    try { await deleteReservation(id); toast({ title: "Eliminado" }); load({ silent: true }); }
-    catch { toast({ title: "Error", variant: "destructive" }); }
+    const who = `${r.client_name} (${formatDate(r.event_date)})`;
+    if (!(await confirmar({ titulo: es ? `¿Eliminar a ${who}?` : `Delete ${who}?`, detalle: es ? "No se puede deshacer." : "This cannot be undone.", si: es ? "Eliminar" : "Delete" }))) return;
+    try { await deleteReservation(r.id); toast({ title: es ? "Reserva eliminada" : "Reservation deleted" }); load({ silent: true }); }
+    catch (err) { toast({ title: es ? "No se pudo eliminar" : "Could not delete", description: apiMsg(err), variant: "destructive" }); }
   };
-
-  const formatDate = (d) => { if (!d) return "-"; const [y,m,day] = d.split("-"); return `${day}/${m}/${y}`; };
 
   // Current-month bounds (inclusive) as YYYY-MM-DD
   const monthBounds = useMemo(() => {
@@ -90,12 +263,17 @@ export default function Reservations({ embedded = false }) {
   const monthNameEn = ["January","February","March","April","May","June","July","August","September","October","November","December"];
   const currentMonthLabel = (es ? monthNameEs : monthNameEn)[monthBounds.monthIdx];
 
-  const filtered = reservations.filter(r => {
-    const q = search.toLowerCase();
-    const ms = r.client_name?.toLowerCase().includes(q)
-      || (getEventTypeName(r.event_type) || "").toLowerCase().includes(q)
-      || (r.venue||"").toLowerCase().includes(q)
-      || (r.client_phone||"").toLowerCase().includes(q);
+  // El texto de cada reserva se prepara una vez (antes, el de todas en cada tecla), y la lista va
+  // detrás de lo que escribes sin frenar el teclado
+  const index = useMemo(() => new Map(reservations.map(r => [r.id, {
+    text: plain([r.client_name, getEventTypeName(r.event_type), r.venue, r.client_phone, r.client_email, r.package_type, r.notes].join(" ")),
+    phone: String(r.client_phone || "").replace(/\D/g, ""),
+  }])), [reservations, eventConfigs]);
+  const q = plain(useDeferredValue(search)).trim();
+  const digits = q.replace(/\D/g, "");
+  const filtered = useMemo(() => reservations.filter(r => {
+    const ms = !q || index.get(r.id).text.includes(q)
+      || (digits.length >= 4 && index.get(r.id).phone.includes(digits));   // teléfono con o sin espacios
     const mt = filterType === "all" || r.event_type === filterType;
     const ms2 = filterStatus === "all" || r.status === filterStatus;
     const mp = filterPackage === "all" || (r.package_type || "") === filterPackage;
@@ -105,12 +283,17 @@ export default function Reservations({ embedded = false }) {
     if (usingExplicitRange) {
       mdf = !filterDateFrom || (r.event_date && r.event_date >= filterDateFrom);
       mdt = !filterDateTo   || (r.event_date && r.event_date <= filterDateTo);
-    } else if (filterMonth === "current") {
+    } else if (filterMonth === "current" && !q) {     // al buscar se mira en todas: antes solo en este mes
       mdf = r.event_date && r.event_date >= monthBounds.from;
       mdt = r.event_date && r.event_date <= monthBounds.to;
     }
     return ms && mt && ms2 && mp && mdf && mdt;
-  });
+  }), [reservations, index, q, digits, filterType, filterStatus, filterPackage, filterDateFrom, filterDateTo, filterMonth, monthBounds]);
+
+  // Paquetes y estados que de verdad hay en las reservas (los propios incluidos)
+  const packageOptions = useMemo(() => [...new Set(reservations.map(r => r.package_type).filter(Boolean))].sort((a, b) => a.localeCompare(b)), [reservations]);
+  const otherStatuses = useMemo(() => [...new Set(reservations.map(r => r.status).filter(s => s && !activeStatuses.some(a => a.key === s)))], [reservations, activeStatuses]);
+  const onlyThisMonth = filterMonth === "current" && !q && !filterDateFrom && !filterDateTo;
 
   const visibleRows = filtered.slice(0, visibleCount);
   const hasMore = filtered.length > visibleCount;
@@ -141,7 +324,7 @@ export default function Reservations({ embedded = false }) {
 
       <motion.div initial={{ opacity:0, y:10 }} animate={{ opacity:1, y:0 }} transition={{ duration:0.35, delay:0.1 }} className="flex flex-col gap-3 mb-5">
         {/* Buscador GRANDE + Filtros compactos en la misma fila */}
-        <div className="flex flex-col md:flex-row gap-3 items-stretch">
+        <div className="flex flex-col xl:flex-row gap-3 items-stretch">
           {/* Buscador PROTAGONISTA */}
           <motion.div
             whileHover={{ scale: 1.005 }}
@@ -207,7 +390,7 @@ export default function Reservations({ embedded = false }) {
                   >
                     {isActive && (
                       <motion.span
-                        layoutId="reservations-month-pill"
+                        layoutId="reservations-month-pill" layoutDependency={opt.key}
                         className="absolute inset-0 rounded-xl btn-primary shadow-md"
                         transition={{ type: "spring", stiffness: 320, damping: 28 }}
                       />
@@ -252,6 +435,7 @@ export default function Reservations({ embedded = false }) {
                   const Icon = s.key === "Pagado" ? CheckCircle2 : Clock3;
                   return { value: s.key, label: s.label, icon: Icon, color: colorHex, dot: colorHex };
                 }),
+                ...otherStatuses.map(s => ({ value: s, label: tr.statuses?.[s] || s, icon: Clock3, color: "#64748b", dot: "#64748b" })),
               ]}
               minWidth={190}
             />
@@ -287,9 +471,7 @@ export default function Reservations({ embedded = false }) {
                     testId="filter-package"
                     options={[
                       { value: "all", label: es ? "Todos los paquetes" : "All packages", icon: Layers },
-                      { value: "Básico",     label: "Básico",     dot: "#64748b" },
-                      { value: "Intermedio", label: "Intermedio", dot: "#6366f1" },
-                      { value: "Completo",   label: "Completo",   dot: "#f59e0b" },
+                      ...packageOptions.map((p, i) => ({ value: p, label: p, dot: ["#6366f1", "#f59e0b", "#10b981", "#ec4899", "#0ea5e9", "#64748b"][i % 6] })),
                     ]}
                     minWidth={200}
                   />
@@ -319,169 +501,31 @@ export default function Reservations({ embedded = false }) {
 
       <motion.div initial={{ opacity:0, y:20 }} animate={{ opacity:1, y:0 }} transition={{ duration:0.4, delay:0.15 }} className="rounded-3xl overflow-hidden">
         {loading ? (
-          <div className="py-6 space-y-3">
+          <div className="py-6 space-y-3 cp-tarda">
             {[...Array(4)].map((_,i) => <div key={i} className="h-20 glass rounded-2xl animate-pulse" />)}
           </div>
         ) : filtered.length === 0 ? (
           <div className="py-20 text-center glass rounded-3xl">
             <div className="w-16 h-16 rounded-3xl glass flex items-center justify-center mx-auto mb-4 animate-float"><Search size={24} className="text-slate-300" /></div>
-            <p className="text-slate-500 font-medium">{l.noResults}</p>
+            <p className="text-slate-500 font-medium">
+              {onlyThisMonth && reservations.length > 0 ? (es ? `No hay reservas en ${currentMonthLabel.toLowerCase()}` : `No reservations in ${currentMonthLabel}`) : l.noResults}
+            </p>
+            {onlyThisMonth && reservations.length > 0 && (
+              <button type="button" onClick={() => setFilterMonth("all")} data-testid="show-all-months"
+                className="mt-4 px-5 py-2.5 rounded-full btn-primary text-white text-xs font-black">
+                {es ? `Ver todas (${reservations.length})` : `See all (${reservations.length})`}
+              </button>
+            )}
           </div>
         ) : (
           <>
           <div className="flex flex-col gap-2.5" data-testid="reservations-table">
-            <AnimatePresence>
-              {visibleRows.map((r, idx) => {
-                const cfg = getEventConfig(r.event_type);
-                const EvIcon = cfg.icon;
-                const paidPercent = r.total_amount > 0 ? Math.min(100, ((r.advance_paid || 0) / r.total_amount) * 100) : 0;
-                const statusClass = statusColors[r.status] || FALLBACK_COLOR;
-
-                return (
-                  <motion.div
-                    key={r.id}
-                    initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, transition: { duration: 0.12 } }}
-                    transition={{ delay: Math.min(idx, 6) * 0.04, duration: 0.2, ease: "easeOut" }}
-                    whileHover={{ scale: 1.008, x: 4 }}
-                    className="group relative cursor-pointer"
-                    onClick={() => navigate(`/reservaciones/${r.id}`)}
-                    data-testid={`reservation-row-${r.id}`}
-                  >
-                    {/* Glow lateral animado */}
-                    <div
-                      className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full opacity-70 group-hover:opacity-100 group-hover:w-1.5 transition-all duration-300"
-                      style={{ background: `linear-gradient(180deg, ${cfg.fg}, ${cfg.fg}88)` }}
-                    ></div>
-                    {/* Hover glow background */}
-                    <div
-                      className="absolute inset-0 rounded-3xl opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none -z-10"
-                      style={{ background: `linear-gradient(90deg, ${cfg.fg}12, transparent 60%)` }}
-                    ></div>
-
-                    <div className="glass rounded-3xl border-white/50 shadow-xs group-hover:shadow-xl group-hover:border-white/80 transition-all duration-300 px-4 sm:px-5 py-4 pl-5 sm:pl-6">
-                      <div className="flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-2 sm:gap-4">
-                        {/* Avatar/Icono principal */}
-                        <motion.div
-                          whileHover={{ rotate: [0, -6, 6, 0], scale: 1.08 }}
-                          transition={{ duration: 0.4 }}
-                          className="relative w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center shrink-0 shadow-xs"
-                          style={{ background: `linear-gradient(135deg, ${cfg.fg}22, ${cfg.fg}10)` }}
-                        >
-                          {swapNameEventType ? (
-                            <EvIcon size={22} style={{ color: cfg.fg }} strokeWidth={2} />
-                          ) : (
-                            <span className="text-lg font-black" style={{ color: cfg.fg }}>
-                              {r.client_name?.charAt(0).toUpperCase()}
-                            </span>
-                          )}
-                          {/* Badge tipo evento (esquina) */}
-                          {!swapNameEventType && (
-                            <div
-                              className="absolute -bottom-1 -right-1 w-6 h-6 rounded-xl flex items-center justify-center shadow-md border-2 border-white"
-                              style={{ background: cfg.fg }}
-                            >
-                              <EvIcon size={11} className="text-white" strokeWidth={2.5} />
-                            </div>
-                          )}
-                        </motion.div>
-
-                        {/* Info principal */}
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <p className="font-black text-slate-900 text-base truncate">
-                              {swapNameEventType ? getEventTypeName(r.event_type) : r.client_name}
-                            </p>
-                            <span className={`text-[10px] px-2.5 py-0.5 rounded-full border font-black uppercase tracking-wider ${statusClass}`}>
-                              {tr.statuses[r.status] || r.status}
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-3 mt-1 text-xs text-slate-500 flex-wrap">
-                            <span className="flex items-center gap-1 font-semibold">
-                              <EvIcon size={12} style={{ color: cfg.fg }} strokeWidth={2} />
-                              {swapNameEventType ? r.client_name : getEventTypeName(r.event_type)}
-                            </span>
-                            <span className="sm:hidden font-bold text-slate-700">{formatDate(r.event_date)}</span>
-                            {r.client_phone && (
-                              <>
-                                <span className="text-slate-300">·</span>
-                                <span className="font-medium">{r.client_phone}</span>
-                              </>
-                            )}
-                            {r.venue && (
-                              <>
-                                <span className="text-slate-300 hidden sm:inline">·</span>
-                                <span className="font-medium hidden sm:inline truncate max-w-[180px]">{r.venue}</span>
-                              </>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* Fecha */}
-                        <div className="hidden sm:flex flex-col items-end shrink-0 min-w-[90px]">
-                          <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider">{es ? "Fecha" : "Date"}</span>
-                          <span className="font-black text-slate-800 text-sm mt-0.5">{formatDate(r.event_date)}</span>
-                        </div>
-
-                        {/* Monto + Progreso */}
-                        <div className="hidden md:flex flex-col items-end shrink-0 min-w-[140px]">
-                          <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider">{es ? "Pagado" : "Paid"}</span>
-                          <div className="flex items-baseline gap-1.5 mt-0.5">
-                            <span className="font-black text-emerald-600 text-sm">{formatMoney(r.advance_paid)}</span>
-                            <span className="text-[10px] text-slate-400 font-semibold">/ {formatMoney(r.total_amount)}</span>
-                          </div>
-                          {r.total_amount > 0 && (
-                            <div className="w-28 h-1.5 bg-slate-100 rounded-full mt-1.5 overflow-hidden">
-                              <motion.div
-                                initial={{ scaleX: 0 }}
-                                animate={{ scaleX: paidPercent / 100 }}
-                                transition={{ duration: 0.35, delay: Math.min(idx, 6) * 0.04, ease: "easeOut" }}
-                                style={{ transformOrigin: "left" }}
-                                className="h-full w-full rounded-full theme-progress"
-                              />
-                            </div>
-                          )}
-                        </div>
-
-                        {/* Acciones */}
-                        <div className="flex items-center justify-end gap-1 shrink-0 basis-full sm:basis-auto -mt-1 sm:mt-0" onClick={e => e.stopPropagation()}>
-                          <motion.button
-                            whileHover={{ scale: 1.15, rotate: -5 }}
-                            whileTap={{ scale: 0.9 }}
-                            onClick={() => navigate(`/reservaciones/${r.id}`)}
-                            className="p-2.5 rounded-2xl bg-white/40 hover:bg-indigo-500/90 text-slate-400 hover:text-white transition-colors shadow-xs hover:shadow-md"
-                            data-testid={`view-btn-${r.id}`}
-                            title={es ? "Ver detalle" : "View"}
-                          >
-                            <Eye size={15} />
-                          </motion.button>
-                          <motion.button
-                            whileHover={{ scale: 1.15, rotate: 5 }}
-                            whileTap={{ scale: 0.9 }}
-                            onClick={e => handleDownloadPDF(r, e)}
-                            className="p-2.5 rounded-2xl bg-white/40 hover:bg-emerald-500/90 text-slate-400 hover:text-white transition-colors shadow-xs hover:shadow-md"
-                            data-testid={`pdf-btn-${r.id}`}
-                            title="PDF"
-                          >
-                            <FileDown size={15} />
-                          </motion.button>
-                          <motion.button
-                            whileHover={{ scale: 1.15, rotate: -5 }}
-                            whileTap={{ scale: 0.9 }}
-                            onClick={e => handleDelete(r.id, e)}
-                            className="p-2.5 rounded-2xl bg-white/40 hover:bg-red-500/90 text-slate-400 hover:text-white transition-colors shadow-xs hover:shadow-md"
-                            data-testid={`delete-btn-${r.id}`}
-                            title={es ? "Eliminar" : "Delete"}
-                          >
-                            <Trash2 size={15} />
-                          </motion.button>
-                        </div>
-                      </div>
-                    </div>
-                  </motion.div>
-                );
-              })}
+            <AnimatePresence presenceAffectsLayout={false}>
+              {visibleRows.map((r, idx) => (
+                <ReservationRow key={r.id} r={r} delay={settled.current ? 0 : Math.min(idx, 6) * 0.04} es={es} tr={tr}
+                  statusColors={statusColors} swapNameEventType={swapNameEventType} formatMoney={formatMoney}
+                  onOpen={openRow} onPdf={handleDownloadPDF} onDelete={handleDelete} />
+              ))}
             </AnimatePresence>
           </div>
 

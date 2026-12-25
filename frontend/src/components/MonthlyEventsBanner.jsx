@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { CalendarDays, Sparkles, Zap, ArrowRight, Flame, Plus, ChevronDown, CalendarClock } from "lucide-react";
 import { getEventConfig, getEventTypeName } from "@/lib/eventConfig";
 import { localDate } from "@/lib/apiMsg";
+import { enUso } from "@/lib/enUso";
 
 /**
  * Big animated hero banner replacing the 4 stat cards.
@@ -44,13 +45,13 @@ const CountUp = memo(function CountUp({ value, duration }) {
   return useCounter(value, duration);
 });
 
-// Índice que avanza cada `ms`; se detiene mientras la ventana está oculta/minimizada
+// Índice que avanza cada `ms`; se detiene mientras la ventana no se usa
 function useRotation(count, ms) {
   const [idx, setIdx] = useState(0);
   useEffect(() => {
     if (count < 2) return;
     let id = null;
-    const start = () => { if (id === null) id = setInterval(() => setIdx((i) => (i + 1) % count), ms); };
+    const start = () => { if (id === null) id = setInterval(() => { if (enUso()) setIdx((i) => (i + 1) % count); }, ms); };
     const stop = () => { if (id !== null) { clearInterval(id); id = null; } };
     const onVis = () => (document.hidden ? stop() : start());
     if (!document.hidden) start();
@@ -223,9 +224,7 @@ export default function MonthlyEventsBanner({
               <p className="text-[11px] uppercase tracking-[0.25em] text-white/70 font-black">
                 {language === "es" ? "Eventos de" : "Events in"} {monthName}
               </p>
-              <p className="text-xs text-white/50 mt-0.5 font-semibold">
-                {language === "es" ? "Enfócate en este mes" : "Focus on this month"}
-              </p>
+              
             </div>
             {isHot && (
               <motion.div

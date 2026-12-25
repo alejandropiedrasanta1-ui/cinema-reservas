@@ -1,4 +1,5 @@
 import { getEventTypeName } from "@/lib/eventConfig";
+import { localDate } from "@/lib/apiMsg";
 import { splitTax, taxLabel } from "@/lib/offer";
 
 // Rendimiento: jspdf (y html2canvas/purify que arrastra, ~400 KB) ya no se carga al abrir
@@ -438,5 +439,5 @@ export async function generateAllReservationsPDF(reservations, formatCurrency, l
     doc.text(`Pág. ${i} / ${pageCount}`, mr - 3, H - 6.5, { align: "right" });
   }
 
-  doc.save(`reporte_reservas_${new Date().toISOString().slice(0, 10)}.pdf`);
+  doc.save(`reporte_reservas_${localDate()}.pdf`);
 }

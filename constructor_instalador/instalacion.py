@@ -73,10 +73,44 @@ class Turno:
         return bool(h)
 
 
+# ── la carpeta del programa ──────────────────────────────────────
+EXE = "CinemaProductions.exe"
+NOMBRE = "Cinema Reservas"
+# todo lo que la app pone en su carpeta: es lo único que se mueve o se borra. Si alguien guarda ahí
+# otra cosa, no se toca
+DATOS_FUERA_DE_APP = ("ventana.json", "webview", "ssl", "herramientas")
+PROPIOS = ("app", "python", "_lanzador", EXE, "icono.ico", "version.txt", "instalador.log", "temp", "_descargas",
+           "_nuevo", "_anterior", *DATOS_FUERA_DE_APP)
+
+
+def carpeta_de_siempre() -> Path:
+    return Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "CinemaProductions"
+
+
+def es_nuestra(p: Path) -> bool:
+    """¿Tiene Cinema Reservas instalada, o las reservas que quedaron al desinstalar conservando los datos?"""
+    return (p / EXE).exists() or (p / "app" / "cinema_data.json").exists()
+
+
+def vaciar(raiz: Path) -> list[str]:
+    """Quita de la carpeta lo que puso la app (y la carpeta, si queda vacía). Devuelve lo que no se pudo."""
+    for n in PROPIOS:
+        p = raiz / n
+        if p.exists():
+            shutil.rmtree(p, ignore_errors=True) if p.is_dir() else p.unlink(missing_ok=True)
+    try:
+        raiz.rmdir()
+    except OSError:
+        pass
+    return [n for n in PROPIOS if (raiz / n).exists()]
+
+
 # ── procesos de la app ───────────────────────────────────────────
 def procesos_en(carpeta: Path) -> dict[int, str]:
-    """{pid: ruta} de lo que corre desde esa carpeta (menos este proceso)."""
+    """{pid: ruta} de lo que corre desde esa carpeta (menos este proceso y el instalador que la
+    propia app descargó en _descargas\\: es quien está pidiendo cerrarla)."""
     raiz = str(carpeta).rstrip("\\").lower() + "\\"
+    descargas = raiz + "_descargas\\"
     ids = (wintypes.DWORD * 8192)()
     usados = wintypes.DWORD()
     _psapi.EnumProcesses(ctypes.byref(ids), ctypes.sizeof(ids), ctypes.byref(usados))
@@ -88,7 +122,8 @@ def procesos_en(carpeta: Path) -> dict[int, str]:
         if not h:
             continue
         ruta, largo = ctypes.create_unicode_buffer(1024), wintypes.DWORD(1024)
-        if _k.QueryFullProcessImageNameW(h, 0, ruta, ctypes.byref(largo)) and ruta.value.lower().startswith(raiz):
+        if _k.QueryFullProcessImageNameW(h, 0, ruta, ctypes.byref(largo)) and ruta.value.lower().startswith(raiz) \
+                and not ruta.value.lower().startswith(descargas):
             fuera[pid] = ruta.value
         _k.CloseHandle(h)
     return fuera
@@ -264,6 +299,72 @@ def copia_de_datos(app: Path) -> str:
     for vieja in sorted(datos.parent.glob("cinema_data.copia-*.json"))[:-5]:
         vieja.unlink(missing_ok=True)
     return copia.name
+
+
+# ── cambiar de carpeta o de disco ────────────────────────────────
+_CACHES = {"cache", "code cache", "gpucache", "gpupersistentcache", "dawngraphitecache", "dawnwebgpucache", "shadercache",
+           "grshadercache", "graphitedawncache", "component_crx_cache", "crashpad"}
+
+
+def _huella(p: Path) -> str:
+    with open(p, "rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
+
+
+def _por_mudar(viejo: Path, programa: list[str]):
+    """(archivo, ruta relativa, ¿imprescindible?) de lo que es del cliente. El programa se instala nuevo."""
+    app = viejo / "app"
+    for n in sorted(os.listdir(app)) if app.is_dir() else ():
+        if n in DATOS or (n not in programa and n not in ("__pycache__", FALLO, REGISTRO) and not n.endswith((".py", ".pyc"))):
+            yield from _archivos(app / n, "app/" + n, True)
+    for n in DATOS_FUERA_DE_APP:
+        yield from _archivos(viejo / n, n, n != "webview")          # la ventana web solo guarda preferencias
+
+
+def _archivos(p: Path, relativo: str, imprescindible: bool):
+    if p.is_file():
+        yield p, relativo, imprescindible
+    elif p.is_dir():
+        for q in sorted(p.iterdir()):
+            if q.name.lower() not in _CACHES or imprescindible:
+                yield from _archivos(q, relativo + "/" + q.name, imprescindible)
+
+
+def tamano_datos(viejo: Path) -> int:
+    try:
+        return sum(p.stat().st_size for p, _, _ in _por_mudar(viejo, []))
+    except OSError:
+        return 0
+
+
+def mudar_datos(viejo: Path, nuevo: Path, programa: list[str], avance=lambda f: None) -> int:
+    """Copia los datos del cliente y comprueba cada archivo. No borra nada: eso se hace al final, cuando
+    lo nuevo ya está en su sitio. Si un archivo importante no queda idéntico, falla."""
+    lista = list(_por_mudar(viejo, programa))
+    for i, (de, relativo, imprescindible) in enumerate(lista):
+        a = nuevo / relativo
+        try:
+            a.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(de, a)
+            if imprescindible and _huella(a) != _huella(de):
+                raise RuntimeError("No se pudo copiar bien «%s». No se cambió nada: tus datos siguen en %s." % (relativo, viejo))
+        except OSError:
+            if imprescindible:
+                raise
+        if i % 20 == 0:
+            avance(i / (len(lista) or 1))
+    # si los datos estaban en otra carpeta DENTRO de la vieja, la nota apunta a su nuevo sitio
+    nota = nuevo / "app" / "ubicacion_datos.json"
+    try:
+        d = json.loads(nota.read_text(encoding="utf-8"))
+        dentro = Path(d["dir"]).relative_to(viejo)
+        if (viejo / dentro).is_dir() and not (nuevo / dentro).exists():
+            shutil.copytree(viejo / dentro, nuevo / dentro)
+        d["dir"] = str(nuevo / dentro)
+        nota.write_text(json.dumps(d), encoding="utf-8")
+    except (OSError, ValueError, KeyError, TypeError):
+        pass                                             # no hay nota, o los datos están fuera: se quedan donde están
+    return len(lista)
 
 
 # ── resultado ────────────────────────────────────────────────────

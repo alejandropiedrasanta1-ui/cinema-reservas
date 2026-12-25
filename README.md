@@ -166,7 +166,7 @@ Opcional: comparte los datos en tu NAS UGREEN o en una base MongoDB ([guía](GUI
 <details>
 <summary><b>¿Necesito internet?</b></summary>
 <br>
-Solo para activar la licencia. Después funciona sin internet: la licencia se revisa cada 7 días cuando hay conexión y sigue funcionando hasta 30 días sin ella.
+Solo para activar la licencia. Los 3 días de prueba gratis no lo necesitan. Después funciona sin internet: la licencia se revisa cada 7 días cuando hay conexión y sigue funcionando hasta 30 días sin ella.
 </details>
 
 <details>
@@ -180,7 +180,7 @@ Cada licencia sirve para <b>2 computadoras</b>. Es un pago único, sin mensualid
 <br>
 En tu computadora, no en la nube de nadie:
 
-- Windows: `%LOCALAPPDATA%\CinemaProductions\app\`
+- Windows: en la carpeta o el disco que elegiste al instalar, dentro de `app\` (si no cambiaste nada, `%LOCALAPPDATA%\CinemaProductions\app\`)
 - Mac: `~/Library/Application Support/CinemaProductions/app/`
 
 Desde *Base de Datos* puedes elegir otra carpeta (por ejemplo, una sincronizada con tu nube o tu NAS).
@@ -211,7 +211,7 @@ La app revisa este repositorio. Cuando hay versión nueva te avisa; pulsas actua
 | Carpeta | Contenido |
 |---|---|
 | `app_servidor/` | Servidor (FastAPI) + pantallas compiladas (`build/`), licencia (`license_core.py`) y sincronización con Comprobantes |
-| `frontend/` | Código de las pantallas (React + Vite) |
+| `frontend/` | Código de las pantallas (React + Vite). Las interfaces de *Apariencia › Interfaz* están en `src/interfaces/` |
 | `constructor_instalador/` | Instalador y lanzador de Windows. Interfaz web en `ui_web/` (HTML + Tailwind) |
 | `constructor_instalador_mac/` | App y `.dmg` de macOS (`build_mac.sh`, lo usa el workflow) |
 | `modo_desarrollo/` | Servidor y pantallas con recarga en vivo, sin licencia |

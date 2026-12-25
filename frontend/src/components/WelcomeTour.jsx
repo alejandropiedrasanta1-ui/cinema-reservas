@@ -2,43 +2,20 @@ import { useEffect, useState, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate, useLocation } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import {
-  ArrowLeft, ArrowRight, X, Sparkles, Rocket, Zap, TrendingUp, Calendar,
-  Users, Database, Gift, Cloud,
-} from "lucide-react";
+import { ArrowLeft, ArrowRight, X } from "lucide-react";
+import Grafico from "@/components/motion/Grafico";
 import { useSettings } from "@/context/SettingsContext";
 import { celebrateTutorial } from "@/lib/celebrations";
 
-// 7 pasos esenciales: lo mínimo que un usuario nuevo necesita entender
+// 7 pasos: un dibujo en movimiento y tres palabras; lo demás se aprende tocando
 const TOUR_STEPS = [
-  { route: "/dashboard", target: null, icon: Rocket, gradient: "from-purple-500 to-pink-500",
-    title: "¡Bienvenido a Cinema Productions! 🎬",
-    desc: "Un recorrido rápido por lo esencial: cómo crear una reserva, ver estadísticas, calendario, socios y dónde se guardan tus datos.",
-    tips: ["7 pasos rápidos", "≈ 1 minuto", "Puedes reiniciarlo desde Apariencia"] },
-  { route: "/calendario", target: '[data-testid="new-event-btn"]', icon: Zap, gradient: "from-amber-500 to-orange-500",
-    title: "Crea una nueva reserva",
-    desc: "Pulsa «Nueva reserva» y llena cliente, fecha, tipo de evento, anticipo y paquete. El saldo se calcula solo.",
-    tips: ["Anticipo y saldo automáticos", "Sube comprobantes de pago", "Guarda estado del evento"] },
-  { route: "/dashboard", target: '[data-testid="monthly-events-banner"]', icon: TrendingUp, gradient: "from-emerald-500 to-teal-500",
-    title: "Estadísticas en vivo",
-    desc: "Aquí ves lo importante de un vistazo: próximos eventos, ingresos reales y saldos pendientes por cobrar.",
-    tips: ["Se actualiza solo", "Ingresos y saldos", "Próximos eventos"] },
-  { route: "/calendario", target: '[data-testid="calendar-grid"]', icon: Calendar, gradient: "from-rose-500 to-pink-500",
-    title: "Calendario visual",
-    desc: "Vista mensual con pastillas de color por tipo de evento. Haz clic en un día para ver o editar la reserva.",
-    tips: ["Colores por tipo", "Click para editar", "Detecta solapamientos"] },
-  { route: "/socios", target: null, icon: Users, gradient: "from-sky-500 to-cyan-500",
-    title: "Tu equipo (Socios)",
-    desc: "Registra a tus socios (fotógrafos, videógrafos, editores), asígnales eventos y controla si les debes o ya pagaste.",
-    tips: ["Fotos de perfil", "Tarifa por evento", "Estado Pendiente / Pagado"] },
-  { route: "/base-de-datos", target: '[data-testid="storage-modes"]', icon: Cloud, gradient: "from-emerald-500 to-green-500",
-    title: "Tus datos: local o en la nube",
-    desc: "Elige dónde se guardan: en esta PC, en la nube o en las dos a la vez. Con la nube activa la abres desde el celular, aunque la PC esté apagada.",
-    tips: ["💾 En esta PC sin internet", "☁️ En la nube gratis", "Puedes activar las dos"] },
-  { route: "/dashboard", target: null, icon: Gift, gradient: "from-purple-500 to-fuchsia-500",
-    title: "¡Listo para empezar! 🎉",
-    desc: "Ya conoces lo básico. Empieza creando tu primera reserva. Puedes volver a ver este tutorial desde Apariencia.",
-    tips: ["Reinicia el tutorial cuando quieras", "Explora las demás secciones", "¡A trabajar!"] },
+  { route: "/dashboard", target: null, dibujo: "bien", gradient: "from-purple-500 to-pink-500", title: "¡Bienvenido!" },
+  { route: "/calendario", target: '[data-testid="new-event-btn"]', dibujo: "reserva", gradient: "from-amber-500 to-orange-500", title: "Reserva aquí" },
+  { route: "/dashboard", target: '[data-testid="monthly-events-banner"]', dibujo: "cobro", gradient: "from-emerald-500 to-teal-500", title: "Tu mes, de un vistazo" },
+  { route: "/calendario", target: '[data-testid="calendar-grid"]', dibujo: "meta", gradient: "from-rose-500 to-pink-500", title: "Toca un día" },
+  { route: "/socios", target: null, dibujo: "equipo", gradient: "from-sky-500 to-cyan-500", title: "Tu equipo" },
+  { route: "/base-de-datos", target: '[data-testid="storage-modes"]', dibujo: "nube", gradient: "from-emerald-500 to-green-500", title: "Aquí o en la nube" },
+  { route: "/dashboard", target: null, dibujo: "estilo", gradient: "from-purple-500 to-fuchsia-500", title: "¡A trabajar!" },
 ];
 
 // Foco visible: en celular un bloque alto (el calendario) no cabe; se resalta solo la parte
@@ -171,7 +148,6 @@ export default function WelcomeTour() {
   };
   const prev = () => { if (step > 0) setStep(step - 1); };
 
-  const Icon = current.icon;
   // Si lo señalado está en la mitad de abajo, la tarjeta va arriba para no taparlo (en
   // celular casi siempre pasa)
   const vh = window.innerHeight;
@@ -262,7 +238,7 @@ export default function WelcomeTour() {
 
             <div className="relative flex items-center justify-between mb-3">
               <span className="flex items-center gap-1.5 text-[10px] font-black px-2.5 py-1 rounded-full text-slate-900 bg-white/90">
-                <Sparkles size={10} /> Paso {step + 1} / {total}
+                {step + 1} / {total}
               </span>
               <button onClick={endTour} data-testid="tour-skip-btn"
                 className="flex items-center gap-1 text-[11px] font-bold text-white/80 hover:text-white transition-colors -my-2 -mr-2 px-2 py-2">
@@ -270,54 +246,17 @@ export default function WelcomeTour() {
               </button>
             </div>
 
-            <div className="relative flex items-start gap-3">
-              {/* Icono */}
-              <div className="relative shrink-0">
-                <div className="relative w-11 h-11 sm:w-14 sm:h-14 rounded-2xl bg-white/25 flex items-center justify-center">
-                  <Icon className="text-white w-[22px] h-[22px] sm:w-7 sm:h-7" strokeWidth={2} />
-                </div>
-              </div>
-
-              <div className="flex-1 min-w-0 text-white">
-                <motion.h3
-                  key={`title-${step}`}
-                  initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }}
-                  transition={{ delay: 0.08, duration: 0.2, ease: "easeOut" }}
-                  className="text-lg sm:text-xl font-black leading-tight wrap-break-word"
-                  style={{ fontFamily: "Cabinet Grotesk, sans-serif" }}
-                >
-                  {current.title}
-                </motion.h3>
-                <motion.p
-                  key={`desc-${step}`}
-                  initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }}
-                  transition={{ delay: 0.12, duration: 0.2, ease: "easeOut" }}
-                  className="text-[13px] sm:text-sm text-white/90 leading-snug mt-1"
-                >
-                  {current.desc}
-                </motion.p>
-              </div>
+            <div className="relative flex flex-col items-center gap-2 pb-1 text-center text-white">
+              <Grafico key={step} tipo={current.dibujo} size={84} bucle style={{ "--gr-fondo": "transparent" }} />
+              <motion.h3 key={`title-${step}`} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08, duration: 0.2, ease: "easeOut" }}
+                className="text-2xl sm:text-3xl font-black leading-tight" style={{ fontFamily: "Cabinet Grotesk, sans-serif" }}>
+                {current.title}
+              </motion.h3>
             </div>
           </div>
 
-          {/* Body con tips destacados */}
+          {/* Avance y botones */}
           <div className="bg-white p-4 sm:p-5 space-y-3 overflow-y-auto">
-            {/* Tips como chips */}
-            <div className="flex flex-wrap gap-1.5">
-              {current.tips?.map((tip, i) => (
-                <motion.span
-                  key={`${step}-tip-${i}`}
-                  initial={{ opacity: 0, scale: 0.96, y: 8 }}
-                  animate={{ opacity: 1, scale: 1, y: 0 }}
-                  transition={{ delay: 0.15 + Math.min(i, 6) * 0.04, duration: 0.2, ease: "easeOut" }}
-                  className="text-[10px] font-bold px-2 py-1 rounded-full bg-slate-100 text-slate-700 flex items-center gap-1"
-                >
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                  {tip}
-                </motion.span>
-              ))}
-            </div>
-
             {/* Progress bar con gradiente (transición CSS corta, sin brillo infinito) */}
             <div className="relative h-2 rounded-full bg-slate-100 overflow-hidden">
               <div

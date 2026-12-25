@@ -1,3 +1,5 @@
+import Ayuda from "@/components/motion/Ayuda";
+import { confirmar } from "@/lib/confirmar";
 import React, { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Link } from "react-router-dom";
@@ -165,7 +167,7 @@ export default function Settings() {
   };
 
   const handleGhApply = async () => {
-    if (!window.confirm("¿Aplicar la actualización desde GitHub?\n\nEsto sobreescribirá cambios locales y reiniciará los servicios.")) return;
+    if (!(await confirmar({ tipo: "pregunta", titulo: "¿Actualizar ahora?", detalle: "Reemplaza cambios locales y reinicia.", si: "Actualizar" }))) return;
     setGhApplying(true);
     try {
       const res = await applyGithubUpdate(true);
@@ -284,6 +286,9 @@ export default function Settings() {
           reminder_hours_before: data.reminder_hours_before ?? 0,
           admin_email: data.admin_email ?? "",
           admin_whatsapp: data.admin_whatsapp ?? "",
+          resend_sender_name: data.resend_sender_name ?? "",
+          resend_subject_template: data.resend_subject_template ?? "",
+          resend_cc: data.resend_cc ?? "",
           notification_channel: data.notification_channel ?? "email",
           resend_api_key: data.has_resend_key ? "re_" + "•".repeat(20) + "••••" : "",
           telegram_enabled: data.telegram_enabled ?? false,
@@ -360,7 +365,7 @@ export default function Settings() {
   };
 
   const handleDisconnectGmail = async () => {
-    if (!window.confirm("¿Desconectar Gmail? Los recordatorios ya no llegarán por este canal.")) return;
+    if (!(await confirmar({ titulo: "¿Desconectar Gmail?", si: "Desconectar" }))) return;
     setGmailBusy(true);
     try {
       const API = process.env.REACT_APP_BACKEND_URL;
@@ -571,7 +576,7 @@ export default function Settings() {
     notif.reminders_enabled, notif.reminder_periods, notif.reminder_time, notif.reminder_hours_before,
     notif.desktop_notifications, notif.email_enabled, notif.telegram_enabled, notif.ntfy_enabled,
     notif.ntfy_topic, notif.admin_email, notif.telegram_chat_id, notif.telegram_bot_token, notif.resend_api_key,
-    notif.timezone,
+    notif.timezone, notif.resend_sender_name, notif.resend_subject_template, notif.resend_cc,
   ]);
   const autoPrev = React.useRef(null);
   useEffect(() => {
@@ -991,10 +996,8 @@ export default function Settings() {
                   {language === "es" ? "Toca para expandir" : "Tap to expand"}
                 </span>
               </div>
-              <p className="text-[10px] text-slate-500 -mt-1">
-                Puedes usar varios a la vez. El aviso de este equipo sale aunque la app esté cerrada; celular, Telegram y correo
-                se envían con Cinema Reservas abierta (si estaba cerrada, en cuanto la abres).
-              </p>
+              <Ayuda>Puedes usar varios a la vez. El aviso de este equipo sale aunque la app esté cerrada; celular, Telegram y correo
+                se envían con Cinema Reservas abierta (si estaba cerrada, en cuanto la abres).</Ayuda>
 
               {/* ─── 0. Pop-up nativo de Windows / macOS (recomendado, sin configurar) ─── */}
               {(() => {
@@ -1063,7 +1066,7 @@ export default function Settings() {
 
                                 {!notif.reminders_enabled && (
                                   <p className="text-[11px] text-amber-700 bg-amber-50 rounded-lg p-2.5 font-semibold">
-                                    Activa «recordatorios automáticos» arriba y pulsa Guardar para empezar a recibir avisos.
+                                    Actívalos arriba y guarda.
                                   </p>
                                 )}
 
@@ -1211,8 +1214,8 @@ export default function Settings() {
                               </div>
                               <div>
                                 <label className="text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1 block">Remitente</label>
-                                <input type="text" value={notif.sender_name || ""}
-                                  onChange={e => setNotif(p => ({ ...p, sender_name: e.target.value }))}
+                                <input type="text" value={notif.resend_sender_name || ""}
+                                  onChange={e => setNotif(p => ({ ...p, resend_sender_name: e.target.value }))}
                                   placeholder="Cinema Productions"
                                   data-testid="notif-sender-name"
                                   className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-300" />
@@ -1222,35 +1225,25 @@ export default function Settings() {
                               <label className="text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1 block">
                                 {language === "es" ? "Asunto (opcional)" : "Subject (optional)"}
                               </label>
-                              <input type="text" value={notif.email_subject || ""}
-                                onChange={e => setNotif(p => ({ ...p, email_subject: e.target.value }))}
-                                placeholder="Recordatorio: eventos próximos"
+                              <input type="text" value={notif.resend_subject_template || ""}
+                                onChange={e => setNotif(p => ({ ...p, resend_subject_template: e.target.value }))}
+                                placeholder="Recordatorio"
                                 data-testid="notif-email-subject"
                                 className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-300" />
                             </div>
                             <div>
                               <label className="text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1 block">CC (coma)</label>
-                              <input type="text" value={notif.cc_emails || ""}
-                                onChange={e => setNotif(p => ({ ...p, cc_emails: e.target.value }))}
+                              <input type="text" value={notif.resend_cc || ""}
+                                onChange={e => setNotif(p => ({ ...p, resend_cc: e.target.value }))}
                                 placeholder="socio@email.com, asistente@email.com"
                                 data-testid="notif-cc-emails"
                                 className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-300" />
                             </div>
-                            <div className="flex items-center justify-between bg-white/50 rounded-lg px-3 py-2">
-                              <div>
-                                <p className="text-[11px] font-bold text-slate-700">
-                                  {language === "es" ? "Enviar también al cliente" : "Also send to client"}
-                                </p>
-                                <p className="text-[9px] text-slate-400">
-                                  {language === "es" ? "Al email del cliente en la reserva" : "To the client's reservation email"}
-                                </p>
-                              </div>
-                              <button data-testid="notify-client-toggle"
-                                onClick={() => setNotif(p => ({ ...p, notify_client: !p.notify_client }))}
-                                className={`w-9 h-5 rounded-full transition-all relative shrink-0 ${notif.notify_client ? "bg-blue-500" : "bg-slate-200"}`}>
-                                <span className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow-sm transition-all ${notif.notify_client ? "left-[18px]" : "left-0.5"}`} />
-                              </button>
-                            </div>
+                            <p className="text-[10px] text-slate-500 leading-relaxed">
+                              {language === "es"
+                                ? "Con la cuenta gratis, Resend solo escribe a tu propio correo. Para enviar a otros, verifica tu dominio y pon en Remitente: Mi Estudio <avisos@tudominio.com>"
+                                : "On the free plan Resend only writes to your own email. To send to others, verify your domain and set the sender as: My Studio <hello@yourdomain.com>"}
+                            </p>
                             <motion.button whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.97 }}
                               onClick={handleTestEmail} disabled={emailTestLoading}
                               data-testid="test-email-btn"
@@ -1390,7 +1383,7 @@ export default function Settings() {
                             {active ? "ACTIVO" : "OFF"}
                           </span>
                         </div>
-                        <p className="text-[10px] text-slate-500 truncate">Avisos en tu teléfono · gratis, sin crear cuenta</p>
+                        <p className="text-[10px] text-slate-500 truncate">En tu teléfono, gratis</p>
                       </div>
                       <button data-testid="ntfy-toggle"
                         onClick={(e) => { e.stopPropagation(); setNotif(p => ({ ...p, ntfy_enabled: !p.ntfy_enabled })); }}

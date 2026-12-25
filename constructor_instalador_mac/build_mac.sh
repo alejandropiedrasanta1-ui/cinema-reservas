@@ -17,6 +17,7 @@ PY="${PYTHON:-python3}"
 rm -rf build dist
 "$PY" -m pip install -q pywebview        # interfaz web (por si el workflow no lo instala)
 cp "$SRV/build/logo.png" "$UI/ui_web/logo.png"
+cp "$SRV/build/logo.png" "$UI/ui_setup/logo.png"
 # Proteccion: el servidor va COMPILADO (.pyc, no texto legible) con el mismo Python que
 # empaqueta PyInstaller (misma version = el .app lo puede ejecutar).
 rm -rf _app_src && mkdir -p _app_src
@@ -35,8 +36,8 @@ echo "[1/4] Empaquetando app + servidor + Python (PyInstaller)…"
   --paths "$SRV" --paths "$UI" --paths . \
   --hidden-import server_deps --hidden-import webui --hidden-import web_launcher \
   --hidden-import webview.platforms.cocoa --collect-data webview \
-  --add-data "$UI/ui_web/index.html:ui_web" --add-data "$UI/ui_web/app.css:ui_web" \
-  --add-data "$UI/ui_web/logo.png:ui_web" \
+  --add-data "$UI/ui_web:ui_web" \
+  --add-data "$UI/ui_setup:ui_setup" \
   --collect-submodules uvicorn --collect-submodules mongomock_motor --collect-submodules motor \
   --collect-submodules pymongo --collect-submodules dns --collect-data certifi --collect-data tzdata \
   --add-data "$SRV/build:build" --add-data "$SRV/themes:themes" --add-data "$SRV/version.txt:." \
@@ -90,11 +91,8 @@ fi
 
 echo "[3/4] Prueba rapida de la interfaz web y del servidor empaquetados…"
 "dist/$APP/Contents/MacOS/CinemaReservas" --selftest || { echo "FALTA la interfaz web en el .app"; exit 1; }
-# el servidor solo arranca con licencia (firmada por cinemaproductions.shop). En GitHub se usa
-# la clave secreta de pruebas (secreto CP_CI_TOKEN); en tu Mac, la licencia que tengas activada.
-if [ -n "${GITHUB_ACTIONS:-}" ] && [ -z "${CP_CI_TOKEN:-}" ]; then
-  echo "   AVISO: falta el secreto CP_CI_TOKEN en GitHub: se omite la prueba del servidor con licencia"
-else
+# El servidor arranca con licencia o durante la prueba gratis: en GitHub (un Mac recien creado) empieza
+# la prueba; en tu Mac, usa la licencia que tengas activada.
 CP_DEV_NO_LICENSE="${CP_CI_TOKEN:-}" CP_NO_BROWSER=1 "dist/$APP/Contents/MacOS/CinemaReservas" --server >/tmp/cr_smoke.log 2>&1 &
 PID=$!
 OK=0
@@ -105,9 +103,9 @@ done
 kill $PID 2>/dev/null || true; pkill -f "CinemaReservas.*--server" 2>/dev/null || true
 if [ "$OK" != "1" ]; then echo "FALLO la prueba del servidor:"; tail -30 /tmp/cr_smoke.log; exit 1; fi
 echo "   servidor OK"
-fi
-# sin licencia NO debe arrancar (ni con el atajo de desarrollo)
+# sin licencia y con la prueba ya usada NO debe arrancar (ni con el atajo de desarrollo)
 if [ -n "${GITHUB_ACTIONS:-}" ]; then
+  python3 -c "import sys; sys.path.insert(0, '../app_servidor'); import license_core as l; l.deactivate_local(force=True); s = l.check_local(); sys.exit(0 if s.trial_over else 1)"
   CP_DEV_NO_LICENSE=1 CP_NO_BROWSER=1 "dist/$APP/Contents/MacOS/CinemaReservas" --server >/tmp/cr_nolic.log 2>&1 && RC=0 || RC=$?
   [ "$RC" = "3" ] || { echo "FALLO: arranco sin licencia (codigo $RC)"; tail -20 /tmp/cr_nolic.log; exit 1; }
   echo "   sin licencia no arranca: OK"

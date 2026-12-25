@@ -102,7 +102,7 @@ export default function EventNotificationPopup({
               className="absolute top-4 right-4 z-20 w-8 h-8 rounded-full flex items-center justify-center text-white/70 hover:text-white transition-colors"
               style={{ background: "rgba(255,255,255,0.10)", border: "1px solid rgba(255,255,255,0.15)" }}
               data-testid="event-popup-close"
-              aria-label="Close"
+              aria-label={language === "es" ? "Cerrar" : "Close"}
             >
               <X size={16} />
             </button>
@@ -152,8 +152,8 @@ export default function EventNotificationPopup({
                     className="text-white/70 text-sm font-semibold mt-1.5"
                   >
                     {language === "es"
-                      ? "Prepárate: aquí están los más próximos"
-                      : "Get ready — here are the nearest ones"}
+                      ? "Los más próximos"
+                      : "The nearest ones"}
                   </motion.p>
                 </div>
               </div>
@@ -228,7 +228,7 @@ export default function EventNotificationPopup({
                     transition={{ delay: 0.3, duration: 0.2 }}
                     className="text-center text-white/60 text-xs font-bold pt-1"
                   >
-                    {language === "es" ? `+${extra} evento(s) más` : `+${extra} more event(s)`}
+                    {language === "es" ? `+${extra} ${extra === 1 ? "evento" : "eventos"} más` : `+${extra} more`}
                   </motion.p>
                 )}
               </div>

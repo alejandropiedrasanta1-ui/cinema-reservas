@@ -64,6 +64,7 @@ function PageHeader({
         <div className="min-w-0">
           <h1
             className="relative text-[clamp(1.85rem,9vw,3rem)] font-black gradient-text tracking-tight leading-none overflow-hidden"
+            title={typeof subtitle === "string" ? subtitle : undefined}
             style={{ fontFamily: "Cabinet Grotesk, sans-serif" }}
           >
             {title}
@@ -78,7 +79,7 @@ function PageHeader({
             className="h-[3px] w-16 rounded-full mt-2"
           />
 
-          {subtitle && (
+          {subtitle && !(typeof subtitle === "string" && subtitle.split(/\s+/).length > 6) && (
             <p className="text-sm text-slate-500 font-semibold mt-2">
               {subtitle}
             </p>

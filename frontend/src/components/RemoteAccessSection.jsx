@@ -1,3 +1,4 @@
+import Ayuda from "@/components/motion/Ayuda";
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { QRCodeSVG } from "qrcode.react";
@@ -95,9 +96,7 @@ export default function RemoteAccessSection({ bare = false }) {
             <div className="flex items-center justify-between p-3.5 rounded-2xl glass border border-white/50">
               <div className="flex-1 pr-3">
                 <p className="text-sm font-bold text-slate-700">Abrir la app desde el celular</p>
-                <p className="text-[11px] text-slate-500 mt-0.5">
-                  Funciona con datos móviles o cualquier Wi-Fi. Pide la contraseña de la app para entrar.
-                </p>
+                <Ayuda>Funciona con datos móviles o cualquier Wi-Fi. Pide la contraseña de la app para entrar.</Ayuda>
               </div>
               <button
                 type="button"
@@ -116,8 +115,7 @@ export default function RemoteAccessSection({ bare = false }) {
               <div className="flex items-start gap-2 p-3 rounded-xl bg-amber-50 border border-amber-200 text-[12px] text-amber-800">
                 <Lock size={14} className="shrink-0 mt-0.5" />
                 <span>
-                  Para activarlo, primero pon arriba una contraseña de al menos {st.min_password} caracteres.
-                  Así nadie más puede entrar a tus datos.
+                  Primero pon una contraseña de {st.min_password} caracteres o más.
                 </span>
               </div>
             )}
@@ -155,7 +153,7 @@ export default function RemoteAccessSection({ bare = false }) {
                 <div className="mt-2 h-1.5 rounded-full bg-slate-200 overflow-hidden">
                   <div className="h-full btn-primary transition-all" style={{ width: `${st.progress}%` }} />
                 </div>
-                <p className="text-[10px] text-slate-500 mt-1.5">Se descarga el conector gratuito de Cloudflare (solo esta vez).</p>
+                <Ayuda>Se descarga el conector gratuito de Cloudflare (solo esta vez).</Ayuda>
               </div>
             )}
             {on && (st.status === "starting" || st.status === "off") && (
@@ -239,10 +237,8 @@ export default function RemoteAccessSection({ bare = false }) {
 
             <div className="flex items-start gap-2 text-[11px] text-slate-500 border-t border-white/40 pt-3">
               <Info size={12} className="shrink-0 mt-px" />
-              <span>
-                Es gratis y no hace falta abrir puertos ni crear cuentas. La PC tiene que estar encendida, con internet y con la app abierta.
-                La dirección cambia cada vez que se reinicia la app; por eso conviene el aviso automático.
-              </span>
+              <Ayuda>Es gratis y no hace falta abrir puertos ni crear cuentas. La PC tiene que estar encendida, con internet y con la app abierta.
+                La dirección cambia cada vez que se reinicia la app; por eso conviene el aviso automático.</Ayuda>
             </div>
           </>
         )}

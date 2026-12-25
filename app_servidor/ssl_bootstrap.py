@@ -29,6 +29,7 @@ API:
 
 from __future__ import annotations
 
+import hashlib
 import ipaddress
 import os
 import sys
@@ -36,20 +37,30 @@ from datetime import datetime, timedelta, UTC
 from pathlib import Path
 
 
-def _cert_dir() -> Path:
-    """Directorio persistente para guardar el par cert/key.
-
-    En Windows: %LOCALAPPDATA%\\CinemaProductions\\ssl
-    En macOS:   ~/Library/Application Support/CinemaProductions/ssl
-    En Linux:   ~/.local/share/CinemaProductions/ssl
-    """
+def carpeta_base() -> Path:
+    """Donde vive todo lo de Cinema Reservas. En Windows es la carpeta (o el disco) que el cliente eligió
+    al instalar: la que tiene CinemaProductions.exe. Sin instalar (desarrollo), la de siempre."""
     if sys.platform == "win32":
+        aqui = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent
+        for c in (aqui, aqui.parent):
+            if (c / "CinemaProductions.exe").exists():
+                return c
         base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
     elif sys.platform == "darwin":
         base = Path.home() / "Library" / "Application Support"
     else:
         base = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
-    d = base / "CinemaProductions" / "ssl"
+    return base / "CinemaProductions"
+
+
+def _cert_dir() -> Path:
+    """Directorio persistente para guardar el par cert/key.
+
+    En Windows: la carpeta donde se instaló, \\ssl
+    En macOS:   ~/Library/Application Support/CinemaProductions/ssl
+    En Linux:   ~/.local/share/CinemaProductions/ssl
+    """
+    d = carpeta_base() / "ssl"
     d.mkdir(parents=True, exist_ok=True)
     return d
 
@@ -127,12 +138,26 @@ def _is_valid(cert_path: Path) -> bool:
     """True si el cert existe y NO caduca en los próximos 30 días."""
     if not cert_path.exists() or cert_path.stat().st_size == 0:
         return False
+    # La caducidad se apunta la primera vez junto a la huella del certificado: cargar «cryptography»
+    # solo para mirar una fecha (dura 10 años) retrasaba cada arranque.
+    pem = cert_path.read_bytes()
+    huella, nota = hashlib.sha256(pem).hexdigest(), cert_path.with_name("cert.vence")
+    try:
+        apuntada, vence = nota.read_text(encoding="ascii").split()
+        if apuntada == huella:
+            return datetime.fromisoformat(vence) > datetime.now(UTC) + timedelta(days=30)
+    except (OSError, ValueError, TypeError):
+        pass
     try:
         from cryptography import x509
-        cert = x509.load_pem_x509_certificate(cert_path.read_bytes())
+        cert = x509.load_pem_x509_certificate(pem)
         not_after = cert.not_valid_after_utc if hasattr(cert, "not_valid_after_utc") else cert.not_valid_after
         if not_after.tzinfo is None:
             not_after = not_after.replace(tzinfo=UTC)
+        try:
+            nota.write_text(f"{huella} {not_after.isoformat()}", encoding="ascii")
+        except OSError:
+            pass
         return not_after > datetime.now(UTC) + timedelta(days=30)
     except Exception:
         return False

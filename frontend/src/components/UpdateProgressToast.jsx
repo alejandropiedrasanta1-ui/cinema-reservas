@@ -5,6 +5,7 @@ import { Loader2, Download, Package, CheckCircle2, AlertTriangle, X } from "luci
 import { Progress } from "@/components/ui/progress";
 import { useLocation, useNavigate } from "react-router-dom";
 import { getUpdateProgress } from "@/lib/api";
+import { enUso } from "@/lib/enUso";
 
 /**
  * Barra de progreso persistente (flotante) para el auto-update.
@@ -55,8 +56,10 @@ export default function UpdateProgressToast() {
     let cancelled = false;
     let timer = null;
     let lastJson = "";
-    let busy = false;
+    let busy = false, started = false;
     const tick = async () => {
+      if (started && !busy && !enUso()) { timer = setTimeout(tick, 10000); return; }
+      started = true;
       busy = false;
       try {
         const p = await getUpdateProgress();

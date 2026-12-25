@@ -39,7 +39,8 @@ def supported() -> bool:
 
 
 def _app_home() -> Path:
-    return Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "CinemaProductions"
+    import ssl_bootstrap
+    return ssl_bootstrap.carpeta_base()
 
 
 def _logo_png() -> str:

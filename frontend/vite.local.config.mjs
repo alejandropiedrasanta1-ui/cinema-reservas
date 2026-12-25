@@ -1,10 +1,10 @@
 // Desarrollo local de las pantallas de Cinema Reservas (Windows/Mac).
-// Usa la misma configuracion que vite.config.js, pero:
+// Usa la misma configuracion que vite.config.mjs, pero:
 //  - sirve en http://127.0.0.1:3010 (o $PORT) con recarga en vivo,
 //  - envia /api al servidor de desarrollo (modo_desarrollo/servidor_dev.ps1, puerto 8002).
 // Uso:  npx vite --config vite.local.config.mjs
 import { defineConfig } from "vite";
-import base from "./vite.config.js";
+import base from "./vite.config.mjs";
 
 export default defineConfig((env) => {
   const cfg = base(env);

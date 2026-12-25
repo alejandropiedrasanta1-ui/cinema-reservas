@@ -1,15 +1,15 @@
 import { localDate } from "@/lib/apiMsg";
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import { getStats, getReservations, getSocios } from "@/lib/api";
+import { getStats, getReservations, getSociosLite, peekApi, SOCIOS_SIN_FOTO } from "@/lib/api";
 import { CalendarDays, Clock, CreditCard, TrendingUp, Plus, ArrowRight, BarChart2, DollarSign, Camera, User, CheckCircle, AlertCircle, LayoutDashboard, MapPin, Sparkles, Flame, Zap, Bell } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useSettings, STATUS_COLOR_CLASSES } from "@/context/SettingsContext";
-import ReservationForm from "@/components/ReservationForm";
+import ReservationForm from "@/components/ReservationFormLazy";
 import { getEventConfig, getEventTypeName } from "@/lib/eventConfig";
 import MonthlyEventsBanner from "@/components/MonthlyEventsBanner";
 import EventNotificationPopup from "@/components/EventNotificationPopup";
-import NextEventReminderPopup from "@/components/NextEventReminderPopup";
+import NextEventReminderPopup, { reminderDue } from "@/components/NextEventReminderPopup";
 import AnimatedEventTypeCard from "@/components/AnimatedEventTypeCard";
 import PageHeader from "@/components/PageHeader";
 import DemoToggle from "@/components/DemoToggle";
@@ -152,12 +152,26 @@ function EventTypeCard({ type, count, total, index }) {
   );
 }
 
+// Eventos de este mes: primero los que vienen; los que ya pasaron, al final
+function eventsOfMonth(reservations) {
+  const month = localDate().slice(0, 7), today = localDate();
+  const list = reservations
+    .filter(r => r.event_date?.startsWith(month) && r.status !== "Cancelado")
+    .sort((a, b) => a.event_date.localeCompare(b.event_date));
+  return [...list.filter(e => e.event_date >= today), ...list.filter(e => e.event_date < today)];
+}
+
 export default function Dashboard() {
-  const [stats, setStats] = useState(null);
-  const [recent, setRecent] = useState([]);
-  const [all, setAll] = useState([]);
-  const [socios, setSocios] = useState([]);
-  const [loading, setLoading] = useState(true);
+  // Lo último leído: el Panel se pinta al instante y se refresca en silencio
+  const [cached] = useState(() => {
+    const s = peekApi("/stats"), r = peekApi("/reservations"), sc = peekApi(SOCIOS_SIN_FOTO);
+    return s && r && sc ? { s, r, sc } : null;
+  });
+  const [stats, setStats] = useState(cached?.s ?? null);
+  const [all, setAll] = useState(cached?.r ?? []);
+  const recent = useMemo(() => eventsOfMonth(all), [all]);
+  const [socios, setSocios] = useState(cached?.sc ?? []);
+  const [loading, setLoading] = useState(!cached);
   const [showForm, setShowForm] = useState(false);
   const [typeFilter, setTypeFilter] = useState("month"); // "month" | "year" | "all"
   const navigate = useNavigate();
@@ -175,24 +189,10 @@ export default function Dashboard() {
   const load = async ({ silent = false } = {}) => {
     if (!silent) setLoading(true);
     try {
-      const [s, r, sc] = await Promise.all([getStats(), getReservations(), getSocios()]);
+      const [s, r, sc] = await Promise.all([getStats(), getReservations(), getSociosLite()]);
       setStats(s);
       setSocios(sc);
       setAll(r);
-      const now = new Date();
-      const cm = now.getMonth();
-      const cy = now.getFullYear();
-      const monthEvents = [...r]
-        .filter(res => {
-          if (!res.event_date) return false;
-          if (res.status === "Cancelado") return false;
-          const d = new Date(res.event_date + "T00:00:00");
-          return d.getMonth() === cm && d.getFullYear() === cy;
-        })
-        .sort((a, b) => new Date(a.event_date) - new Date(b.event_date));
-      // primero los que vienen; los que ya pasaron este mes, al final
-      const today = localDate();
-      setRecent([...monthEvents.filter(e => e.event_date >= today), ...monthEvents.filter(e => e.event_date < today)]);
     } catch (e) { console.error(e); } finally { if (!silent) setLoading(false); }
   };
 
@@ -209,7 +209,7 @@ export default function Dashboard() {
     return d >= _endCurrent;
   });
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load({ silent: !!cached }); }, []);
 
   const formatDate = (dt) => { if (!dt) return "-"; const [y, m, day] = dt.split("-"); return `${day}/${m}/${y}`; };
   const dateStr = new Date().toLocaleDateString(language === "es" ? "es-MX" : "en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
@@ -272,6 +272,10 @@ export default function Dashboard() {
   const daysToNext = nextEvent
     ? Math.round((new Date(nextEvent.event_date + "T00:00:00") - _today) / 86400000)
     : null;
+  // Una sola ventana al abrir: si toca el recordatorio del próximo evento, el aviso del mes no sale
+  // (antes aparecían las dos encimadas y hablaban del mismo evento)
+  const reminderFirst = useRef(false);
+  if (!loading && reminderDue(nextEvent, daysToNext)) reminderFirst.current = true;
   const nextCfg = nextEvent ? getEventConfig(nextEvent.event_type) : null;
   const NextIcon = nextCfg?.icon;
   const isEventToday = daysToNext === 0;
@@ -351,7 +355,7 @@ export default function Dashboard() {
 
       {/* Animated banner: month events + future pending events (replaces stat cards) */}
       {loading ? (
-        <div className="h-72 glass rounded-[32px] animate-pulse mb-8" />
+        <div className="cp-tarda"><div className="h-72 glass rounded-[32px] animate-pulse mb-8" /></div>
       ) : (
         <MonthlyEventsBanner
           monthEvents={recent}
@@ -366,7 +370,7 @@ export default function Dashboard() {
       )}
 
       {/* Popup notification (only fires once per month via sessionStorage) */}
-      {!loading && recent.length > 0 && (
+      {!loading && recent.length > 0 && !reminderFirst.current && (
         <EventNotificationPopup
           events={recent}
           monthName={currentMonthName}
@@ -402,7 +406,7 @@ export default function Dashboard() {
             </span>
             {recent.length > 0 && (
               <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 whitespace-nowrap">
-                {recent.length} {language === "es" ? "evento(s)" : "event(s)"}
+                {recent.length} {language === "es" ? (recent.length === 1 ? "evento" : "eventos") : (recent.length === 1 ? "event" : "events")}
               </span>
             )}
           </div>
@@ -417,7 +421,9 @@ export default function Dashboard() {
           </motion.button>
         </div>
 
-        {recent.length === 0 ? (
+        {loading ? (
+          <div className="h-56" aria-busy="true" />     /* antes decía «Sin eventos» un instante, mientras cargaba */
+        ) : recent.length === 0 ? (
           <div className="py-16 text-center">
             <div className="w-16 h-16 rounded-3xl bg-slate-100/80 flex items-center justify-center mx-auto mb-3 animate-float">
               <CalendarDays size={24} className="text-slate-300" />
@@ -970,7 +976,7 @@ export default function Dashboard() {
                     >
                       {isActive && (
                         <motion.span
-                          layoutId="event-types-filter-pill"
+                          layoutId="event-types-filter-pill" layoutDependency={opt.key}
                           className="absolute inset-0 rounded-full"
                           style={{ background: "linear-gradient(135deg,#ec4899,#a855f7)" }}
                           transition={{ type: "spring", stiffness: 350, damping: 30 }}

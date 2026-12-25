@@ -1,0 +1,135 @@
+// Lo que rodea a una interfaz que no es la clásica: la elegida ocupa toda la ventana en agenda, equipo y
+// metas; las demás páginas (ficha, ajustes, base de datos…) se abren como siempre con una barra de su estilo.
+import "./fuentes.css";
+import { Component, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { MoreHorizontal, Search } from "lucide-react";
+import { useSettings } from "@/context/SettingsContext";
+import { useNavItems } from "@/components/sidebar/navItems";
+import GithubUpdateNotifier from "@/components/GithubUpdateNotifier";
+import UpdateFailureDialog from "@/components/UpdateFailureDialog";
+import UpdateProgressToast from "@/components/UpdateProgressToast";
+import ReservationForm from "@/components/ReservationFormLazy";
+import { lazyPage } from "@/lib/lazyPage";
+import { INTERFACES, getInterfaz } from "./catalogo";
+import { useEstudio } from "./useEstudio";
+
+const PANTALLAS = Object.fromEntries(INTERFACES.filter((i) => i.carga).map((i) => [i.id, lazyPage(i.carga)]));
+const RUTAS = { agenda: "/dashboard", equipo: "/socios", metas: "/metas" };
+const vistaDe = (ruta) => (ruta === "/socios" ? "equipo" : ruta === "/metas" ? "metas" : "agenda");
+
+/** Interfaz puesta. En ventanas angostas (y en el celular) se usa la clásica, que se adapta a ellas. */
+export function useInterfaz() {
+  const { interfaz } = useSettings();
+  const [ancha, setAncha] = useState(() => window.matchMedia("(min-width: 900px)").matches);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 900px)"), on = () => setAncha(mq.matches);
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+  return ancha ? getInterfaz(interfaz).id : "clasica";
+}
+/** ¿Esta dirección la dibuja la interfaz? La lista con buscador y «?clasico=1» abren la página de siempre. */
+export const esVistaPropia = ({ pathname, search }) => {
+  const p = new URLSearchParams(search);
+  return ["/dashboard", "/calendario", "/socios", "/metas"].includes(pathname) && p.get("vista") !== "lista" && p.get("clasico") !== "1";
+};
+
+const variables = (b, oscuro) => { const c = { ...b, ...(oscuro ? b.oscuro : {}) }; return { "--b-fondo": c.fondo, "--b-tinta": c.tinta, "--b-suave": c.suave, "--b-activo": c.activo, "--b-activo-tinta": c.activoTinta, "--b-linea": c.linea, "--b-radio": c.radio, "--b-letra": c.letra }; };
+
+/** Logo del negocio, si puso uno; si no, el nombre de la app. */
+export function Marca({ className = "" }) {
+  const { logoUrl, logoHidden } = useSettings();
+  if (logoHidden) return null;
+  return <span className={`if-marca ${className}`}>{logoUrl ? <img src={logoUrl} alt="" /> : "Cinema Reservas"}</span>;
+}
+
+/** Botón «Más» con el resto de las páginas. Se viste con --mas-fondo, --mas-tinta, --mas-toque y --mas-radio. */
+export function MenuMas({ className = "", children }) {
+  const { language } = useSettings();
+  const es = language !== "en";
+  const items = useNavItems().filter((i) => !["/dashboard", "/calendario", "/socios", "/metas"].includes(i.path));
+  const [abierto, setAbierto] = useState(false);
+  const caja = useRef(null);
+  useEffect(() => {
+    if (!abierto) return;
+    const fuera = (e) => { if (!caja.current?.contains(e.target)) setAbierto(false); };
+    const tecla = (e) => { if (e.key === "Escape") { setAbierto(false); caja.current?.querySelector("button")?.focus(); } };
+    document.addEventListener("pointerdown", fuera); document.addEventListener("keydown", tecla);
+    return () => { document.removeEventListener("pointerdown", fuera); document.removeEventListener("keydown", tecla); };
+  }, [abierto]);
+  return (
+    <span className="if-mas" ref={caja}>
+      <button type="button" className={className} aria-haspopup="true" aria-expanded={abierto} aria-label={es ? "Más opciones" : "More options"} data-testid="if-mas" onClick={() => setAbierto((v) => !v)}>{children || <MoreHorizontal size={22} />}</button>
+      {abierto && (
+        <span className="if-mas-caja" onClick={() => setAbierto(false)}>
+          <Link to="/calendario?vista=lista"><Search size={18} />{es ? "Buscar reservas" : "Search bookings"}</Link>
+          {items.map((i) => <Link key={i.path} to={i.path}><i.icon size={18} />{i.label}</Link>)}
+        </span>
+      )}
+    </span>
+  );
+}
+
+function Barra({ id }) {
+  const { darkMode } = useSettings();
+  const items = useNavItems(), { pathname } = useLocation();
+  const activa = (p) => pathname === p || (p === "/calendario" && pathname.startsWith("/reservaciones"));
+  const principal = ["/dashboard", "/calendario", "/socios", "/metas"];
+  const grupo = (l) => l.map((i) => <Link key={i.path} to={i.path === "/calendario" ? "/calendario?vista=lista" : i.path} aria-current={activa(i.path) ? "page" : undefined} data-testid={`nav-${i.path.slice(1)}`}>{i.label}</Link>);
+  return (
+    <header className="if-barra" style={variables(getInterfaz(id).barra, darkMode)}>
+      <Marca />
+      <nav>{grupo(items.filter((i) => principal.includes(i.path)))}<span className="if-raya" />{grupo(items.filter((i) => !principal.includes(i.path)))}</nav>
+    </header>
+  );
+}
+
+export default function Marco({ id, propia, children }) {
+  return (
+    <div className="min-h-screen" data-interfaz={id} style={{ position: "relative", zIndex: 1 }}>
+      <GithubUpdateNotifier />
+      <UpdateFailureDialog />
+      <UpdateProgressToast />
+      {!propia && <Barra id={id} />}
+      <main className={propia ? "if-main" : "relative z-10"}>{children}</main>
+    </div>
+  );
+}
+
+// Si una interfaz falla, nunca deja a nadie fuera de sus datos: se ofrece volver a la clásica
+class Rescate extends Component {
+  state = { error: null };
+  static getDerivedStateFromError(error) { return { error }; }
+  componentDidCatch(error) { import("@/lib/errorReporter").then(({ reportError }) => reportError({ source: "frontend", message: `Interfaz ${this.props.id}: ${error?.message}`, stack: error?.stack || "" })).catch(() => {}); }
+  render() {
+    if (!this.state.error) return this.props.children;
+    return <div className="if-roto" role="alert"><p><b>{this.props.es ? "Esta interfaz no se pudo mostrar." : "This interface could not be shown."}</b><br />{this.props.es ? "Tus datos están a salvo." : "Your data is safe."}</p><button type="button" onClick={this.props.salir}>{this.props.es ? "Usar la interfaz clásica" : "Use the classic interface"}</button></div>;
+  }
+}
+
+export function InterfazActiva({ id }) {
+  const { changeInterfaz, language } = useSettings();
+  return <Rescate key={id} id={id} es={language !== "en"} salir={() => changeInterfaz("clasica")}><Escenario id={id} /></Rescate>;
+}
+
+function Escenario({ id }) {
+  const estudio = useEstudio(), navigate = useNavigate(), { pathname } = useLocation();
+  const { darkMode } = useSettings();
+  const [params, setParams] = useSearchParams();
+  const [fecha, setFecha] = useState(null);          // formulario: null = cerrado, "" = sin fecha
+  const ir = useCallback((v) => navigate(RUTAS[v] || v), [navigate]);
+  const abrir = useCallback((rid) => navigate(`/reservaciones/${rid}`), [navigate]);
+  const nueva = useCallback((f = "") => setFecha(typeof f === "string" ? f : ""), []);
+  useEffect(() => {
+    if (params.get("nueva") !== "1") return;
+    setFecha(""); setParams((p) => { p.delete("nueva"); return p; }, { replace: true });
+  }, [params, setParams]);
+  const Pantalla = PANTALLAS[id], fondo = variables(getInterfaz(id).barra, darkMode)["--b-fondo"];
+  return (
+    <div className="if-raiz" style={{ background: fondo }}>
+      <Suspense fallback={null}><Pantalla estudio={estudio} vista={vistaDe(pathname)} ir={ir} abrir={abrir} nueva={nueva} /></Suspense>
+      {fecha !== null && <ReservationForm initialDate={fecha} onClose={() => setFecha(null)} onSaved={() => { setFecha(null); estudio.recargar(); }} />}
+    </div>
+  );
+}

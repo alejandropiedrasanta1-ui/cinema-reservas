@@ -1,3 +1,4 @@
+import { confirmar } from "@/lib/confirmar";
 import React, { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -14,6 +15,8 @@ import { getReservations } from "@/lib/api";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { Section } from "@/components/appearance/SectionShell";
+import InterfazSection from "@/components/appearance/InterfazSection";
+import SidebarDesignSection from "@/components/appearance/SidebarDesignSection";
 import AppearanceQuick from "@/components/appearance/AppearanceQuick";
 import { SectionSearchContext, matchesSearch } from "@/lib/sectionSearch";
 import { NavMenuSection } from "@/components/appearance/NavMenuSection";
@@ -135,7 +138,7 @@ export default function AppearancePage() {
     layoutDensity, changeLayoutDensity,
     pageTransition, changePageTransition,
     iconSize, changeIconSize,
-    sidebarStyle, changeSidebarStyle,
+    sidebarStyle, changeSidebarStyle, changeSidebarDesign,
     bgImage, changeBgImage,
     advancedStyle, changeAdvancedStyle,
     eventConfigs, updateEventTypeConfig, resetEventTypeConfig,
@@ -152,6 +155,7 @@ export default function AppearancePage() {
     reservationFormDesign, changeReservationFormDesign,
     socioFormDesign, changeSocioFormDesign,
     resetAppearanceToDefault,
+    interfaz,
   } = useSettings();
 
   // Modo simple (por defecto): solo lo importante. Lo demás, en «Opciones avanzadas».
@@ -301,17 +305,6 @@ export default function AppearancePage() {
             >
               {es ? "Apariencia" : "Appearance"}
             </motion.h1>
-            <motion.p
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 0.1, duration: 0.25 }}
-              className="text-sm md:text-base font-bold mt-2"
-              style={{ color: "#831843", opacity: 0.75 }}
-            >
-              {es
-                ? "Elige el color, tu logo y cómo se ve la app"
-                : "Choose the color, your logo and how the app looks"}
-            </motion.p>
           </div>
         </div>
       </motion.div>
@@ -323,7 +316,9 @@ export default function AppearancePage() {
         {/* ═══════════════════════════════════════════════════════════════
             NUEVAS SECCIONES: TEMAS · MENÚ · TUTORIAL
         ═══════════════════════════════════════════════════════════════ */}
+        <InterfazSection />
         <AppearanceQuick />
+        {interfaz === "clasica" && <SidebarDesignSection />}     {/* las demás interfaces traen su propio menú */}
 
         {advanced && <SavedThemesSection />}
         {advanced && <NavMenuSection />}
@@ -460,7 +455,7 @@ export default function AppearancePage() {
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white/60 border border-slate-200/70 px-4 py-3">
               <p className="text-xs text-slate-600">{es ? "¿Algo se ve raro? Vuelve al diseño original." : "Something looks off? Go back to the original design."}</p>
               <button type="button" data-testid="appearance-reset"
-                onClick={() => { if (window.confirm(es ? "¿Volver a la apariencia original? Tus datos no se tocan." : "Reset appearance to default? Your data is not affected.")) resetAppearanceToDefault(); }}
+                onClick={async () => { if (await confirmar({ tipo: "pregunta", titulo: es ? "¿Volver al original?" : "Back to the original look?", si: es ? "Volver" : "Reset" })) resetAppearanceToDefault(); }}
                 className="px-4 py-2 rounded-xl text-xs font-black bg-slate-900 text-white hover:bg-slate-800">
                 {es ? "Restablecer apariencia" : "Reset appearance"}
               </button>
@@ -483,7 +478,7 @@ export default function AppearancePage() {
             <OptionRow label={es ? "Densidad del contenido" : "Content Density"} testPrefix="density" current={layoutDensity} onChange={v => { changeLayoutDensity(v); toast({ title: `Densidad: ${v}` }); }} cols={3} defaultValue="standard"
               options={[{id:"comfortable",label:es?"Cómodo":"Comfortable"},{id:"standard",label:es?"Estándar":"Standard"},{id:"compact",label:es?"Compacto":"Compact"}]} />
 
-            <OptionRow label={es ? "Estilo de barra lateral" : "Sidebar Style"} testPrefix="sidebar-style" current={sidebarStyle} onChange={v => { changeSidebarStyle(v); toast({ title: `Sidebar: ${v}` }); }} cols={3} defaultValue="normal"
+            <OptionRow label={es ? "Borde del menú clásico" : "Classic menu style"} testPrefix="sidebar-style" current={sidebarStyle} onChange={v => { changeSidebarStyle(v); changeSidebarDesign("clasico"); toast({ title: es ? "Estilo del menú clásico cambiado" : "Classic menu style changed" }); }} cols={3} defaultValue="normal"
               options={[
                 { id:"normal",
                   label: es ? "Normal" : "Normal",

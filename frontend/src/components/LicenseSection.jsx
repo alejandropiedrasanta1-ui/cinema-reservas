@@ -1,3 +1,4 @@
+import Ayuda from "@/components/motion/Ayuda";
 import { useEffect, useState } from "react";
 import { KeyRound, ShieldCheck, AlertTriangle, RefreshCw, Loader2, Crown, ExternalLink, Monitor, Calendar, Wifi } from "lucide-react";
 import { Section } from "@/components/appearance/SectionShell";
@@ -5,6 +6,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiMsg } from "@/lib/apiMsg";
 import { getLicense, recheckLicense } from "@/lib/api";
 import { useSettings } from "@/context/SettingsContext";
+import { LICENCIA_CAMBIO, LicenciaForm, cuandoTermina } from "@/components/Prueba";
 
 function fmt(iso) {
   if (!iso) return "—";
@@ -23,7 +25,12 @@ export default function LicenseSection() {
   const [lic, setLic] = useState(null);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => { getLicense().then(setLic).catch(() => setLic({ available: false })); }, []);
+  useEffect(() => {
+    const cargar = () => getLicense().then(setLic).catch(() => setLic({ available: false }));
+    cargar();
+    window.addEventListener(LICENCIA_CAMBIO, cargar);        // activada desde el aviso de la prueba
+    return () => window.removeEventListener(LICENCIA_CAMBIO, cargar);
+  }, []);
 
   const verify = async () => {
     setBusy(true);
@@ -36,11 +43,11 @@ export default function LicenseSection() {
     } finally { setBusy(false); }
   };
 
-  const active = !!lic?.active;
+  const active = !!lic?.active, es = language !== "en", conClave = !!lic?.key_masked;
   const offlineLeft = daysFrom(lic?.offline_until);
   const badge = (
     <span className={`text-[10px] font-black px-2.5 py-1 rounded-full ${active ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-600"}`}>
-      {lic ? (active ? (language === "en" ? "ACTIVE" : "ACTIVA") : (language === "en" ? "INACTIVE" : "SIN ACTIVAR")) : "…"}
+      {lic ? (lic.trial ? (es ? "PRUEBA" : "TRIAL") : active ? (language === "en" ? "ACTIVE" : "ACTIVA") : (language === "en" ? "INACTIVE" : "SIN ACTIVAR")) : "…"}
     </span>
   );
 
@@ -69,26 +76,30 @@ export default function LicenseSection() {
             </div>
             <div className="min-w-0 flex-1">
               <p className={`text-base font-black ${active ? "text-emerald-800" : "text-red-700"}`} data-testid="license-state">
-                {active ? `${lic.type} activa` : "La licencia no está activa"}
+                {lic.trial ? (es ? "Prueba gratis" : "Free trial") : active ? `${lic.type} activa` : "La licencia no está activa"}
               </p>
               <p className={`text-xs ${active ? "text-emerald-700" : "text-red-600"}`}>
-                {active
-                  ? (lic.master ? "Acceso completo, sin vencimiento y sin necesidad de internet."
+                {lic.trial
+                  ? (es ? `Hasta ${cuandoTermina(lic.trial_end, es)}` : `Until ${cuandoTermina(lic.trial_end, es)}`)
+                  : active
+                  ? (lic.master ? "Para siempre"
                       : offlineLeft !== null && offlineLeft <= 7
                         ? `Conéctate a internet pronto: funciona sin conexión ${Math.max(0, offlineLeft)} día(s) más.`
-                        : "Todo en orden. Se verifica sola cada semana cuando hay internet.")
+                        : "Todo en orden")
                   : lic.reason}
               </p>
             </div>
           </div>
 
+          {!conClave && <LicenciaForm es={es} comprar={lic.buy_url} whatsapp="https://wa.me/50236573658" />}
+
           {/* Detalle */}
           <div className="rounded-2xl bg-white/70 border border-slate-100 px-4 divide-y divide-slate-100">
-            <Row icon={KeyRound} label="Clave" value={<span className="font-mono">{lic.key_masked || "—"}</span>} testId="license-key" />
-            {!lic.master && <Row icon={Calendar} label="Comprada por" value={lic.email || "—"} />}
-            <Row icon={Calendar} label="Activada el" value={fmt(lic.activated_at)} />
-            {!lic.master && <Row icon={Wifi} label="Última verificación" value={fmt(lic.last_check)} />}
-            {!lic.master && <Row icon={Wifi} label="Funciona sin internet hasta"
+            {conClave && <Row icon={KeyRound} label="Clave" value={<span className="font-mono">{lic.key_masked || "—"}</span>} testId="license-key" />}
+            {conClave && !lic.master && <Row icon={Calendar} label="Comprada por" value={lic.email || "—"} />}
+            {conClave && <Row icon={Calendar} label="Activada el" value={fmt(lic.activated_at)} />}
+            {conClave && !lic.master && <Row icon={Wifi} label="Última verificación" value={fmt(lic.last_check)} />}
+            {conClave && !lic.master && <Row icon={Wifi} label="Funciona sin internet hasta"
               value={`${fmt(lic.offline_until)}${offlineLeft !== null ? ` (${Math.max(0, offlineLeft)} días)` : ""}`} />}
             <Row icon={Monitor} label="Este equipo" value={<span className="font-mono">{lic.machine || "—"}</span>} />
             {!lic.master && <Row icon={Monitor} label="Equipos permitidos" value={`Hasta ${lic.max_devices} equipos con la misma licencia`} />}
@@ -96,7 +107,7 @@ export default function LicenseSection() {
           </div>
 
           {/* Acciones */}
-          <div className="flex flex-wrap gap-2">
+          {conClave && <div className="flex flex-wrap gap-2">
             {!lic.master && (
               <button type="button" onClick={verify} disabled={busy} data-testid="license-verify"
                 className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl btn-primary text-white text-xs font-black disabled:opacity-60">
@@ -111,11 +122,9 @@ export default function LicenseSection() {
               className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-white border border-slate-200 text-slate-700 text-xs font-black hover:border-slate-300">
               <ExternalLink size={13} /> Soporte por WhatsApp
             </a>
-          </div>
+          </div>}
           {!lic.master && (
-            <p className="text-[11px] text-slate-500">
-              Para pasar la licencia a otro equipo, instala Cinema Reservas allí y pega la misma clave (máximo {lic.max_devices} equipos).
-            </p>
+            <Ayuda>Para pasar la licencia a otro equipo, instala Cinema Reservas allí y pega la misma clave (máximo {lic.max_devices} equipos).</Ayuda>
           )}
         </div>
       )}

@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { updateReservation } from "@/lib/api";
 import { MapPin, Navigation, Edit2, Check, X } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
+import { apiMsg } from "@/lib/apiMsg";
 
 const LOCATION_TYPES = [
   { key: "maquillaje", label: "Maquillaje", icon: "💄", color: "from-pink-400 to-rose-500" },
@@ -29,6 +30,13 @@ function detectMapProvider(url) {
   ) return "google";
   return "other";
 }
+
+// «maps.app.goo.gl/…» pegado sin https:// abría una página de la propia app
+const mapHref = (url) => {
+  const u = String(url || "").trim();
+  if (/^(https?|geo|waze):/i.test(u)) return u;
+  return /^[a-z][\w+.-]*:/i.test(u) ? undefined : `https://${u.replace(/^\/+/, "")}`;
+};
 
 const PROVIDER_META = {
   waze: {
@@ -58,6 +66,14 @@ export default function LocationsSection({ reservation, onUpdated }) {
   const [locs, setLocs] = useState(() =>
     LOCATION_TYPES.map(t => getLocation(reservation.locations, t.key))
   );
+  // La ficha puede refrescarse después de abrir: se toman las direcciones nuevas, sin tocar las que
+  // se estén escribiendo (guardar manda las tres y borraría las que puso otro equipo)
+  const base = useRef(locs);
+  useEffect(() => {
+    const fresh = LOCATION_TYPES.map(t => getLocation(reservation.locations, t.key)), old = base.current;
+    base.current = fresh;
+    setLocs(prev => prev.map((l, i) => (["address", "waze_url"].some(k => (l[k] || "") !== (old[i][k] || "")) ? l : fresh[i])));
+  }, [reservation.locations]);
 
   const setField = (type, field, value) =>
     setLocs(prev => prev.map(l => l.type === type ? { ...l, [field]: value } : l));
@@ -69,8 +85,8 @@ export default function LocationsSection({ reservation, onUpdated }) {
       toast({ title: "Ubicaciones guardadas" });
       setEditing(false);
       onUpdated?.();
-    } catch {
-      toast({ title: "Error al guardar", variant: "destructive" });
+    } catch (err) {
+      toast({ title: "No se pudieron guardar las ubicaciones", description: apiMsg(err), variant: "destructive" });
     } finally {
       setSaving(false);
     }
@@ -157,7 +173,7 @@ export default function LocationsSection({ reservation, onUpdated }) {
                       {loc.waze_url && (() => {
                         const meta = PROVIDER_META[detectMapProvider(loc.waze_url)];
                         return (
-                          <a href={loc.waze_url} target="_blank" rel="noopener noreferrer"
+                          <a href={mapHref(loc.waze_url)} target="_blank" rel="noopener noreferrer"
                             className={`inline-flex items-center gap-1 text-xs font-bold rounded-full px-2.5 py-1 transition-colors ${meta.className}`}
                             data-testid={`location-open-link-${key}`}>
                             <Navigation size={10} /> {meta.label}

@@ -1,3 +1,4 @@
+import { confirmar } from "@/lib/confirmar";
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "@/context/AuthContext";
@@ -54,7 +55,7 @@ export default function ProfileCard() {
   };
 
   const handleLogout = async () => {
-    if (!window.confirm("¿Cerrar sesión?")) return;
+    if (!(await confirmar({ tipo: "pregunta", titulo: "¿Cerrar sesión?" }))) return;
     await logout();
     window.location.href = "/";
   };

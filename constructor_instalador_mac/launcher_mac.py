@@ -185,7 +185,7 @@ def web_gui() -> int | None:
         threading.Thread(target=lic.recheck_online, daemon=True).start()
     if st.valid and port_open():                      # ya esta corriendo: abrir ventana
         return web_launcher.open_running(base_url(), stop_server)
-    return web_launcher.run("splash" if st.valid else "license", st.reason if st.key else "",
+    return web_launcher.run("splash" if st.valid else "license", lic.screen_reason(st),
                             version=version, start_server=start_server, stop_server=stop_server)
 
 
@@ -399,7 +399,8 @@ def setup_gui() -> int | None:
     except Exception:
         return None
     api = MacSetupApi()
-    api._win = webui.Window(api, "setup", 920, 640, "Instalar Cinema Reservas")
+    webui._page_url = lambda view: (BUNDLE / "ui_setup" / "index.html").resolve().as_uri() + "#pw=1&view=" + view
+    api._win = webui.Window(api, "setup", 1080, 640, "Instalar Cinema Reservas", fondo="#6b3bd1")
     api._win.can_close = lambda: not api._busy
     webui.start()
     return 0
@@ -508,18 +509,15 @@ def uitest(out_dir: str) -> int:
                  w.evaluate_js("document.querySelector('#lic-msg').className.indexOf('alert-error') >= 0"),
                  w.evaluate_js("document.querySelector('#lic-msg').textContent"))
             captura("1-licencia.png")
-            # las licencias las firma solo el servidor: la prueba arranca el servidor con la clave
-            # secreta de pruebas (CP_DEV_NO_LICENSE, secreto CP_CI_TOKEN del repositorio)
+            # deactivate_local(force=True) dio por usada la prueba gratis: el servidor se tiene que NEGAR a arrancar
             if not lic.dev_bypass():
-                # sin el secreto CP_CI_TOKEN no se puede arrancar el servidor (no hay licencia de prueba
-                # posible: las firma solo cinemaproductions.shop). Se prueba que se NIEGA a arrancar.
-                print("AVISO: falta el secreto CP_CI_TOKEN: se omite la parte con el servidor", flush=True)
                 w.evaluate_js("show('splash', S)")
                 time.sleep(15)
                 paso("sin licencia el servidor no arranca (pide licencia)", not [x for x in webview.windows if x is not w]
                      and not port_open(), w.evaluate_js("(document.querySelector('#sp-title')||{}).textContent"))
-                res["omitido_servidor"] = True
-                return
+                # y como en un Mac nuevo, con la prueba gratis sin empezar, tiene que abrir la app
+                for p in lic._trial_paths():
+                    p.unlink(missing_ok=True)
             w.evaluate_js("show('splash', S)")
             app_w = None
             for _ in range(120):
@@ -578,7 +576,7 @@ def uitest(out_dir: str) -> int:
              "desde el cierre de la ventana" if por_ventana else "al terminar la app")
     stop_server()
     lic.deactivate_local(force=True)
-    res["ok"] = all(p["ok"] for p in res["pasos"]) and len(res["pasos"]) >= (6 if res.get("omitido_servidor") else 8)
+    res["ok"] = all(p["ok"] for p in res["pasos"]) and len(res["pasos"]) >= 8
     (out / "resultado.json").write_text(_json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
     print("RESULTADO:", "OK" if res["ok"] else "FALLO", flush=True)
     return 0 if res["ok"] else 1
@@ -677,7 +675,7 @@ def gui() -> int:
 
     st = lic.check_local()
     if not st.valid:
-        if not ask_license(app, version(), st.reason if st.key else ""):
+        if not ask_license(app, version(), lic.screen_reason(st)):
             return 0
     elif lic.needs_recheck():
         threading.Thread(target=lic.recheck_online, daemon=True).start()

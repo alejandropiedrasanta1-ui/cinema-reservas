@@ -16,7 +16,7 @@ expulsa el .dmg, se cierra y abre la app instalada. Arrastrar a Aplicaciones tam
 Prueba sin ventana: `CinemaReservas --installtest <carpeta>` (con `CP_MAC_INSTALL_DIR` para instalar en otra carpeta).
 Todo va dentro del `.app` (Python, servidor, pantallas): no necesita internet para instalar.
 
-Al abrir la app por primera vez pide la **licencia** (misma pantalla que en Windows). Despues arranca
+Al abrir la app por primera vez empiezan **3 días de prueba gratis**; al terminar pide la **licencia** (misma pantalla que en Windows). Despues arranca
 el servidor y abre la app en su propia ventana de Mac (WKWebView, el motor de Safari; nada que instalar).
 
 ## Donde guarda las cosas

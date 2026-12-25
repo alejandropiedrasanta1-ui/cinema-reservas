@@ -1,9 +1,10 @@
 // Apariencia (lo esencial): color, modo, estilo, texto, menú, animaciones y logo, con una
 // vista previa de la app que cambia en vivo. Todo se aplica al momento y se guarda.
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { Sun, Moon, Check, Type, PanelLeft, Sparkles, Image as ImageIcon, Palette, LayoutGrid, Trash2 } from "lucide-react";
 import { useSettings, THEMES } from "@/context/SettingsContext";
+import { shrinkImage } from "@/lib/imageTools";
 
 const PRESET_INFO = [
   { id: "aurora", name: "Vidrio", desc: "Translúcido y con color" },
@@ -16,9 +17,13 @@ function useAppearance() {
   const s = useSettings();
   const fileRef = useRef(null);
   const pickLogo = () => fileRef.current?.click();
-  const onLogo = (e) => {
-    const f = e.target.files?.[0]; e.target.value = "";
+  const onLogo = async (e) => {
+    let f = e.target.files?.[0]; e.target.value = "";
     if (!f) return;
+    // un logo de varios MB se guardaba tal cual y se leía entero en cada arranque
+    if (f.size > 200 * 1024 && !/svg|gif/i.test(f.type)) {
+      try { f = await shrinkImage(f, { max: 600, keepAlpha: f.type !== "image/jpeg", quality: 0.92 }); } catch { /* se usa tal cual */ }
+    }
     const r = new FileReader();
     r.onload = () => s.updateLogoSettings({ url: r.result, hidden: false });
     r.readAsDataURL(f);
@@ -38,6 +43,24 @@ function Seg({ options, value, onChange, testId }) {
         </button>
       ))}
     </div>
+  );
+}
+
+/** Selector de color libre: el sistema avisa en cada movimiento del ratón y cada color redibuja toda
+ *  la app, así que se aplica como mucho 8 veces por segundo (y siempre el último). */
+function ColorInput({ value, onPick }) {
+  const [color, setColor] = useState(value);
+  const last = useRef(value), timer = useRef(null), pick = useRef(onPick);
+  pick.current = onPick;
+  useEffect(() => { if (!timer.current) setColor(value); }, [value]);
+  useEffect(() => () => { if (timer.current) { clearTimeout(timer.current); pick.current(last.current); } }, []);
+  return (
+    <input type="color" className="absolute inset-0 opacity-0 cursor-pointer" value={color}
+      onChange={(e) => {
+        last.current = e.target.value;
+        setColor(e.target.value);
+        timer.current ||= setTimeout(() => { timer.current = null; pick.current(last.current); }, 120);
+      }} />
   );
 }
 
@@ -63,8 +86,7 @@ function Swatches({ a, big }) {
         <span className={`${size} rounded-full flex items-center justify-center border-2 border-dashed border-slate-300 relative overflow-hidden`}
           style={a.customAccent ? { background: a.customAccent, borderStyle: "solid", boxShadow: `0 0 0 3px white, 0 0 0 5px ${a.customAccent}` } : undefined}>
           {a.customAccent ? <Check size={big ? 22 : 15} className="text-white" strokeWidth={3} /> : <Palette size={big ? 20 : 14} className="text-slate-400" />}
-          <input type="color" className="absolute inset-0 opacity-0 cursor-pointer" value={a.customAccent || "#6366f1"}
-            onChange={(e) => a.changeCustomAccent(e.target.value)} />
+          <ColorInput value={a.customAccent || "#6366f1"} onPick={a.changeCustomAccent} />
         </span>
         {big && <span className="text-[11px] font-bold text-slate-600">Otro</span>}
       </label>

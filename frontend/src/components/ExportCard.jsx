@@ -1,10 +1,11 @@
+import Ayuda from "@/components/motion/Ayuda";
 import { useRef, useState } from "react";
 import { FileSpreadsheet, FileText, Loader2, Upload } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useSettings } from "@/context/SettingsContext";
 import { exportReservationsXlsx, getReservations, importReservationsCsv } from "@/lib/api";
 import { getOfferSettings } from "@/lib/offer";
-import { apiMsg } from "@/lib/apiMsg";
+import { apiMsg, localDate } from "@/lib/apiMsg";
 
 /** Crea los PDF con el logo y diseño de Apariencia, el nombre del negocio y los estados del cliente. */
 export function usePdf() {
@@ -36,7 +37,7 @@ export default function ExportCard({ onImported }) {
   const excel = () => run("xlsx", "No se pudo crear el Excel", async () => {
     const url = URL.createObjectURL(await exportReservationsXlsx());
     const a = document.createElement("a");
-    a.href = url; a.download = `reservas_${new Date().toISOString().slice(0, 10)}.xlsx`;
+    a.href = url; a.download = `reservas_${localDate()}.xlsx`;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
     toast({ title: "Excel descargado" });
@@ -66,9 +67,7 @@ export default function ExportCard({ onImported }) {
       <div className="flex flex-col lg:flex-row lg:items-center gap-4">
         <div className="flex-1 min-w-0">
           <p className="text-[17px] font-black text-slate-900" style={{ fontFamily: "Cabinet Grotesk, sans-serif" }}>Exportar e importar reservas</p>
-          <p className="text-xs text-slate-500 mt-1">
-            Para importar, guarda tu hoja como CSV con las columnas Nombre, Tipo, Fecha, Total y Anticipo.
-          </p>
+          <Ayuda>Para importar, guarda tu hoja como CSV con las columnas Nombre, Tipo, Fecha, Total y Anticipo.</Ayuda>
         </div>
         <div className="flex flex-wrap gap-2 shrink-0">
           <button type="button" onClick={excel} disabled={!!busy} data-testid="export-xlsx" className={BTN}>{icon("xlsx", FileSpreadsheet)} Excel</button>
@@ -80,6 +79,7 @@ export default function ExportCard({ onImported }) {
       {result && (
         <div role="status" data-testid="import-result" className="mt-4 rounded-2xl bg-slate-50 border border-slate-200 px-4 py-3 text-xs text-slate-600">
           <p className="font-black text-slate-800">{result.imported} {result.imported === 1 ? "reserva importada" : "reservas importadas"}</p>
+          {result.duplicates > 0 && <p className="mt-0.5">{result.duplicates === 1 ? "1 ya estaba" : `${result.duplicates} ya estaban`} en la app y no se repitió.</p>}
           {result.errors?.length > 0 && (
             <ul className="mt-1.5 space-y-0.5">{result.errors.map((x, i) => <li key={i}>{x}</li>)}</ul>
           )}

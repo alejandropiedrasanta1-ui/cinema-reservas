@@ -1,0 +1,318 @@
+<!doctype html>
+<!-- Pantalla del instalador (Windows y Mac), hermana de la de Cinema Comprobantes. Página propia, sin compilación.
+     Se explica con movimiento y casi sin texto:
+       1. ¿Dónde?      un tanque por disco, lleno hasta donde está ocupado; el ícono salta al que se señala
+       2. La carpeta   ahí caen el programa, la agenda, las interfaces y las reservas; debajo, su ruta
+       3. Instalando   el botón se vuelve una mancha que cruza la ventana y todo llueve dentro de la carpeta
+       4. Listo.       la app sale de la carpeta, ya funcionando
+     Todo se dibuja en un lienzo de 1080 × 640 que se ajusta a la ventana; encima van botones de verdad,
+     transparentes, para el teclado y los lectores de pantalla.
+     En un navegador: index.html#installed=1.21.7  (también &state=installing|done|error|splash) -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Instalar Cinema Reservas</title>
+<style>
+@font-face { font-family: "Anybody"; font-weight: 100 900; font-stretch: 50% 150%; font-display: block; src: url("anybody.woff2") format("woff2"); }
+@font-face { font-family: "Poppins"; font-weight: 600; font-display: block; src: url("poppins-600.woff2") format("woff2"); }
+* { margin: 0; box-sizing: border-box; }
+html, body { height: 100%; overflow: hidden; background: #fff; user-select: none; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.arrastra { position: absolute; inset: 0 0 auto; height: 9%; }
+#zonas button { position: absolute; border: 0; background: none; padding: 0; cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; }
+.oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+</style>
+</head>
+<body>
+<canvas id="lienzo" aria-hidden="true"></canvas>
+<div class="arrastra pywebview-drag-region"></div>
+<div id="zonas"></div>
+<div class="oculto" id="voz" aria-live="polite"></div>
+<div class="oculto" role="progressbar" aria-label="Avance" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="avance"></div>
+<script>
+"use strict";
+const MAC = /Mac/i.test(navigator.platform || navigator.userAgent), $ = (s) => document.querySelector(s), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const H = new URLSearchParams(location.hash.slice(1)), IN_APP = H.has("pw");
+// pywebview crea window.pywebview.api antes de colgarle las funciones: esperar a que existan
+const hasApi = () => typeof window.pywebview?.api?.init === "function";
+async function call(name, ...a) {
+  if (!hasApi() && !IN_APP) return DEMO[name] ? DEMO[name](...a) : null;
+  try { return await window.pywebview.api[name](...a); } catch (e) { console.error(e); return null; }
+}
+
+/* ══ medidas, colores y curvas ════════════════════════════════════ */
+const W = 1080, A = 640, M = 56, MANGO = "#ffc93d", TINTA = "#1f1840", BLANCO = "#fff";
+const COLORES = ["#6b3bd1", "#c81f66", "#0b7a63"], TENUES = ["#d5c5fb", "#ffc4da", "#a6ddcf"];
+const quieto = matchMedia("(prefers-reduced-motion: reduce)");
+const lim = (x) => (x < 0 ? 0 : x > 1 ? 1 : x), sal = (x) => 1 - (1 - lim(x)) ** 4, vai = (x) => ((x = lim(x)) < .5 ? 8 * x ** 4 : 1 - (-2 * x + 2) ** 4 / 2), mez = (a, b, u) => a + (b - a) * u;
+const mezR = (a, b, u) => a.map((v, i) => mez(v, b[i], u)), dur = (s) => (quieto.matches ? .001 : s);
+const GRANDE = { f: "800 semi-expanded", n: "Anybody", j: -.03 }, CIFRAS = { f: "900 expanded", n: "Anybody", j: -.035 }, CHICA = { f: "600", n: "Poppins", j: -.004 };
+const tam = (mb) => (mb >= 1048576 ? (mb / 1048576).toFixed(1).replace(".0", "") + " TB" : mb >= 1024 ? Math.round(mb / 1024) + " GB" : Math.round(mb) + " MB");
+const cmp = (a, b) => { const [x, y] = [a, b].map((v) => String(v).split(".").map(Number)); for (let i = 0; i < 4; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; } return 0; };
+
+/* ══ lo que sabe ══════════════════════════════════════════════════ */
+let S = {}, x, esc = "discos", t = 0, te = 0, color = 0, origen = [M, A, W - 2 * M, 1], telon = -1, cierra = false, despierto = 3, raf = 0, reloj0 = 0;
+let avance = 0, meta = 0, paso = 0, fin = null, mensaje = "", log = [], copiado = 0, abriendo = 0;
+const icono = { x: W - 150, y: 96, vx: 0, vy: 0, cae: -1 }, lluvia = []; let ultima = 0, golpe = -9, caidas = 0, sobre = -1;
+let zonas = []; const encima = {}, botones = new Map();
+const VISTAS = ["bandas", "lente", "maqueta", "sala", "frase"], fotos = {}, video = document.createElement("video"); video.muted = video.playsInline = true; let turno = 0;
+const imagen = (n) => (fotos[n] ||= Object.assign(new Image(), { src: n, onload: () => despierta(.1) })), lista = (i) => i.complete && i.naturalWidth > 0;
+const despierta = (s) => { despierto = Math.max(despierto, t + s); if (!raf) { reloj0 = 0; raf = requestAnimationFrame(cuadro); } };
+const tipo = () => (!S.installed ? "nueva" : cmp(S.version, S.installed) === 0 ? "igual" : cmp(S.version, S.installed) < 0 ? "vieja" : "sube");
+const impide = () => S.motivo || (S.needMB && S.freeMB && S.freeMB < S.needMB ? `No cabe: hacen falta ${tam(S.needMB)}.` : "");
+const tanques = () => S.discos || [], aqui = (d) => (S.actual || "").slice(0, 2).toUpperCase() === d.letra;
+const di = (s) => { if ($("#voz").textContent !== s) $("#voz").textContent = s; };
+
+/* ══ tiempo ═══════════════════════════════════════════════════════ */
+function entra(e, s) { esc = e; te = t; document.documentElement.dataset.esc = e; despierta(s); }
+function mover(dt) {
+  let mueve = t < despierto || esc === "instalando" || telon >= 0;
+  if (esc === "instalando") {
+    avance += Math.min(55 * dt, (meta - avance) * Math.min(1, dt * 5) + (fin ? 14 * dt : 0)); $("#avance").setAttribute("aria-valuenow", Math.floor(avance));
+    if (fin && (!fin.ok || avance > 99.6)) termina();
+    else llover();
+  }
+  if (esc === "discos") { saltar(dt); mueve ||= sobre >= 0 || Math.abs(icono.vx) + Math.abs(icono.vy) > 1; }
+  if (esc === "listo") mueve ||= !quieto.matches && !video.paused;
+  if (telon >= 0 && t - telon > dur(cierra ? .42 : .5)) { telon = -1; if (!cierra) entra("carpeta", 2.6); icono.cae = -1; mueve = true; }
+  for (const [id, b] of botones) { const q = b.matches(":hover") || b.matches(":focus-visible") ? 1 : 0, v = encima[id] || 0; if (Math.abs(v - q) > .004) { encima[id] = v + (q - v) * Math.min(1, dt * 14); mueve = true; } else encima[id] = q; }
+  return mueve;
+}
+// También la llama un temporizador: con la ventana minimizada no hay cuadros, y la app se tiene que abrir igual
+function termina() {
+  if (esc !== "instalando" || !fin) return; const f = fin; fin = null;
+  if (!f.ok) { mensaje = f.error; entra("error", 2.5); di("No se pudo. " + mensaje); return; }
+  avance = 100; entra("listo", 4); di("Listo."); estrena(); if (S.autoStart) { abriendo = t; call("open_app"); }
+}
+function cuadro(ms) {
+  const dt = reloj0 ? Math.min(.1, (ms - reloj0) / 1000) : .016; reloj0 = ms; t += dt; const sigue = mover(dt); pinta();
+  raf = sigue && !document.hidden ? requestAnimationFrame(cuadro) : 0;
+}
+// El ícono salta al disco que se señala, como con un resorte; en reposo espera donde ya está instalada (o arriba)
+function saltar(dt) {
+  sobre = -1; let casa = -1; const D = tanques();
+  D.forEach((d, i) => { if ((encima["disco-" + d.letra[0]] || 0) > .3 || botones.get("disco-" + d.letra[0])?.matches(":hover")) sobre = i; if (aqui(d)) casa = i; }); if (botones.get("otra")?.matches(":hover, :focus-visible")) sobre = D.length;
+  const a = sobre >= 0 ? sobre : casa, c = a >= 0 ? columna(a) : null, X = c ? c[0] + c[2] / 2 : W - 150, Y = c ? CY - 12 : 96;
+  if (icono.cae >= 0) return; if (quieto.matches) { icono.x = X; icono.y = Y; return; }
+  for (let n = 0; n < 4; n++) { const h = dt / 4; icono.vx += ((X - icono.x) * 190 - icono.vx * 19) * h; icono.x += icono.vx * h; icono.vy += ((Y - icono.y) * 190 - icono.vy * 15) * h; icono.y += icono.vy * h; }
+}
+function llover() {
+  for (let i = lluvia.length - 1; i >= 0; i--) if (t - lluvia[i].t0 > .62) { golpe = t; lluvia.splice(i, 1); }
+  if (quieto.matches || t - te < .75 || avance > 96 || t - ultima < .17) return;
+  ultima = t; const k = caidas++, datos = paso >= 4; lluvia.push({ t0: t, n: k, x: ((k * 73) % 150) - 75, giro: ((k * 47) % 60) - 30, tipo: datos ? [1, 3, 8, 3][k % 4] : [4, 1, 5, 2, 6, 8, 7, 3][k % 8] });
+}
+
+/* ══ lo que se puede hacer ════════════════════════════════════════ */
+async function toca(i, r, promesa) {
+  if (telon >= 0) return; color = i % 3; origen = r; icono.cae = t; telon = t + dur(.3); cierra = false; despierta(1); // primero el ícono cae dentro del disco; luego el disco se abre
+  const s = await promesa; if (s) Object.assign(S, s); di(S.path); despierta(2.6);
+}
+async function otraCarpeta(r) {
+  const s = await call("elegir_carpeta"); if (!s) return;
+  if (esc === "discos") return toca(0, r, s); Object.assign(S, s); entra("carpeta", 2.6); di(impide() || S.path);
+}
+function volver() {
+  if (telon >= 0 || !tanques().length) return; if (esc === "error") { avance = meta = 0; origen = [M, 640, W - 2 * M, 1]; } S.motivo = "";
+  entra("discos", 1); te = t - 5; telon = t; cierra = true; icono.cae = -1; di("¿Dónde?");
+}
+let boton = [440, 532, 200, 68];           // el de «Instalar»: de ahí nace la mancha
+function empieza() {
+  if (esc === "instalando") return; avance = meta = 0; paso = 0; fin = null; lluvia.length = 0; caidas = 0; ultima = t; if (log.length) log.push("— nuevo intento —");
+  entra("instalando", 1); di("Instalando"); call("install", { desktop: S.escritorio, open: false });
+}
+function estrena() { // la app sale de la carpeta con un vídeo de cada interfaz, uno tras otro
+  const pon = () => { video.src = VISTAS[turno++ % 5] + ".mp4"; if (!quieto.matches) video.play().catch(() => {}); }; video.onended = pon; video.onplaying = () => despierta(1); pon();
+}
+async function copia() { const s = `Cinema Reservas ${S.version} (antes ${S.installed || "nada"})\n${mensaje}\n\n${log.join("\n")}`; if (!(await navigator.clipboard.writeText(s).then(() => true, () => false))) await call("copy", s); copiado = t; despierta(2.2); }
+
+/* ══ dibujo: piezas sueltas ═══════════════════════════════════════ */
+const col = (c, a = 1) => { x.fillStyle = c; x.globalAlpha = Math.max(0, Math.min(1, a)) * opaco; }; let opaco = 1;
+const caja = (X, Y, w, h, r) => { x.beginPath(); x.roundRect(X, Y, w, h, Math.min(r, w / 2, h / 2)); };
+const rec = (c, a, [X, Y, w, h], r) => { if (w > 0 && h > 0) { col(c, a); caja(X, Y, w, h, r); x.fill(); } };
+const redondo = (c, a, X, Y, rx, ry = rx) => { col(c, a); x.beginPath(); x.ellipse(X, Y, Math.max(0, rx), Math.max(0, ry), 0, 0, 7); x.fill(); };
+const letra = (l, px) => { x.font = `${l.f} ${px}px ${l.n}`; x.letterSpacing = (l.j * px).toFixed(2) + "px"; };
+const ancho = (l, s, px) => { letra(l, px); return x.measureText(s).width; };
+const texto = (l, s, px, X, Y, c, a = 1) => { letra(l, px); col(c, a); x.fillText(s, X, Y); };
+const con = (f, a = 1) => { const o = opaco; opaco *= a; x.save(); f(); x.restore(); opaco = o; };
+const linea = (c, a, g, ...p) => { x.strokeStyle = c; x.globalAlpha = a * opaco; x.lineWidth = g; x.lineCap = x.lineJoin = "round"; x.beginPath(); p.forEach((q, i) => (i ? x.lineTo(...q) : x.moveTo(...q))); x.stroke(); };
+// Un texto que sube desde su propio renglón
+function sube(l, s, px, X, Y, c, a) { if (a <= 0) return; if (a >= 1) return texto(l, s, px, X, Y, c); const h = px * 1.3; con(() => { x.beginPath(); x.rect(X - px, Y - px, ancho(l, s, px) + 2 * px, h); x.clip(); texto(l, s, px, X, Y + (1 - a) * h, c); }); }
+// Una ruta se corta en medio: importa el disco y la última carpeta
+function recorta(l, s, px, an) { if (ancho(l, s, px) <= an) return s; for (let q = 1; q < s.length - 4; q++) { const a = Math.max(3, (s.length - q) / 3 | 0), r = s.slice(0, a) + "…" + s.slice(a + q); if (ancho(l, r, px) <= an) return r; } return s; }
+const zona = (id, r, al, nombre) => { if (telon < 0) zonas.push({ id, r, al, nombre }); }, E = (id) => encima[id] || 0;
+const foco = (id, [X, Y, w, h], r, c) => { if (!botones.get(id)?.matches(":focus-visible")) return; x.strokeStyle = c; x.globalAlpha = opaco; x.lineWidth = 3; caja(X - 5, Y - 5, w + 10, h + 10, r + 5); x.stroke(); };
+function pastilla(id, s, X, Y, px, principal, fondo, al, a = 1, activo = true) {
+  const h = Math.round(px * 2.5), l = principal ? GRANDE : CHICA, w = ancho(l, s, px) + h * 1.02, e = activo ? E(id) : 0, mango = fondo === MANGO;
+  con(() => { x.translate(0, (1 - a) * 18); const c = principal ? (mango ? BLANCO : TINTA) : mango ? TINTA : BLANCO;
+    if (principal) { const g = 2.5 * e; rec(mango ? TINTA : MANGO, activo ? 1 : .6, [X - g, Y - g, w + 2 * g, h + 2 * g], 99); } else rec(mango ? TINTA : BLANCO, (mango ? .1 : .18) + .12 * e, [X, Y, w, h], 99);
+    texto(l, s, px, X + h * .51, Y + h / 2 + px * .35, c); foco(id, [X, Y, w, h], h / 2, mango ? TINTA : BLANCO); }, a);
+  if (activo && a > .5) zona(id, [X, Y, w, h], al, s); return [X, Y, w, h];
+}
+function botonRedondo(id, dibujo, X, Y, d, al, a, nombre, enMango) {
+  const c = enMango ? TINTA : BLANCO, e = E(id), cx = X + d / 2, cy = Y + d / 2;
+  con(() => { redondo(c, (enMango ? .1 : .18) + .13 * e, cx, cy, d / 2 + 2 * e);
+    if (dibujo === "volver") linea(c, 1, 3.4, [cx + 2 - 3 * e, cy - 9], [cx - 7 - 3 * e, cy], [cx + 2 - 3 * e, cy + 9]);
+    else { x.translate(cx, cy + 10); x.scale(.092, .092); rec(c, .55, [-150, -224, 124, 80], 26); rec(c, .55, [-150, -198, 300, 198], 30); col(c); hoja(300, 300 + 60 * e, 150 - 34 * e, 30); x.fill(); }
+    foco(id, [X, Y, d, d], d / 2, c); }, a);
+  if (a > .5) zona(id, [X, Y, d, d], al, nombre);
+}
+// Trapecio con esquinas redondas, con el centro de la base en (0, 0)
+function hoja(abajo, arriba, h, r) {
+  const a = abajo / 2, b = arriba / 2, i = (b - a) * r / h; x.beginPath(); x.moveTo(-a + r, 0); x.quadraticCurveTo(-a, 0, -a - i, -r); x.lineTo(-b + i, -h + r); x.quadraticCurveTo(-b, -h, -b + r, -h);
+  x.lineTo(b - r, -h); x.quadraticCurveTo(b, -h, b - i, -h + r); x.lineTo(a + i, -r); x.quadraticCurveTo(a, 0, a - r, 0); x.closePath();
+}
+const foto = (n, X, Y, w, h, r) => { const i = imagen(n); if (!lista(i)) return; con(() => { if (r) { caja(X, Y, w, h, r); x.clip(); } x.globalAlpha = opaco; x.imageSmoothingQuality = "high"; const k = Math.max(w / i.naturalWidth, h / i.naturalHeight), iw = i.naturalWidth * k, ih = i.naturalHeight * k; x.drawImage(i, X + (w - iw) / 2, Y + (h - ih) / 2, iw, ih); }); };
+function laCarpeta(cx, cy, k, abre, aplasta, dentro, tapa, conIcono) {
+  if (dentro) redondo(TINTA, .13, cx, cy + 5, 158 * k * (1 + aplasta), 13 * k);
+  con(() => { x.transform(k * (1 + aplasta * .7), 0, 0, k * (1 - aplasta), cx, cy); const f = tapa === TINTA ? "#463b78" : TENUES[color];
+    rec(f, 1, [-150, -224, 124, 80], 20); rec(f, 1, [-150, -198, 300, 198], 22); dentro?.(); col(tapa); hoja(300, 300 + 34 * abre, 168 - 40 * abre, 24); x.fill(); if (conIcono) foto("logo.png", -33, -118 + 26 * abre, 66, 66 - 8 * abre); });
+}
+// 0 el programa · 1 un día de la agenda · 2 una interfaz · 3 una reserva · 4 a 7 piezas · 8 un cobro
+function cosa(que, X, Y, giro, k, n) {
+  con(() => { x.translate(X, Y); x.scale(k, k); x.rotate(giro * Math.PI / 180); const otro = COLORES[(color + 1 + n % 2) % 3];
+    if (que === 0) { for (let i = 4; i; i--) rec(TINTA, .03, [-46 - i * 2, -41 - i * 2, 92 + i * 4, 92 + i * 4], 26 + i * 2); foto("logo.png", -50, -50, 100, 100); }
+    else if (que === 1) { const d = String(1 + (n * 11 + 6) % 28); rec(otro, 1, [-42, -56, 84, 112], 16); texto(GRANDE, d, 46, -ancho(GRANDE, d, 46) / 2, 1, BLANCO); rec(BLANCO, .3, [-28, 32, 56, 8], 4); rec(MANGO, 1, [-28, 32, 18 + (n * 13) % 38, 8], 4); }
+    else if (que === 2) { rec(BLANCO, 1, [-78, -47, 156, 94], 11); foto(VISTAS[n % 5] + ".webp", -73, -42, 146, 84, 7); }
+    else if (que === 3) { const c = COLORES[(color + 1 + (n + 1) % 2) % 3]; rec(BLANCO, 1, [-46, -62, 92, 124], 12); rec(c, 1, [-46, -62, 92, 38], 12); rec(c, 1, [-46, -40, 92, 16], 0); con(() => { x.translate(0, -43); x.scale(.86, .86); col(BLANCO); x.beginPath(); x.moveTo(0, 11); x.bezierCurveTo(-19, -2, -12, -15, 0, -6); x.bezierCurveTo(12, -15, 19, -2, 0, 11); x.fill(); }); rec(TINTA, .85, [-33, -10, 48, 9], 4.5); rec(TINTA, .16, [-33, 7, 66, 7], 3.5); rec(TINTA, .16, [-33, 21, 40, 7], 3.5); rec(TINTA, .12, [-33, 40, 66, 9], 4.5); rec(MANGO, 1, [-33, 40, 24 + (n * 17) % 42, 9], 4.5); }
+    else if (que === 4) rec(otro, 1, [-24, -24, 48, 48], 13); else if (que === 5) redondo(BLANCO, 1, 0, 0, 23); else if (que === 6) rec(TINTA, 1, [-30, -13, 60, 26], 13);
+    else if (que === 7) { x.rotate(Math.PI / 2); col(otro); hoja(56, 14, 46, 6); x.fill(); }
+    else { redondo(MANGO, 1, 0, 0, 34); redondo(TINTA, .12, 0, 0, 27); texto(GRANDE, "Q", 34, -ancho(GRANDE, "Q", 34) / 2, 12, TINTA); } });
+}
+// Lo que asoma de la carpeta: cada cosa cae a su tiempo y se queda ahí
+const ASOMA = [[-96, -190, -14, 0], [-34, -214, -5, 1], [98, -188, 15, 3], [38, -226, 6, 2]];
+function abanico(s, techo) {
+  ASOMA.forEach(([X, Y, g, que], i) => { const u = quieto.matches ? 1 : lim((s - .25 - i * .24) / .44); if (u <= 0) return; const d = Math.max(0, s - .69 - i * .24), bota = quieto.matches ? 0 : 16 * Math.exp(-7 * d) * Math.sin(22 * d); cosa(que, X, mez(techo, Y, u * u) - bota, mez(g * 4 + 20, g, sal(u)), 1, i); });
+}
+const aplasta = (s) => (quieto.matches ? 0 : [0, 1, 2, 3].reduce((a, i) => { const d = s - .69 - i * .24; return d > 0 ? a + .07 * Math.exp(-9 * d) * Math.cos(24 * d) : a; }, 0));
+
+/* ══ dibujo: las escenas ══════════════════════════════════════════ */
+const CY = 214, CA = 378, KX = W / 2, KY = 428, KK = 1.24, LX = 838, LY = 586, LK = 1.2;
+const columna = (i) => { const n = tanques().length, an = n ? (W - 2 * M - 150 - 10 * n) / n : 0; return [M + i * (an + 10), CY, i < n ? an : 150, CA]; };
+function pintaDiscos() {
+  const s = t - te, D = tanques(), n = D.length; rec(BLANCO, 1, [0, 0, W, A], 0); sube(GRANDE, "¿Dónde?", 90, M - 5, 141, TINTA, sal((s - .05) / dur(.6)));
+  for (let i = 0; i <= n; i++) {
+    const a = sal((s - .12 - i * .07) / dur(.75)), otra = i === n, d = D[i], id = otra ? "otra" : "disco-" + d.letra[0], c = columna(i), e = E(id), ahi = !otra && aqui(d), cabe = otra || ahi || !S.needMB || d.freeMB >= S.needMB;
+    const hunde = telon >= 0 && !cierra && c.join() === origen.join() ? 10 * Math.sin(Math.PI * lim((t - icono.cae - .16) / .2)) : 0, g = [c[0], c[1], c[2], c[3] + 7 * e];
+    con(() => { x.translate(0, (1 - a) * (A - CY + 20) - 7 * e + hunde); rec(otra ? MANGO : cabe ? COLORES[i % 3] : "#bdb8d6", 1, g, 26); if (otra) mas(c, e); else tanque(d, g, i, e, sal((s - .45 - i * .07) / dur(1.1))); foco(id, c, 26, TINTA); });
+    if (cabe && a > .9) zona(id, c, otra ? () => otraCarpeta(c) : () => toca(i, c, call("elegir_disco", d.letra)), otra ? "Otra carpeta" : `Disco ${d.letra} ${d.nombre || ""}, ${tam(d.freeMB)} libres`);
+  }
+  const u = icono.cae >= 0 ? lim((t - icono.cae) / dur(.26)) : 0, en = sal((s - .3) / dur(.5)), flota = quieto.matches ? 0 : Math.sin(t * 2.2) * 3;
+  con(() => cosa(0, icono.x, icono.y + flota * (1 - u) - 26 * Math.sin(Math.PI * lim(u * 1.6)) * (1 - u) + u * u * 210, Math.max(-22, Math.min(22, icono.vx * .022)), .96 * en * (1 - .35 * u), 0), en * (1 - lim((u - .75) / .25)));
+}
+// Un disco: lleno hasta donde está ocupado, con el nivel moviéndose cuando se señala
+function tanque(d, [X, Y, w, h], i, e, alza) {
+  con(() => { caja(X, Y, w, h, 26); x.clip(); const lleno = d.totalMB ? 1 - d.freeMB / d.totalMB : 0, nivel = Y + h - h * lleno * alza, ola = (quieto.matches ? 0 : 2.5 + 6 * e) * (.4 + .6 * alza);
+    for (let k = 0; k < 2; k++) { x.beginPath(); x.moveTo(X, Y + h); for (let p = 0; p <= w + 7; p += 8) x.lineTo(X + p, nivel + k * 7 + ola * Math.sin(p / 34 + t * (2.6 + k) + i * 1.7 + k * 2)); x.lineTo(X + w + 8, Y + h); col(TINTA, k ? .18 : .15); x.fill(); }
+    const an = w - 44, pl = Math.min(164, an * 1.08), libre = tam(d.freeMB); texto(GRANDE, d.letra[0], pl, X + 22 - pl * .05, Y + 62 + pl * .73, BLANCO); texto(GRANDE, libre, Math.min(33, 33 * an / Math.max(an, ancho(GRANDE, libre, 33))), X + 21, Y + CA - 28, BLANCO); });
+}
+// «Otra carpeta»: el + gira y se vuelve una carpeta
+function mas([X, Y, w, h], e) {
+  const cx = X + w / 2, cy = Y + h / 2, v = vai(e); con(() => { x.translate(cx, cy); x.rotate(Math.PI / 2 * v); linea(TINTA, 1 - v, 11, [-31, 0], [31, 0]); linea(TINTA, 1 - v, 11, [0, -31], [0, 31]); });
+  if (v > .01) con(() => laCarpeta(cx, cy + 42, .3 * (.7 + .3 * v), e, 0, null, TINTA, false), v);
+}
+function pintaCarpeta() {
+  const s = t - te, no = impide(); rec(COLORES[color], 1, [0, 0, W, A], 0);
+  const llega = quieto.matches ? 1 : 1 - Math.exp(-7 * s) * Math.cos(9 * s), d = Math.max(0, s - 1.6), niega = no && !quieto.matches ? 13 * Math.exp(-5 * d) * Math.sin(34 * d) : 0;
+  laCarpeta(KX + niega, KY + (1 - llega) * 260, KK, no ? 0 : 1 - .35 * E("instalar"), aplasta(s), () => abanico(s, -480), BLANCO, true);
+  const b = sal((s - .7) / dur(.5)), ruta = recorta(GRANDE, MAC ? "Aplicaciones" : S.path || "", 25, W - 2 * M), an = ancho(GRANDE, ruta, 25), X = KX - an / 2; sube(GRANDE, ruta, 25, X, 492, BLANCO, b);
+  if (!MAC) { rec(BLANCO, .35 + .65 * E("ruta"), [X, 502, an * b, 2], 1); if (b > .5) zona("ruta", [X - 10, 462, an + 20, 46], () => otraCarpeta(), "Cambiar la carpeta: " + S.path); }
+  if (no) { let px = 18; while (ancho(CHICA, no, px) > W - 2 * M && px > 11) px--; texto(CHICA, no, px, KX - ancho(CHICA, no, px) / 2, 545, MANGO, b); }
+  const cambiar = () => otraCarpeta(), hay = tanques().length > 0;
+  if (no) { botonRedondo("volver", "volver", KX - 62, 566, 56, volver, b, "Volver a los discos"); botonRedondo("cambiar", "carpeta", KX + 6, 566, 56, cambiar, b, "Otra carpeta"); return; }
+  const que = S.mueve ? "Mudar" : { nueva: "Instalar", sube: "Actualizar", igual: "Reinstalar", vieja: "Volver a la " + S.version }[tipo()], w = ancho(GRANDE, que, 27) + 68 * 1.02;
+  boton = pastilla("instalar", que, KX - w / 2, 532, 27, true, COLORES[color], empieza, b); if (hay) botonRedondo("volver", "volver", boton[0] - 68, 538, 56, volver, b, "Volver a los discos"); if (!MAC) botonRedondo("cambiar", "carpeta", boton[0] + boton[2] + 12, 538, 56, cambiar, b, "Otra carpeta");
+  const avisa = S.aviso || (tipo() === "vieja" ? `Ya tienes la ${S.installed}, más nueva.` : ""); if (avisa) { let px = 16; while (ancho(CHICA, avisa, px) > W - 2 * M && px > 10) px--; texto(CHICA, avisa, px, KX - ancho(CHICA, avisa, px) / 2, 626, BLANCO, b); }
+}
+// La mancha cruza la ventana, el número cambia de color al tocarla y todo llueve en la carpeta
+function pintaInstalando() {
+  const s = t - te, u = vai(s / dur(.65)), en = sal((s - .35) / dur(.6)), n = String(Math.floor(avance)), px = 262; rec(COLORES[color], 1, [0, 0, W, A], 0);
+  const m = mezR(boton, [0, 0, Math.max(avance / 100 * W, 12), A], u), r = mez(boton[3] / 2, 0, u); sube(CIFRAS, n, px, M - 15, 410, BLANCO, en); manto = { r: m, rad: r, tinta: TINTA, fondo: MANGO }; rec(MANGO, 1, m, r);
+  con(() => { caja(...m, r); x.clip(); sube(CIFRAS, n, px, M - 15, 410, TINTA, en); });
+  const d = t - golpe, reb = quieto.matches || d < 0 ? 0 : .045 * Math.exp(-9 * d) * Math.cos(22 * d);
+  laCarpeta(mez(KX, LX, u), mez(KY, LY, u), mez(KK, LK, u), 1, reb, () => { for (const c of lluvia) { const q = lim((t - c.t0) / .62); cosa(c.tipo, c.x * (1 - .35 * q), mez(-LY / LK - 90, -150, q * q), c.giro * (1 - q) * 3, c.tipo < 4 ? .82 : 1, c.n); } abanico(9, 0); }, BLANCO, true);
+}
+function pintaListo() {
+  const s = t - te - .45, asi = Math.max(0, s), g = quieto.matches ? 1 : 1 - Math.exp(-5 * asi) * Math.cos(8.5 * asi), salta = quieto.matches ? 0 : .09 * Math.exp(-7 * asi) * Math.sin(20 * asi); rec(MANGO, 1, [0, 0, W, A], 0);
+  laCarpeta(LX, LY, LK, 1, salta, () => { abanico(9, 0); if (asi <= 0) return;                 // la app sale de la carpeta, ya funcionando
+    con(() => { x.translate(2, mez(-90, -286, g)); x.rotate(-3.5 * g * Math.PI / 180); for (let i = 7; i; i--) rec(TINTA, .026, [-172 - i * 2, -100 - i * 2 + 7, 344 + i * 4, 200 + i * 4], 14 + i * 2); rec(TINTA, 1, [-172, -100, 344, 200], 14); const v = VISTAS[Math.max(0, turno - 1) % 5]; con(() => { caja(-165, -93, 330, 186, 8); x.clip(); x.globalAlpha = opaco; if (video.readyState > 1 && !quieto.matches) x.drawImage(video, -165, -93, 330, 186); else foto(v + ".webp", -165, -93, 330, 186); }); }); }, BLANCO, true);
+  if (!quieto.matches && asi > 0 && asi < 2.4) for (let i = 0; i < 26; i++) { const v = 520 + (i * 97) % 380, a = (-90 + ((i * 53) % 110 - 55)) * Math.PI / 180, X = LX + Math.cos(a) * v * asi * .9, Y = LY - 220 + Math.sin(a) * v * asi + 620 * asi * asi; if (Y < A + 60) cosa(4 + i % 4, X, Y, (i % 2 ? -1 : 1) * 260 * asi + i * 31, .42 + (i % 3) * .1, i); }
+  if (s < .4) con(() => { x.beginPath(); x.rect(0, 150, 760, 290); x.clip(); texto(CIFRAS, "100", 262, M - 15, 410 - 320 * vai(s / dur(.4)), TINTA); });
+  sube(GRANDE, "Listo.", 156, M - 9, 262, TINTA, sal((s - .28) / dur(.7))); let X = M; const c = S.cuenta || {};
+  if (c.reservas) X = contador(c.reservas, c.reservas === 1 ? "reserva" : "reservas", true, X, s - .75); if (c.socios) X = contador(c.socios, c.socios === 1 ? "socio" : "socios", false, X, s - .95); if (!c.reservas && tipo() === "nueva") contador(3, "días gratis", true, X, s - .75);
+  const b = sal((s - 1.05) / dur(.5)); if (S.error) texto(CHICA, recorta(CHICA, S.error, 14, 520), 14, M, 500, TINTA, b); const ya = abriendo && t - abriendo < 9;
+  const q = pastilla("abrir", ya ? "Abriendo" : "Abrir", M, 526, 27, true, MANGO, () => { abriendo = t; despierta(9.5); call("open_app"); }, b, !ya); if (!MAC && !ya) botonRedondo("ver", "carpeta", q[0] + q[2] + 12, 532, 56, () => call("ver_carpeta"), b, "Ver la carpeta", true);
+}
+// Una ficha que sube contando
+function contador(total, que, rosa, X, s) {
+  const g = quieto.matches ? 1 : s <= 0 ? 0 : 1 - Math.exp(-7 * s) * Math.cos(10 * s), n = String(Math.round(total * sal(s / dur(1.1)))), an = Math.max(ancho(CHICA, que, 14) + 36, 112, ancho(GRANDE, String(total), 54) + 44);
+  if (s > 0 || quieto.matches) con(() => { x.translate(X + an / 2, 366 + 40 * (1 - g)); x.scale(.7 + .3 * g, .7 + .3 * g); x.rotate((rosa ? -3 : 3) * (1 - g) * Math.PI / 180); rec(rosa ? COLORES[1] : BLANCO, 1, [-an / 2, -56, an, 112], 20); texto(GRANDE, n, 54, -ancho(GRANDE, n, 54) / 2, 8, rosa ? BLANCO : TINTA); texto(CHICA, que, 14, -ancho(CHICA, que, 14) / 2, 36, rosa ? BLANCO : TINTA); }, quieto.matches ? 1 : lim(s / .5)); return X + an + 12;
+}
+function pintaError() {
+  const s = t - te, q = avance / 100 * W * (1 - vai(s / dur(.5))); rec(COLORES[color], 1, [0, 0, W, A], 0); if (q > 1) { manto = { r: [0, 0, q, A], rad: 0, tinta: TINTA, fondo: MANGO }; rec(MANGO, 1, manto.r, 0); }
+  const d = Math.max(0, s - .35), no = quieto.matches ? 0 : 15 * Math.exp(-4 * d) * Math.sin(30 * d);
+  laCarpeta(LX + no, LY, LK, 1 - sal((s - .15) / dur(.45)), 0, () => { if (!quieto.matches && s < .9) ASOMA.forEach(([X, Y, g, que], i) => cosa(que, X * (1 + 1.3 * s), Y - 860 * s, g + (i < 2 ? -190 : 190) * s, 1, i)); }, BLANCO, true);
+  sube(GRANDE, "No se", 112, M - 7, 226, BLANCO, sal((s - .3) / dur(.6))); sube(GRANDE, "pudo.", 112, M - 7, 334, BLANCO, sal((s - .38) / dur(.6)));
+  const a = sal((s - .55) / dur(.5)); let px = 20, L; do { L = [""]; letra(CHICA, px); for (const p of mensaje.split(" ")) { const l = L[L.length - 1], v = l ? l + " " + p : p; if (x.measureText(v).width > 520 && l) L.push(p); else L[L.length - 1] = v; } } while (L.length * px * 1.4 > 116 && --px > 11); L.forEach((l, i) => texto(CHICA, l, px, M, 388 + i * px * 1.4, BLANCO, a));
+  const b = sal((s - .8) / dur(.5)), r = pastilla("reintentar", "Reintentar", M, 526, 27, true, COLORES[color], empieza, b); let X = r[0] + r[2] + 12; if (tanques().length) { const o = pastilla("otro", "Otro disco", X, 539, 17, false, COLORES[color], volver, b); X = o[0] + o[2] + 10; } pastilla("copiar", copiado && t - copiado < 2 ? "Copiado" : "Copiar detalles", X, 539, 17, false, COLORES[color], copia, b);
+}
+/* arriba: qué es, y cerrar o minimizar */
+let manto = null;
+function barra() {
+  const nombre = `Cinema Reservas ${tipo() === "sube" ? S.installed + " → " : ""}${S.version || ""}`, instala = esc === "instalando", X0 = MAC ? 70 : 0;
+  const de = (c) => { texto(CHICA, nombre, 14.5, M + 33 + X0, 39, c); if (instala || MAC) return; [["cerrar", W - 48], ["minimizar", W - 88]].forEach(([id, X]) => { const cx = X + 18; redondo(c, .12 * E(id), cx, 34, 18); if (id === "cerrar") { linea(c, 1, 1.7, [cx - 5, 29], [cx + 5, 39]); linea(c, 1, 1.7, [cx + 5, 29], [cx - 5, 39]); } else linea(c, 1, 1.7, [cx - 5.5, 38], [cx + 5.5, 38]); foco(id, [X, 16, 36, 36], 18, c); }); };
+  foto("logo.png", M - 3 + X0, 20, 28, 28); de(esc === "discos" || esc === "listo" ? TINTA : BLANCO);
+  if (manto) con(() => { caja(...manto.r, manto.rad); x.clip(); rec(manto.fondo, 1, [M + 28 + X0, 16, ancho(CHICA, nombre, 14.5) + 12, 36], 0); if (!instala) rec(manto.fondo, 1, [W - 96, 12, 90, 44], 0); de(manto.tinta); });
+  if (MAC) { redondo("#ff5f57", 1, 26, 34, 6.5); redondo("#febc2e", 1, 48, 34, 6.5); }
+  if (!instala) { zonas.push({ id: "cerrar", r: MAC ? [16, 24, 20, 20] : [W - 48, 16, 36, 36], al: () => call("close"), nombre: "Cerrar" }, { id: "minimizar", r: MAC ? [38, 24, 20, 20] : [W - 88, 16, 36, 36], al: () => call("minimize"), nombre: "Minimizar" }); }
+}
+function pinta() {
+  if (esc === "splash") return; const c = $("#lienzo"), d = Math.min(2.5, devicePixelRatio || 1), an = Math.round(innerWidth * d), al = Math.round(innerHeight * d); if (c.width !== an || c.height !== al) { c.width = an; c.height = al; }
+  x = c.getContext("2d"); x.setTransform(an / W, 0, 0, al / A, 0, 0); x.globalAlpha = 1; x.textBaseline = "alphabetic"; zonas = []; manto = null; opaco = 1;
+  ({ discos: pintaDiscos, carpeta: pintaCarpeta, instalando: pintaInstalando, listo: pintaListo, error: pintaError })[esc]();
+  if (telon >= 0 && t >= telon) { let u = vai((t - telon) / dur(cierra ? .42 : .5)); if (cierra) u = 1 - u; manto = { r: mezR(origen, [0, 0, W, A], u), rad: mez(26, 0, u), tinta: BLANCO, fondo: COLORES[color] }; rec(COLORES[color], 1, manto.r, manto.rad); }
+  barra(); sincroniza();
+}
+// Los botones de verdad, encima del dibujo
+function sincroniza() {
+  const caja = $("#zonas"); for (const [id, b] of botones) if (!zonas.some((z) => z.id === id)) { b.remove(); botones.delete(id); }
+  for (const z of zonas) { let b = botones.get(z.id); if (!b) { b = document.createElement("button"); b.type = "button"; b.dataset.id = z.id; caja.append(b); botones.set(z.id, b); for (const e of ["pointerenter", "pointerleave", "focus", "blur"]) b.addEventListener(e, () => despierta(.1)); }
+    b.onclick = z.al; if (b.ariaLabel !== z.nombre) b.ariaLabel = z.nombre; const [X, Y, w, h] = z.r, s = `left:${(X / W * 100).toFixed(2)}%;top:${(Y / A * 100).toFixed(2)}%;width:${(w / W * 100).toFixed(2)}%;height:${(h / A * 100).toFixed(2)}%`; if (b.dataset.s !== s) { b.dataset.s = s; b.style.cssText = s; } }
+}
+addEventListener("resize", () => despierta(.2)); document.addEventListener("visibilitychange", () => despierta(.2));
+document.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.repeat && !e.target.closest("button")) { const b = ["instalar", "abrir", "reintentar"].map((i) => botones.get(i)).find(Boolean); b?.click(); } if (e.key === "Escape" && ["carpeta", "error"].includes(esc)) volver(); });
+
+/* ══ lo que cuenta el instalador (setup_app.py) ═══════════════════ */
+window.ui = { set(p) {
+  if (p.log != null) log.push(String(p.log)); if (typeof p.pct === "number") meta = Math.max(meta, Math.min(99, p.pct)); if (typeof p.step === "number") paso = p.step; if (p.cuenta) S.cuenta = p.cuenta;
+  if (p.phase === "done" && esc === "listo") { S.error = p.error || ""; if (S.error) abriendo = 0; } else if (p.phase === "done") { meta = 100; S.error = p.error || ""; fin = { ok: true }; }
+  if (p.phase === "error") { const [uno, ...mas] = String(p.error || "Algo no salió bien.").split("\n"); if (mas.length) log.push(p.error); fin = { ok: false, error: uno.replace(/:\s*$/, ".") + (p.keep || S.mueve ? " Tus datos están intactos." : "") }; }
+  if (fin) setTimeout(termina, 4000); despierta(.2);
+} };
+
+// datos de ejemplo para ver el diseño en un navegador normal
+const RUTA = "C:\\Users\\Cliente\\AppData\\Local\\CinemaProductions";
+const DEMO = {
+  init: () => ({ version: "1.21.9", path: RUTA, actual: H.get("installed") ? RUTA : "", mueve: false, aviso: "", motivo: "", installed: H.get("installed") || "", needMB: 449, freeMB: 360800, desktopExists: true, autoStart: false,
+    discos: [["C:", "Windows", 360800, 953000], ["D:", "Eventos", 562000, 953000], ["E:", "Proyectos", 85700, 477000], ["F:", "Respaldo", H.has("lleno") ? 300 : 58300, 122000], ["G:", "", 58300, 90000], ["H:", "", 58300, 90000]].slice(0, +(H.get("discos") || 4)).map(([letra, nombre, freeMB, totalMB]) => ({ letra, nombre, freeMB, totalMB })) }),
+  elegir_disco: async (l) => { const d = S.discos.find((q) => q.letra === l), path = l === "C:" ? RUTA : l + "\\Cinema Reservas"; return { path, freeMB: d.freeMB, mueve: !!S.actual && S.actual !== path, aviso: "", motivo: "" }; },
+  elegir_carpeta: async () => H.has("mal") ? { path: "C:\\Program Files", motivo: "Ahí Windows pide permisos de administrador." } : { path: "D:\\Trabajo 2026\\Cinema Reservas", freeMB: 562000, mueve: !!S.actual, motivo: "", aviso: H.has("aviso") ? "Conecta siempre este disco antes de abrirla." : "" },
+  install: async () => { for (let i = 0; i < 6; i++) { ui.set({ step: i, log: "Preparando Python y las librerías (FastAPI, uvicorn…)" }); for (let j = 0; j < 8; j++) { await sleep(+(H.get("ms") || 120)); ui.set({ pct: ((i * 8 + j + 1) / 48) * 100 }); if (H.get("state") === "error" && i === 2) return ui.set({ phase: "error", keep: !!S.installed, error: "No se pudo cerrar Cinema Reservas. Ciérrala y vuelve a intentarlo.\nTraceback…" }); } } ui.set({ phase: "done", cuenta: S.installed ? { reservas: 83, socios: 4 } : {} }); },
+};
+let booted = false;
+async function boot() {
+  if (booted) return; booted = true; let s = null;
+  for (let i = 0; i < (IN_APP ? 50 : 1) && !s; i++) { if (i) await sleep(200); if (IN_APP && !hasApi()) continue; s = await call("init"); }
+  S = s || DEMO.init(); if (MAC) S.discos = []; else S.discos = [...(S.discos || [])].sort((a, b) => aqui(b) - aqui(a) || b.freeMB - a.freeMB).slice(0, 6).sort((a, b) => a.letra.localeCompare(b.letra));
+  S.escritorio = !S.installed || !!S.desktopExists;          // si quitó el icono del escritorio, no se le vuelve a poner
+  ["logo.png", ...VISTAS.map((v) => v + ".webp")].forEach(imagen); await Promise.race([Promise.all([document.fonts.load("800 30px Anybody"), document.fonts.load("600 15px Poppins")]), sleep(900)]);
+  if (!IN_APP && H.get("state") === "splash") { document.documentElement.dataset.esc = esc = "splash"; await sleep(300); const c = $("#lienzo"); c.width = innerWidth; c.height = innerHeight; x = c.getContext("2d"); x.scale(innerWidth / 560, innerHeight / 320); rec(COLORES[0], 1, [0, 0, 560, 320], 0); laCarpeta(280, 266, .86, 1, 0, () => abanico(9, 0), BLANCO, true); return; }
+  if (S.actual || !tanques().length) { const i = tanques().findIndex(aqui); color = Math.max(0, i) % 3; origen = columna(Math.max(0, i)); entra("carpeta", 3); } else entra("discos", 3);
+  di(esc === "discos" ? "¿Dónde?" : S.path); if (S.autoStart && !impide() && !S.aviso) setTimeout(empieza, 1500);
+  if (!IN_APP && H.get("state") && H.get("state") !== "ready") { entra("carpeta", 1); await sleep(300); empieza(); }
+}
+window.addEventListener("pywebviewready", boot);
+if (IN_APP) { const q = setInterval(() => { if (hasApi()) { clearInterval(q); boot(); } }, 100); } else setTimeout(() => { if (!hasApi()) boot(); }, 200);
+</script>
+</body>
+</html>

@@ -147,7 +147,7 @@ export default function DataLocation({ compact = false }) {
                 ¿Dónde guardamos tus datos?
               </DialogTitle>
               <DialogDescription className="text-sm text-slate-500 mt-1">
-                Tus reservas, socios, metas y ajustes se guardan en esta carpeta de tu equipo, junto con sus copias de seguridad.
+                Con sus copias de seguridad.
               </DialogDescription>
             </div>
             <button type="button" onClick={() => close(false)} className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100" aria-label="Cerrar">
@@ -177,14 +177,13 @@ export default function DataLocation({ compact = false }) {
                     Llevar mis datos actuales
                   </button>
                 </div>
-                <p className="text-[10px] text-amber-700">No se borra nada: los datos que no elijas quedan guardados como copia.</p>
+                <p className="text-[10px] text-amber-700">No se borra nada.</p>
               </div>
             ) : (
               <div className="flex items-start gap-2 text-[11px] text-slate-500">
                 <ShieldCheck size={14} className="text-emerald-600 shrink-0 mt-0.5" />
                 <span>
-                  Al cambiar de carpeta llevamos tus datos al nuevo sitio y dejamos una copia en el anterior.
-                  Puedes elegir otro disco, una carpeta sincronizada o tu NAS.
+                  Se llevan tus datos y queda una copia aquí.
                 </span>
               </div>
             )}

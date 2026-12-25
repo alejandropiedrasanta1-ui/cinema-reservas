@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { setEventConfigOverrides } from "@/lib/eventConfig";
 import { getCloudAppearance, saveCloudAppearance, getSecurityStatus } from "@/lib/api";
+import { bloqueadaAlAbrir, debeBloquear, recordarClave } from "@/lib/bloqueo";
 
 export const NAV_PATHS = ["/dashboard", "/calendario", "/socios", "/metas", "/base-de-datos", "/apariencia", "/ajustes", "/actualizaciones"];
 
@@ -9,7 +10,7 @@ export const APPEARANCE_KEYS = [
   "sidebar_compact", "date_format", "font_family", "card_style", "anim_speed", "shadow_depth",
   "page_width", "btn_corner", "scrollbar", "custom_bg", "bg_color1", "bg_color2", "custom_accent",
   "saturation", "hover_effect", "glass_blur", "layout_density", "page_transition", "icon_size",
-  "sidebar_style", "bg_image", "advanced_style", "custom_labels", "custom_statuses",
+  "sidebar_style", "sidebar_design", "interfaz", "bg_image", "advanced_style", "custom_labels", "custom_statuses",
   "reservation_form_design", "socio_form_design", "swap_name_event_type",
   "form_fields_visibility", "socio_fields_visibility", "dashboard_widgets", "dashboard_recent_style",
   "island_margins", "cp_event_configs", "cp_logo_url", "cp_pdf_logo_url", "cp_logo_size",
@@ -322,6 +323,9 @@ export function SettingsProvider({ children }) {
   const [pageTransition, setPageTransition] = useState(() => localStorage.getItem("page_transition") || "fade");
   const [iconSize,       setIconSize]       = useState(() => localStorage.getItem("icon_size")        || "medium");
   const [sidebarStyle,   setSidebarStyle]   = useState(() => localStorage.getItem("sidebar_style")   || "island");
+  // Diseño del menú lateral (Apariencia › Menú lateral). «clasico» usa además sidebar_style
+  const [sidebarDesign,  setSidebarDesign]  = useState(() => localStorage.getItem("sidebar_design")  || "clasico");
+  const [interfaz,       setInterfaz]       = useState(() => localStorage.getItem("interfaz")        || "clasica");
   const [bgImage,        setBgImage]        = useState(() => localStorage.getItem("bg_image")         || "");
 
   // ── advancedStyle: 50+ new appearance options ────────────────────────
@@ -755,6 +759,8 @@ export function SettingsProvider({ children }) {
     localStorage.setItem("sidebar_style", val);
     document.documentElement.dataset.sidebarStyle = val === "normal" ? "" : val;
   };
+  const changeSidebarDesign = (val) => { setSidebarDesign(val); localStorage.setItem("sidebar_design", val); };
+  const changeInterfaz = (val) => { setInterfaz(val); localStorage.setItem("interfaz", val); };
   const changeBgImage = (url) => {
     setBgImage(url);
     localStorage.setItem("bg_image", url);
@@ -981,18 +987,19 @@ export function SettingsProvider({ children }) {
     }, 700);
     return () => clearTimeout(pushTimerRef.current);
      
-  }, [theme, preset, animations, radius, pdfTheme, darkMode, fontScale, bgIntensity, sidebarCompact, dateFormat, fontFamily, cardStyle, animSpeed, shadowDepth, pageWidth, btnCorner, scrollbar, customBgEnabled, bgColor1, bgColor2, customAccent, saturation, hoverEffect, glassBlur, layoutDensity, pageTransition, iconSize, sidebarStyle, bgImage, advancedStyle, customLabels, customStatuses, reservationFormDesign, socioFormDesign, swapNameEventType, formFieldsVisibility, socioFieldsVisibility, dashboardWidgets, dashboardRecentStyle, islandMargins, eventConfigs, logoUrl, pdfLogoUrl, logoSize, usePdfLogo, useCustomPdfLogo, logoHidden, navConfig]);
+  }, [theme, preset, animations, radius, pdfTheme, darkMode, fontScale, bgIntensity, sidebarCompact, dateFormat, fontFamily, cardStyle, animSpeed, shadowDepth, pageWidth, btnCorner, scrollbar, customBgEnabled, bgColor1, bgColor2, customAccent, saturation, hoverEffect, glassBlur, layoutDensity, pageTransition, iconSize, sidebarStyle, sidebarDesign, interfaz, bgImage, advancedStyle, customLabels, customStatuses, reservationFormDesign, socioFormDesign, swapNameEventType, formFieldsVisibility, socioFieldsVisibility, dashboardWidgets, dashboardRecentStyle, islandMargins, eventConfigs, logoUrl, pdfLogoUrl, logoSize, usePdfLogo, useCustomPdfLogo, logoHidden, navConfig]);
 
   // ── App security (password lock + page protection) ─────────────────────────
   const [security, setSecurity] = useState({
     loaded: false, passwordEnabled: false, hint: "", protectionEnabled: false,
     blockDevtools: false, blurOnUnfocus: false, blockPrintscreen: false, blockDragDrop: false,
   });
-  const [appLocked, setAppLocked] = useState(false);
+  const [appLocked, setAppLocked] = useState(bloqueadaAlAbrir);
 
   const refreshSecurity = async () => {
     try {
       const s = await getSecurityStatus();
+      recordarClave(s.password_enabled);
       setSecurity({
         loaded: true,
         passwordEnabled: !!s.password_enabled,
@@ -1014,7 +1021,7 @@ export function SettingsProvider({ children }) {
   useEffect(() => {
     (async () => {
       const s = await refreshSecurity();
-      if (s?.password_enabled && sessionStorage.getItem("cp_app_unlocked") !== "true") setAppLocked(true);
+      if (s) setAppLocked(debeBloquear(s.password_enabled));     // si ya no tiene (la quitó otra PC), se abre sola
     })();
     // Refresca al recibir el evento disparado por SecuritySection
     const onSecUpdate = () => refreshSecurity();
@@ -1193,6 +1200,8 @@ export function SettingsProvider({ children }) {
       pageTransition, changePageTransition,
       iconSize, changeIconSize,
       sidebarStyle, changeSidebarStyle,
+      sidebarDesign, changeSidebarDesign,
+      interfaz, changeInterfaz,
       bgImage, changeBgImage,
       advancedStyle, changeAdvancedStyle,
       // Event & logo
@@ -1229,7 +1238,7 @@ export function SettingsProvider({ children }) {
       darkMode, fontScale, bgIntensity, cinematic, cinematicPattern, sidebarCompact, dateFormat,
       fontFamily, cardStyle, animSpeed, shadowDepth, pageWidth, btnCorner, scrollbar,
       customBgEnabled, bgColor1, bgColor2, customAccent, saturation, hoverEffect,
-      glassBlur, layoutDensity, pageTransition, iconSize, sidebarStyle, bgImage, advancedStyle,
+      glassBlur, layoutDensity, pageTransition, iconSize, sidebarStyle, sidebarDesign, interfaz, bgImage, advancedStyle,
       eventConfigs, logoUrl, pdfLogoUrl, logoSize, usePdfLogo, useCustomPdfLogo, logoHidden,
       customLabels, customStatuses, islandMargins, formFieldsVisibility, socioFieldsVisibility,
       dashboardWidgets, dashboardRecentStyle, reservationFormDesign, socioFormDesign, swapNameEventType,

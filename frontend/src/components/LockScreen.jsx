@@ -148,7 +148,7 @@ export default function LockScreen() {
               <p className="text-[10px] font-black text-indigo-200 uppercase tracking-wider flex items-center gap-1.5">
                 <KeyRound size={12} /> Desbloquear con tu clave de licencia
               </p>
-              <p className="text-[11px] text-indigo-100/80">Pega la clave que te llegó por correo al comprar. Se quitará la contraseña y podrás crear otra.</p>
+              <p className="text-[11px] text-indigo-100/80">Se quita la contraseña y creas otra.</p>
               <div className="flex gap-2">
                 <input value={licKey} onChange={e => setLicKey(e.target.value)} placeholder="Clave de licencia"
                   data-testid="lock-license-input"

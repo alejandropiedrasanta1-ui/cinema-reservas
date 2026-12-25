@@ -1,3 +1,4 @@
+import { confirmar } from "@/lib/confirmar";
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
@@ -1139,7 +1140,7 @@ function MediaWorkspace({ media, selectedMedia, onSelect, onDelete, onOpenLightb
   const bulkDelete = async () => {
     const items = previewables.filter((m) => selectedIds.has(m.id));
     if (!items.length) return;
-    if (!window.confirm(`¿Eliminar ${items.length} archivo(s)?`)) return;
+    if (!(await confirmar({ titulo: `¿Eliminar ${items.length} ${items.length === 1 ? "archivo" : "archivos"}?`, si: "Eliminar" }))) return;
     for (const m of items) await onDelete(m);
     clearSelection();
   };
@@ -1565,7 +1566,7 @@ function ServiceDetail({ service, onBack, onChanged }) {
   };
 
   const removeScript = async (sid) => {
-    if (!window.confirm("¿Eliminar este guion?")) return;
+    if (!(await confirmar({ titulo: "¿Eliminar este guion?", si: "Eliminar" }))) return;
     setScripts((prev) => prev.filter((s) => s.id !== sid));
     if (previewScriptId === sid) {
       const remaining = scripts.filter((s) => s.id !== sid);
@@ -2277,7 +2278,7 @@ export default function CatalogoPage() {
   const removeSvc = async () => {
     if (!selected) return;
     const id = selected.id;
-    if (!window.confirm(`¿Eliminar "${selected.name}" y todos sus archivos?`)) return;
+    if (!(await confirmar({ titulo: `¿Eliminar ${selected.name}?`, detalle: "Con todos sus archivos.", si: "Eliminar" }))) return;
     setServices((prev) => prev.filter((s) => s.id !== id));
     setSelectedId(null);
     try { await CL.deleteService(id); toast({ description: "Servicio eliminado" }); }

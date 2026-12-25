@@ -89,7 +89,7 @@ const MemoClientAutocomplete = memo(ClientAutocomplete);
 const MemoRDateField = memo(RDateField);
 const MemoRTimeField = memo(RTimeField);
 
-export default function ReservationForm({ reservation, onClose, onSaved }) {
+export default function ReservationForm({ reservation, initialDate = "", onClose, onSaved }) {
   const { toast } = useToast();
   const { tr, activeStatuses, formFieldsVisibility, currencySymbol, formatCurrency, formatMoney, animations } = useSettings();
   const f = tr.form;
@@ -113,7 +113,7 @@ export default function ReservationForm({ reservation, onClose, onSaved }) {
   const [form, setForm] = useState({
     client_name: "", client_phone: "", client_email: "",
     // el primero de tu lista (antes siempre «Boda», aunque la tuvieras oculta)
-    event_type: getEventTypeList()[0] || "Boda", event_date: "", event_time: "",
+    event_type: getEventTypeList()[0] || "Boda", event_date: initialDate, event_time: "",
     venue: "", guests_count: "", total_amount: "",
     advance_paid: "0", status: "Reservado", notes: "",
     package_type: "",
@@ -277,9 +277,11 @@ export default function ReservationForm({ reservation, onClose, onSaved }) {
 
   useEffect(() => {
     if (reservation) {
-      const snap = buildSnapshot(reservation);
+      const snap = buildSnapshot(reservation), before = originalRef.current;
       originalRef.current = snap;
-      setForm(snap);
+      // si la ficha se refresca con el formulario abierto, lo que ya escribiste se queda
+      setForm((f) => (before ? Object.fromEntries(Object.entries({ ...f, ...snap }).map(([k, v]) =>
+        [k, k in before && String(f[k] ?? "") !== String(before[k] ?? "") ? f[k] : v])) : snap));
     }
   }, [reservation]);
 
@@ -349,7 +351,6 @@ export default function ReservationForm({ reservation, onClose, onSaved }) {
           const soc = socios.find((x) => x.id === m.socio_id);
           return {
             socio_id: m.socio_id, name: soc?.name || "", role: soc?.role || "Fotógrafo",
-            photo: soc?.photo || null, photo_content_type: soc?.photo_content_type || null,
             payment: parseFloat(m.payment) || 0, payment_status: "Pendiente",
           };
         });
@@ -426,21 +427,23 @@ export default function ReservationForm({ reservation, onClose, onSaved }) {
     return [...seen.entries()].map(([name, v]) => ({ name, ...v }));
   }, [others]);
 
-  const meaningful = !!(form.client_name.trim() || form.event_date || form.total_amount);
+  // la fecha del día que se pulsó en el calendario no cuenta: todavía no se ha escrito nada
+  const meaningful = !!(form.client_name.trim() || (form.event_date && form.event_date !== initialDate) || form.total_amount);
   useEffect(() => {
     if (isEdit || done) return;
     if (!meaningful) return;
     if (draftOffer) setDraftOffer(null);   // empezó una nueva: el borrador viejo se reemplaza
     const id = setTimeout(() => {
-      try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ form, team, at: Date.now() })); } catch { /* sin espacio */ }
+      try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ form, team, locs, at: Date.now() })); } catch { /* sin espacio */ }
     }, 400);
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [form, team, isEdit, done]);
+  }, [form, team, locs, isEdit, done]);
   const restoreDraft = () => {
     if (!draftOffer) return;
     setForm((p) => ({ ...p, ...draftOffer.form }));
     setTeam(Array.isArray(draftOffer.team) ? draftOffer.team : []);
+    if (draftOffer.locs) { setLocs((p) => ({ ...p, ...draftOffer.locs })); setShowLocs(Object.values(draftOffer.locs).some(Boolean)); }
     setDraftOffer(null);
   };
   const discardDraft = () => { try { localStorage.removeItem(DRAFT_KEY); } catch { /* nada */ } setDraftOffer(null); };
@@ -655,7 +658,7 @@ export default function ReservationForm({ reservation, onClose, onSaved }) {
                         onClick={() => pickPackage(pk)} data-testid={`package-${pk.key || "none"}`}
                         title={pk.incluye?.length ? pk.incluye.join(" · ") : undefined}
                         className={`relative px-3.5 py-2 rounded-xl text-xs font-bold border transition-colors ${on ? "border-transparent text-white" : "border-slate-200 text-slate-500 hover:border-slate-300 bg-white"}`}>
-                        {on && <motion.span layoutId="rf-pkg-pill" className="absolute inset-0 rounded-xl" style={{ background: evCfg.fg }} transition={{ type: "spring", stiffness: 500, damping: 34 }} />}
+                        {on && <motion.span layoutId="rf-pkg-pill" layoutDependency={pk.key || "none"} className="absolute inset-0 rounded-xl" style={{ background: evCfg.fg }} transition={{ type: "spring", stiffness: 500, damping: 34 }} />}
                         <span className="relative z-10 flex items-center gap-1.5"><PkIcon size={13} /> {pk.label}
                           {pk.price ? <span className={`font-black ${on ? "text-white/80" : "text-slate-400"}`}>{currencySymbol}{Number(pk.price).toLocaleString()}</span> : null}</span>
                       </motion.button>
@@ -753,7 +756,7 @@ export default function ReservationForm({ reservation, onClose, onSaved }) {
                         <motion.button key={l} type="button" disabled={!totalNum} onClick={() => setAdvanceQuick(r)} data-testid={`advance-quick-${Math.round(r * 100)}`}
                           whileTap={{ scale: 0.92 }}
                           className={`relative px-3 py-1 rounded-lg text-[11px] font-bold border transition-colors disabled:opacity-40 ${on ? "border-slate-900 text-white" : "bg-white text-slate-600 border-slate-200 hover:border-slate-400"}`}>
-                          {on && <motion.span layoutId="rf-quick-pill" className="absolute inset-0 rounded-[7px] bg-slate-900" transition={{ type: "spring", stiffness: 500, damping: 34 }} />}
+                          {on && <motion.span layoutId="rf-quick-pill" layoutDependency={r} className="absolute inset-0 rounded-[7px] bg-slate-900" transition={{ type: "spring", stiffness: 500, damping: 34 }} />}
                           <span className="relative z-10">{l}</span>
                         </motion.button>
                       );
@@ -817,7 +820,7 @@ export default function ReservationForm({ reservation, onClose, onSaved }) {
                       data-testid={`status-toggle-${s.key.toLowerCase()}`}
                       className={`relative px-4 py-1.5 rounded-full text-[11px] font-black uppercase tracking-wider transition-colors ${active ? "text-white" : "text-slate-500 hover:text-slate-800"}`}>
                       {active && (
-                        <motion.span layoutId="rf-status-pill" className="absolute inset-0 rounded-full"
+                        <motion.span layoutId="rf-status-pill" layoutDependency={s.key} className="absolute inset-0 rounded-full"
                           style={{ background: s.key === "Pagado" ? "#10b981" : "var(--t-from,#8b5cf6)" }}
                           transition={{ type: "spring", stiffness: 500, damping: 34 }} />
                       )}

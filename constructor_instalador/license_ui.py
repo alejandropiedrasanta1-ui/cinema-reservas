@@ -127,7 +127,7 @@ class LicenseDialog(Frameless):
         k.setGeometry(x0, 190, wR, 20)
         self.edit = QLineEdit(self)
         self.edit.setGeometry(x0, 218, wR, 62)
-        self.edit.setPlaceholderText("XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX")
+        self.edit.setPlaceholderText("CR-XXXX-XXXX-XXXX-XXXX")
         self.edit.setFont(font(12.5, QFont.Weight.Normal, "Consolas"))
         self.edit.setStyleSheet(
             "QLineEdit{background:#0c1019;color:#eef;border:1px solid #232a3b;border-radius:12px;padding:0 20px;"

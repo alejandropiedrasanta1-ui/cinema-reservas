@@ -23,7 +23,19 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-CARPETA = Path(tempfile.gettempdir()) / "CinemaReservasUpdate"
+def _carpeta_descargas() -> Path:
+    """En Windows, dentro de la carpeta donde se instaló la app: nada queda fuera de ella."""
+    try:
+        import ssl_bootstrap
+        base = ssl_bootstrap.carpeta_base()
+        if sys.platform == "win32" and (base / "CinemaProductions.exe").exists():
+            return base / "_descargas"
+    except Exception:
+        pass
+    return Path(tempfile.gettempdir()) / "CinemaReservasUpdate"
+
+
+CARPETA = _carpeta_descargas()
 AGENTE = {"User-Agent": "cinema-reservas"}
 ESPERAS = (2, 4, 8, 15, 30, 30)          # s entre reintentos seguidos sin avanzar
 _candado = threading.Lock()
@@ -274,7 +286,7 @@ def lanzar_windows(rel: dict, raiz_app: Path) -> None:
         cmd = [str(raiz_app.parent / "CinemaProductions.exe"), "--aplicar", str(archivo),
                json.loads(_sello(archivo).read_text(encoding="utf-8"))["sha256"], rel["version"]]
     else:
-        cmd = [str(archivo), "--auto"]
+        cmd = [str(archivo), "--auto", "--carpeta", str(raiz_app.parent)]
     _poner(stage="installing")
     banderas = 0x00000008 | 0x00000200                   # DETACHED_PROCESS | NEW_PROCESS_GROUP
     try:                                                 # BREAKAWAY_FROM_JOB: no morir con la app

@@ -3,6 +3,7 @@
 //    servidor (/api/offer/packages) y viajan con la sincronización a la nube.
 //  · Tipos de evento: agregar los tuyos, renombrar, color, icono, ocultar, ordenar y eliminar.
 //    Se guardan con la apariencia (cp_event_configs), que también se sincroniza.
+import Ayuda from "@/components/motion/Ayuda";
 import { useEffect, useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -86,10 +87,8 @@ function PackagesEditor() {
 
   return (
     <div className="space-y-3" data-testid="offer-packages">
-      <p className="text-xs text-slate-500">
-        Al crear una reserva eliges el paquete y el <b>monto total se llena solo</b> con su precio.
-        Lo que pongas en «Qué incluye» se muestra debajo para que no se te olvide nada.
-      </p>
+      <Ayuda>Al crear una reserva eliges el paquete y el <b>monto total se llena solo</b> con su precio.
+        Lo que pongas en «Qué incluye» se muestra debajo para que no se te olvide nada.</Ayuda>
       {list.length === 0 && (
         <p className="text-sm text-slate-500 bg-white/60 rounded-2xl p-4 text-center">Aún no tienes paquetes. Agrega el primero.</p>
       )}
@@ -195,10 +194,8 @@ function EventTypesEditor() {
 
   return (
     <div className="space-y-3" data-testid="offer-event-types">
-      <p className="text-xs text-slate-500">
-        Estos son los tipos que aparecen arriba en «Nueva reserva». Agrega los tuyos, cámbiales el nombre,
-        color o icono, ocúltalos o cambia su orden.
-      </p>
+      <Ayuda>Estos son los tipos que aparecen arriba en «Nueva reserva». Agrega los tuyos, cámbiales el nombre,
+        color o icono, ocúltalos o cambia su orden.</Ayuda>
       <div className="space-y-2">
         {list.map((k, i) => {
           const c = getEventConfig(k); const Icon = c.icon; const cfg = eventConfigs[k] || {};

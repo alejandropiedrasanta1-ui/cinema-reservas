@@ -1,8 +1,17 @@
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, PartyPopper, Bell, Sparkles, ArrowRight, Clock, MapPin, Flame, CalendarDays } from "lucide-react";
 import { getEventConfig, getEventTypeName } from "@/lib/eventConfig";
+
+const phaseOf = (days) => (days == null || days < 0 || days > 3 ? null : days === 0 ? "today" : days === 1 ? "tomorrow" : "soon");
+const keyOf = (event, phase) => (event && phase ? `nextEventReminder_${event.id}_${event.event_date}_${phase}` : null);
+
+/** ¿Va a salir el recordatorio de este evento? (hoy, mañana o en 3 días, y no se cerró antes) */
+export const reminderDue = (event, days) => {
+  const key = keyOf(event, phaseOf(days));
+  return !!key && !localStorage.getItem(key);
+};
 
 /**
  * One-time popup reminder for the next upcoming event.
@@ -18,15 +27,8 @@ export default function NextEventReminderPopup({
 }) {
   const [open, setOpen] = useState(false);
 
-  const phase = useMemo(() => {
-    if (daysToNext == null) return null;
-    if (daysToNext === 0) return "today";
-    if (daysToNext === 1) return "tomorrow";
-    if (daysToNext <= 3) return "soon";
-    return null;
-  }, [daysToNext]);
-
-  const storageKey = event && phase ? `nextEventReminder_${event.id}_${event.event_date}_${phase}` : null;
+  const phase = phaseOf(daysToNext);
+  const storageKey = keyOf(event, phase);
 
   useEffect(() => {
     if (!event || !phase || !storageKey) return;
@@ -66,12 +68,6 @@ export default function NextEventReminderPopup({
     : isTomorrow
       ? (es ? "Recordatorio · Mañana" : "Reminder · Tomorrow")
       : (es ? "Recordatorio próximo" : "Upcoming reminder");
-
-  const message = isToday
-    ? (es ? "Oye, tienes un evento HOY. ¡Prepárate!" : "Hey, you have an event TODAY. Get ready!")
-    : isTomorrow
-      ? (es ? "Oye, tienes un evento mañana. Alista todo." : "Hey, you have an event tomorrow. Get everything ready.")
-      : (es ? "Oye, tienes un evento próximo. No lo olvides." : "Hey, you have an event coming up. Don't forget.");
 
   const fmtDate = (d) => { if (!d) return "-"; const [y,m,dd] = d.split("-"); return `${dd}/${m}/${y}`; };
 
@@ -125,7 +121,7 @@ export default function NextEventReminderPopup({
               className="absolute top-4 right-4 z-30 w-9 h-9 rounded-full flex items-center justify-center text-white transition-colors"
               style={{ background: "rgba(255,255,255,0.18)", border: "1px solid rgba(255,255,255,0.28)" }}
               data-testid="reminder-popup-close"
-              aria-label="Close"
+              aria-label={es ? "Cerrar" : "Close"}
             >
               <X size={17} strokeWidth={2.5} />
             </motion.button>
@@ -187,14 +183,6 @@ export default function NextEventReminderPopup({
                   >
                     {headline}
                   </motion.h2>
-                  <motion.p
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    transition={{ delay: 0.16, duration: 0.2 }}
-                    className="text-white/90 text-sm font-bold mt-1.5"
-                  >
-                    {message}
-                  </motion.p>
                 </div>
               </div>
 

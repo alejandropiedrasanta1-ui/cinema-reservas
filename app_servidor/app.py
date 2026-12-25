@@ -30,7 +30,7 @@ import time
 import asyncio
 import sys
 from pathlib import Path
-from pydantic import BaseModel, ValidationError, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, ValidationError, field_validator, model_validator
 from datetime import datetime, timedelta, UTC
 from bson import ObjectId
 
@@ -50,7 +50,7 @@ def _avisar_comprobantes():
 ROOT_DIR = Path(__file__).parent
 
 # Licencia (cinemaproductions.shop): el servidor solo arranca con una licencia activada en este
-# equipo (la activa CinemaProductions.exe). CP_DEV_NO_LICENSE=1 para desarrollo.
+# equipo o durante la prueba gratis (license_core.TRIAL_DAYS). CP_DEV_NO_LICENSE=1 para desarrollo.
 if __name__ == "__main__":
     try:
         import license_core
@@ -90,6 +90,21 @@ CUSTOM_DB_FILE = ROOT_DIR / '.db_override'
 # VISIBLES en el directorio superior (la carpeta raíz de la app de escritorio).
 _VISIBLE_ROOT = ROOT_DIR.parent if ROOT_DIR.name.startswith('_sistema') else ROOT_DIR
 
+
+def _ruta_dentro(base: Path, nombre: str) -> Path | None:
+    """«nombre» dentro de «base», o None si intenta salirse: «..», «C:», «\\\\servidor» o rutas
+    absolutas. Se mira el texto antes de tocar el disco (una ruta de red ya sería una conexión)."""
+    if not nombre or any(x in nombre for x in ("\\", ":", "\0")) or nombre.startswith("/") \
+            or ".." in nombre.split("/"):
+        return None
+    try:
+        raiz = base.resolve()
+        p = (raiz / nombre).resolve()
+        return p if p.is_relative_to(raiz) else None
+    except (OSError, ValueError):
+        return None
+
+
 # Carpeta de datos elegida por el cliente (Base de Datos > "¿Dónde guardamos tus datos?").
 # Por defecto, la carpeta del programa. Se recuerda en ubicacion_datos.json.
 DATA_LOCATION_FILE = ROOT_DIR / 'ubicacion_datos.json'
@@ -123,11 +138,24 @@ DEFAULT_GITHUB_BRANCH = "main"
 FACTORY_SAVED_CONNECTIONS = []
 
 _DEFAULT_AI_CONTEXT = (
-    "# Contexto — Cinema Productions (App de escritorio independiente)\n\n"
-    "Esta es la versión de escritorio: 100% local e independiente. Base de datos\n"
-    "embebida (cinema_data.json) por defecto; puedes conectar tu propio MongoDB o\n"
-    "MongoDB Atlas desde Ajustes → Base de Datos.\n\n"
-    f"Repositorio oficial: {DEFAULT_GITHUB_REPO}\n"
+    "# Cinema Reservas: lo que debe saber la próxima IA\n\n"
+    "App de escritorio (Windows y Mac) para estudios de foto y video: reservas, cobros, equipo y metas.\n\n"
+    "## Partes\n"
+    "- Servidor: app_servidor/app.py (Python, FastAPI). Escucha en https://localhost:8001.\n"
+    "- Pantallas: frontend/src (React + Vite). Se compilan a app_servidor/build.\n"
+    "- Interfaces (Apariencia > Interfaz): frontend/src/interfaces. Todas usan useEstudio.jsx para leer y guardar.\n"
+    "- Quitar el fondo de las imágenes de metas: frontend/src/lib/quitarFondo.worker.js. La IA corre en el\n"
+    "  equipo del usuario (tarjeta gráfica y, si no se puede, procesador): la foto no sale de ahí.\n\n"
+    "## Datos\n"
+    "- Por defecto viven en cinema_data.json, junto a cinema_data.json.bak, backups/ y uploads/.\n"
+    "- También pueden vivir en MongoDB (NAS o Atlas) o en la PC y la nube a la vez.\n"
+    "- Las fechas son AAAA-MM-DD. El impuesto va incluido en total_amount y no cuenta como ganancia.\n\n"
+    "## Reglas\n"
+    "- Nunca pruebes con los datos reales: usa una copia de la carpeta.\n"
+    "- Antes de borrar o reemplazar datos se guarda una copia; si no se puede guardar, no se borra.\n"
+    "- Los textos van en español sencillo y todo debe funcionar sin internet.\n"
+    "- Si app.py usa una librería nueva, decláralo también en constructor_instalador_mac/server_deps.py.\n\n"
+    f"Repositorio: {DEFAULT_GITHUB_REPO}\n"
 )
 
 # ── Auto-update config ────────────────────────────────────────────────────────
@@ -246,28 +274,36 @@ def _deserialize_doc(doc: dict) -> dict:
 #   · Varios cambios seguidos se agrupan en un solo guardado.
 DATA_BAK = DATA_FILE.with_name(DATA_FILE.name + '.bak')
 EMBEDDED_COLLECTIONS = ['reservations', 'socios', 'app_settings', 'saved_themes', 'metas',
-                        'reminder_log', 'reminder_sched']   # avisos ya mostrados: no repetirlos al reabrir
+                        'reminder_log', 'reminder_sched',   # avisos ya mostrados: no repetirlos al reabrir
+                        'remote_sessions']   # celulares en la misma red: no pedir la contraseña en cada arranque
 _save_lock = asyncio.Lock()
 _save_pending = False
 
 
 def _read_data_file(path: Path):
-    data = json.loads(path.read_text(encoding='utf-8'))
+    return _leer_datos(path)[0]
+
+
+def _leer_datos(path: Path) -> tuple:
+    """(datos, huella del archivo). La huella evita reescribirlo entero al abrir si nada cambió."""
+    crudo = path.read_bytes()
+    data = json.loads(crudo.decode('utf-8'))
     if not isinstance(data, dict):
         raise ValueError("formato inesperado")
-    return data
+    return data, hashlib.sha1(crudo).digest()
 
 
 async def _load_embedded_data():
+    global _last_saved_digest
     if not DATA_FILE.exists() and not DATA_BAK.exists():
         logger.info("No saved data found — starting fresh.")
         return
-    data, origen = None, DATA_FILE
+    data, origen, huella = None, DATA_FILE, None
     for cand in (DATA_FILE, DATA_BAK):
         if not cand.exists():
             continue
         try:
-            data, origen = _read_data_file(cand), cand
+            (data, huella), origen = _leer_datos(cand), cand
             break
         except Exception as e:
             logger.error(f"No se pudo leer {cand.name}: {e}")
@@ -286,39 +322,60 @@ async def _load_embedded_data():
         if docs and isinstance(docs, list):
             await db[col_name].insert_many([_deserialize_doc(d) for d in docs])
     logger.info(f"Loaded {sum(len(v) for v in data.values() if isinstance(v, list))} docs from {origen.name}")
+    _last_saved_digest = huella if origen is DATA_FILE else None
     if origen is DATA_BAK:
         await _save_embedded_data()          # rehace el principal a partir de la copia
 
 
-def _write_data_atomic(text: str) -> None:
+def _reemplazar(origen: Path, destino: Path) -> None:
+    """replace() con reintentos: el antivirus o OneDrive pueden tener el archivo tomado un instante."""
+    for i in range(6):
+        try:
+            origen.replace(destino)
+            return
+        except PermissionError:
+            if i == 5:
+                raise
+            time.sleep(0.05 * 2 ** i)
+
+
+def _write_data_atomic(partes: list[bytes]) -> None:
     # Red de seguridad: si el archivo actual es grande y lo nuevo mucho mas chico (p. ej. se
     # arranco sin poder leer los datos), se guarda antes una copia fechada (max. 5).
+    tam = sum(map(len, partes))
     try:
         if DATA_FILE.exists():
             old_size = DATA_FILE.stat().st_size
-            if old_size > 50_000 and len(text.encode('utf-8')) < old_size * 0.3:
+            if old_size > 50_000 and tam < old_size * 0.3:
                 import shutil as _sh
                 copia = DATA_FILE.with_name("cinema_data.copia-%s.json" % datetime.now().strftime("%Y%m%d-%H%M%S"))
                 _sh.copy2(DATA_FILE, copia)
-                logger.warning(f"Los datos bajaron de {old_size} a {len(text)} bytes: copia de seguridad en {copia.name}")
+                logger.warning(f"Los datos bajaron de {old_size} a {tam} bytes: copia de seguridad en {copia.name}")
                 for viejo in sorted(DATA_FILE.parent.glob("cinema_data.copia-*.json"))[:-5]:
                     viejo.unlink(missing_ok=True)
     except Exception as e:
         logger.error(f"No se pudo hacer la copia de seguridad previa: {e}")
     tmp = DATA_FILE.with_name(DATA_FILE.name + '.tmp')
-    with open(tmp, 'w', encoding='utf-8') as f:
-        f.write(text)
+    with open(tmp, 'wb') as f:
+        f.writelines(partes)
         f.flush()
         os.fsync(f.fileno())
     if DATA_FILE.exists():
         try:
-            DATA_FILE.replace(DATA_BAK)
+            _reemplazar(DATA_FILE, DATA_BAK)
         except Exception:
             pass
-    tmp.replace(DATA_FILE)
+    try:
+        _reemplazar(tmp, DATA_FILE)
+    except Exception:
+        if not DATA_FILE.exists() and DATA_BAK.exists():   # no dejar la carpeta sin el archivo principal
+            import shutil as _sh
+            _sh.copy2(DATA_BAK, DATA_FILE)
+        raise
 
 
 _tareas: set = set()
+_fallo_guardado = ""            # por qué no se pudo escribir en el disco («» = todo guardado)
 
 
 def _en_segundo_plano(coro) -> asyncio.Task:
@@ -330,10 +387,18 @@ def _en_segundo_plano(coro) -> asyncio.Task:
     return t
 
 
+async def _copia_de_la_base(base) -> dict:
+    data = {}
+    for col_name in EMBEDDED_COLLECTIONS:
+        docs = await base[col_name].find({}).to_list(None)
+        data[col_name] = [_serialize_doc(d) for d in docs]
+    return data
+
+
 async def _save_embedded_data():
     """Guarda la base local. Solo actua en modo local (nunca escribe datos de la nube
     sobre el archivo local) y agrupa guardados seguidos."""
-    global _save_pending
+    global _save_pending, _fallo_guardado
     if not _using_embedded:
         return
     _save_pending = True
@@ -347,41 +412,91 @@ async def _save_embedded_data():
             _save_pending = False
             try:
                 snap_db = db
-                data = {}
-                for col_name in EMBEDDED_COLLECTIONS:
-                    docs = await snap_db[col_name].find({}).to_list(None)
-                    data[col_name] = [_serialize_doc(d) for d in docs]
+                data = await _copia_de_la_base(snap_db)
                 if not _using_embedded or db is not snap_db:
                     break                       # se cambio de base mientras tanto: no escribir
                 # convertir a texto en otro hilo (no congela el servidor) y sin sangria (mas chico)
                 escrito = await asyncio.to_thread(_dump_and_write_if_changed, data)
+                _fallo_guardado = ""
                 if escrito:
                     logger.info(f"Data saved → {DATA_FILE.name}")
             except Exception as e:
                 logger.error(f"Failed to save data: {e}")
+                if not _fallo_guardado:
+                    _en_segundo_plano(_reintentar_guardado())
+                _fallo_guardado = ("el disco está lleno" if getattr(e, "errno", 0) == 28 or getattr(e, "winerror", 0) == 112
+                                   else "no se puede escribir en la carpeta de datos")
             await asyncio.sleep(0.2)        # agrupa los cambios que lleguen mientras tanto
 
 
+async def _reintentar_guardado():
+    """Si el disco falló, se vuelve a intentar cada 5 s (antes, hasta un minuto después)."""
+    while True:
+        await asyncio.sleep(5)
+        await _save_embedded_data()
+        if not _fallo_guardado or not _using_embedded:
+            return
+
+
+async def _guardar_ya():
+    """Guarda y espera a que quede escrito (al cerrar la app)."""
+    for _ in range(3):
+        await _save_embedded_data()
+        async with _save_lock:              # espera al guardado en curso
+            pass
+        if not _save_pending:
+            return
+
+
 _last_saved_digest = None
+_ultimo_guardado = None          # lo último escrito (comparte los textos con la base: casi no ocupa)
+
+
+def _a_partes(data: dict) -> list[bytes]:
+    """El mismo JSON de siempre, convertido documento a documento. De una sola vez, con muchas
+    fotos de comprobantes, Python no soltaba el servidor hasta terminar (~0.4 s sin responder)."""
+    partes = []
+    for i, (col, docs) in enumerate(data.items()):
+        clave = ("," if i else "{") + json.dumps(col, ensure_ascii=False) + ":"
+        if not isinstance(docs, list):          # _meta y _extras de las copias
+            partes.append((clave + json.dumps(docs, ensure_ascii=False, separators=(",", ":"), default=str)).encode("utf-8"))
+            continue
+        partes.append((clave + "[").encode("utf-8"))
+        for j, d in enumerate(docs):
+            if j:
+                partes.append(b",")
+            partes.append(json.dumps(d, ensure_ascii=False, separators=(",", ":"), default=str).encode("utf-8"))
+        partes.append(b"]")
+    partes.append(b"}" if data else b"{}")
+    return partes
 
 
 def _dump_and_write_if_changed(data) -> bool:
     """Convierte a JSON y escribe solo si cambio algo desde el ultimo guardado
     (el guardado de respaldo cada 60 s ya no reescribe el disco sin motivo)."""
-    global _last_saved_digest
-    text = json.dumps(data, ensure_ascii=False, separators=(",", ":"), default=str)
-    digest = hashlib.sha1(text.encode("utf-8")).digest()
-    if digest == _last_saved_digest and DATA_FILE.exists():
-        return False
-    _write_data_atomic(text)
-    _last_saved_digest = digest
-    return True
+    global _last_saved_digest, _ultimo_guardado
+    partes = _a_partes(data)
+    h = hashlib.sha1()
+    for p in partes:
+        h.update(p)
+    digest = h.digest()
+    if digest != _last_saved_digest or not DATA_FILE.exists():
+        _write_data_atomic(partes)
+        _last_saved_digest = digest
+        _ultimo_guardado = data
+        return True
+    _ultimo_guardado = data
+    return False
 
 
 async def _auto_save_loop():
     """Guardado de respaldo cada 60 s (solo en modo local)."""
     while True:
         await asyncio.sleep(60)
+        # sin cambios desde el último guardado (lo normal): no se convierte toda la base cada minuto
+        if (_using_embedded and not _fallo_guardado and _ultimo_guardado is not None and DATA_FILE.exists()
+                and await _copia_de_la_base(db) == _ultimo_guardado):
+            continue
         await _save_embedded_data()
 
 
@@ -473,9 +588,26 @@ async def lifespan(app_instance: FastAPI):
             db = _fb[DB_NAME]
             client = _fb
             _using_embedded = True
+            _sin_nube["desde"] = _sin_nube_desde() or datetime.now(UTC).isoformat()
+            _PENDIENTE_FILE.write_text(json.dumps(_sin_nube), encoding="utf-8")
+            _en_segundo_plano(_volver_a_la_nube(_effective_mongo_url))
+        else:
+            if _sin_nube_desde():               # la vez pasada se cerró la app antes de recuperar la conexión
+                try:
+                    local = {k: [_deserialize_doc(d) for d in v] for k, v in
+                             _read_data_file(DATA_FILE).items() if isinstance(v, list)}
+                    n = await _subir_pendientes(db, local, _sin_nube_desde())
+                    _sin_nube_fin()
+                    logger.warning("Se subieron a la nube %d cambios hechos sin conexión", n)
+                except Exception as e:
+                    logger.error(f"No se pudieron subir los cambios hechos sin conexión: {e}")
 
     if _using_embedded:
         await _load_embedded_data()
+        try:
+            await _aligerar_equipos()
+        except Exception as e:
+            logger.error(f"No se pudieron aligerar las reservas: {e}")
         _task = _autosave_task = asyncio.create_task(_auto_save_loop())
 
     # ── SEED_APP_SETTINGS: sembrar github_config de fábrica ──────────────────
@@ -512,8 +644,11 @@ async def lifespan(app_instance: FastAPI):
         if themes_json_path.exists():
             try:
                 data = json.loads(themes_json_path.read_text(encoding="utf-8"))
+                borrados = await _temas_borrados()
                 for t in (data.get("themes") or []):
                     name = t.get("name", "Minimalista")
+                    if name in borrados:
+                        continue
                     existing = await db.saved_themes.find_one({"name": name})
                     if existing:
                         tid = existing["_id"]
@@ -618,7 +753,7 @@ async def lifespan(app_instance: FastAPI):
     if _using_embedded:
         if _task:
             _task.cancel()
-        await _save_embedded_data()
+        await _guardar_ya()
     _mongo_client.close()
 
 
@@ -635,6 +770,17 @@ def doc_to_dict(doc: dict) -> dict:
     if '_id' in doc:
         d['id'] = str(doc['_id'])
     return d
+
+
+def _json_valor(v):
+    return v.isoformat() if hasattr(v, "isoformat") else str(v)
+
+
+def _json_directo(datos) -> Response:
+    """Respuesta JSON de listas grandes. Ya son datos simples: el repaso campo por campo que hace
+    FastAPI antes de enviarlas costaba más que leerlas de la base."""
+    return Response(json.dumps(datos, ensure_ascii=False, allow_nan=False, separators=(",", ":"),
+                               default=_json_valor).encode("utf-8"), media_type="application/json")
 
 
 # ─── Models ───────────────────────────────────────────────
@@ -655,12 +801,56 @@ def _v_name(v, label="El nombre"):
 def _v_date(v):
     if v is None:
         return v
-    v = str(v).strip()
     try:
-        datetime.strptime(v[:10], "%Y-%m-%d")
+        d = datetime.strptime(re.split(r"[T ]", str(v).strip())[0], "%Y-%m-%d")
     except ValueError:
         raise ValueError("La fecha del evento no es válida (formato AAAA-MM-DD)")
-    return v
+    if not 1950 <= d.year <= 2200:          # al teclear el año a medias llega «0202»
+        raise ValueError("Revisa el año de la fecha del evento")
+    return d.strftime("%Y-%m-%d")
+
+
+_HORA_RE = re.compile(r"^\s*(\d{1,2})\s*(?:[:.h]\s*(\d{2}))?(?:\s*:\s*\d{2})?\s*(?:hrs?\.?)?\s*([ap])?(?:\.?\s*m\.?)?\s*$", re.I)
+
+
+def _hora_24(v) -> tuple | None:
+    """(hora, minuto) de «18:30», «6:30 PM», «6:30 p. m.» o «18h30»; None si no es una hora."""
+    m = _HORA_RE.match(str(v or "").replace("\u00a0", " ").replace("\u202f", " "))
+    if not m or (m[2] is None and not m[3]):
+        return None
+    h, mi, ap = int(m[1]), int(m[2] or 0), (m[3] or "").lower()
+    if ap:
+        if not 1 <= h <= 12:
+            return None
+        h = h % 12 + (12 if ap == "p" else 0)
+    return (h, mi) if h < 24 and mi < 60 else None
+
+
+def _v_hora(v):
+    """Las horas se guardan siempre como HH:MM (así ordenan y avisan bien)."""
+    et = _hora_24(v)
+    return "%02d:%02d" % et if et else (v if v is None else str(v).strip()[:40])
+
+
+def _v_equipo(v):
+    """Socios asignados: solo fichas válidas y con el pago como número."""
+    if v is None:
+        return v
+    out = []
+    for p in v:
+        if isinstance(p, dict):
+            p = {k: x for k, x in p.items() if k not in ("photo", "photo_content_type")}   # la foto está en el socio
+            out.append({**p, "payment": _pago(p)} if "payment" in p else p)
+    return out
+
+
+def _pago(p) -> float:
+    """Lo que se le paga a un socio en una reserva (0 si el dato no es un número)."""
+    try:
+        n = float((p.get("payment") if isinstance(p, dict) else 0) or 0)
+        return n if n == n and abs(n) != float("inf") else 0.0
+    except (TypeError, ValueError):
+        return 0.0
 
 
 def _v_email(v):
@@ -694,7 +884,11 @@ def _v_non_negative(v, label):
     return v
 
 
-class ReservationCreate(BaseModel):
+class _Datos(BaseModel):
+    model_config = ConfigDict(allow_inf_nan=False)      # «infinito» guardado dejaba la lista sin abrir
+
+
+class ReservationCreate(_Datos):
     client_name: str
     client_phone: str | None = None
     client_email: str | None = None
@@ -729,6 +923,16 @@ class ReservationCreate(BaseModel):
     def _date(cls, v):
         return _v_date(v)
 
+    @field_validator("event_time")
+    @classmethod
+    def _hora(cls, v):
+        return _v_hora(v)
+
+    @field_validator("assigned_partners")
+    @classmethod
+    def _equipo(cls, v):
+        return _v_equipo(v)
+
     @field_validator("client_email")
     @classmethod
     def _email(cls, v):
@@ -761,7 +965,7 @@ class ReservationCreate(BaseModel):
         return self
 
 
-class ReservationUpdate(BaseModel):
+class ReservationUpdate(_Datos):
     client_name: str | None = None
     client_phone: str | None = None
     client_email: str | None = None
@@ -795,6 +999,16 @@ class ReservationUpdate(BaseModel):
     def _date(cls, v):
         return _v_date(v)
 
+    @field_validator("event_time")
+    @classmethod
+    def _hora(cls, v):
+        return _v_hora(v)
+
+    @field_validator("assigned_partners")
+    @classmethod
+    def _equipo(cls, v):
+        return _v_equipo(v)
+
     @field_validator("client_email")
     @classmethod
     def _email(cls, v):
@@ -821,7 +1035,7 @@ class ReservationUpdate(BaseModel):
         return _v_non_negative(v, "El anticipo")
 
 
-class SocioCreate(BaseModel):
+class SocioCreate(_Datos):
     name: str
     role: str = "Fotógrafo"
     phone: str | None = None
@@ -845,7 +1059,7 @@ class SocioCreate(BaseModel):
         return _v_non_negative(v, "La tarifa por evento")
 
 
-class SocioUpdate(BaseModel):
+class SocioUpdate(_Datos):
     name: str | None = None
     role: str | None = None
     phone: str | None = None
@@ -912,10 +1126,16 @@ async def root():
     return {"message": "Cinema Productions API", "db_mode": mode}
 
 
+async def _hoy() -> str:
+    """Fecha de hoy (AAAA-MM-DD) en la zona horaria del negocio."""
+    s = await db.app_settings.find_one({}, {"timezone": 1}) or {}
+    return _reminder_now(s).date().isoformat()
+
+
 @api_router.get("/stats")
 async def get_stats():
     total = await db.reservations.count_documents({})
-    today_str = datetime.now(UTC).strftime("%Y-%m-%d")
+    today_str = await _hoy()            # antes era la fecha de Londres: por la tarde, el evento de hoy no contaba
     # Fetch all active reservations (include assigned_partners for real_income)
     all_res = await db.reservations.find(
         {},
@@ -936,7 +1156,7 @@ async def get_stats():
     )
     total_event_amount = sum((d.get("total_amount") or 0) for d in active_docs)
     total_partner_cost = sum(
-        p.get("payment", 0) or 0
+        _pago(p)
         for d in active_docs
         for p in (d.get("assigned_partners") or [])
     )
@@ -953,7 +1173,7 @@ async def get_stats():
 @api_router.get("/reservations")
 async def list_reservations():
     docs = await db.reservations.find({}, {"receipt_images.data": 0}).to_list(None)
-    return [doc_to_dict(d) for d in docs]
+    return _json_directo([doc_to_dict(d) for d in docs])
 
 
 @api_router.post("/reservations", status_code=201)
@@ -1159,7 +1379,8 @@ async def upload_receipt(reservation_id: str, file: UploadFile = File(...)):
         "data": b64,
         "uploaded_at": datetime.now(UTC).isoformat()
     }
-    result = await db.reservations.update_one({"_id": oid}, {"$push": {"receipt_images": receipt}})
+    result = await db.reservations.update_one({"_id": oid}, {"$push": {"receipt_images": receipt},
+                                                             "$set": {"updated_at": receipt["uploaded_at"]}})
     if result.matched_count == 0:
         raise HTTPException(status_code=404, detail="Reserva no encontrada")
     if _using_embedded:
@@ -1176,7 +1397,8 @@ async def delete_receipt(reservation_id: str, receipt_id: str):
     previa = await db.reservations.find_one({"_id": oid}, {"receipt_images.data": 0}) or {}
     quitado = next((i for i in (previa.get("receipt_images") or []) if i.get("id") == receipt_id), None)
     result = await db.reservations.update_one(
-        {"_id": oid}, {"$pull": {"receipt_images": {"id": receipt_id}}}
+        {"_id": oid}, {"$pull": {"receipt_images": {"id": receipt_id}},
+                       "$set": {"updated_at": datetime.now(UTC).isoformat()}}
     )
     if result.matched_count == 0:
         raise HTTPException(status_code=404, detail="Reserva no encontrada")
@@ -1198,9 +1420,6 @@ async def export_reservations(format: str = "csv"):
     if format == "json":
         return JSONResponse(content=data,
                             headers={"Content-Disposition": "attachment; filename=reservaciones.json"})
-    if not data:
-        return Response("", media_type="text/csv",
-                        headers={"Content-Disposition": "attachment; filename=reservaciones.csv"})
     output = io.StringIO()
     fields = ["id", "client_name", "client_phone", "client_email", "event_type", "event_date",
               "event_time", "venue", "guests_count", "total_amount", "advance_paid", "status", "notes", "created_at",
@@ -1208,7 +1427,8 @@ async def export_reservations(format: str = "csv"):
     writer = csv.DictWriter(output, fieldnames=fields, extrasaction="ignore")
     writer.writeheader()
     writer.writerows(data)
-    return Response(output.getvalue(), media_type="text/csv; charset=utf-8",
+    # la marca del principio (BOM) hace que Excel lea bien los acentos
+    return Response(output.getvalue().encode("utf-8-sig"), media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": "attachment; filename=reservaciones.csv"})
 
 
@@ -1221,16 +1441,16 @@ async def get_calendar_events():
          "event_time": 1, "venue": 1, "total_amount": 1, "advance_paid": 1, "guests_count": 1,
          "package_type": 1, "client_phone": 1}
     ).to_list(None)
-    return [doc_to_dict(d) for d in docs]
+    return _json_directo([doc_to_dict(d) for d in docs])
 
 
 # ─── Socios ───────────────────────────────────────────────
 
 @api_router.get("/socios")
-async def list_socios():
-    # incluye la foto: las pantallas de socios la muestran desde esta lista
-    docs = await db.socios.find({}).to_list(None)
-    return [doc_to_dict(d) for d in docs]
+async def list_socios(sin_foto: bool = False):
+    # incluye la foto: las pantallas de socios la muestran desde esta lista (el Panel solo usa el nombre)
+    docs = await db.socios.find({}, {"photo": 0} if sin_foto else None).to_list(None)
+    return _json_directo([doc_to_dict(d) for d in docs])
 
 
 @api_router.post("/socios", status_code=201)
@@ -1271,10 +1491,18 @@ async def update_socio(socio_id: str, socio: SocioUpdate):
             update_data.pop(k)
     if not update_data:
         raise HTTPException(status_code=400, detail="Sin datos para actualizar")
+    update_data["updated_at"] = datetime.now(UTC).isoformat()
     result = await db.socios.update_one({"_id": oid}, {"$set": update_data})
     if result.matched_count == 0:
         raise HTTPException(status_code=404, detail="Socio no encontrado")
     doc = await db.socios.find_one({"_id": oid})
+    if "name" in update_data or "role" in update_data:      # el nombre también va escrito en sus reservas
+        for r in await db.reservations.find({"assigned_partners.socio_id": socio_id}, {"assigned_partners": 1}).to_list(None):
+            eq = [{**p, "name": doc["name"], "role": doc.get("role")} if p.get("socio_id") == socio_id else p
+                  for p in r["assigned_partners"]]
+            if eq != r["assigned_partners"]:
+                await db.reservations.update_one({"_id": r["_id"]}, {"$set": {
+                    "assigned_partners": eq, "updated_at": update_data["updated_at"]}})
     if _using_embedded:
         _en_segundo_plano(_save_embedded_data())
     return doc_to_dict(doc)
@@ -1305,7 +1533,8 @@ async def upload_socio_photo(socio_id: str, file: UploadFile = File(...)):
         raise HTTPException(status_code=400, detail="Archivo muy grande (máx 5MB)")
     b64 = base64.b64encode(content).decode("utf-8")
     result = await db.socios.update_one(
-        {"_id": oid}, {"$set": {"photo": b64, "photo_content_type": file.content_type}}
+        {"_id": oid}, {"$set": {"photo": b64, "photo_content_type": file.content_type,
+                                 "updated_at": datetime.now(UTC).isoformat()}}
     )
     if result.matched_count == 0:
         raise HTTPException(status_code=404, detail="Socio no encontrado")
@@ -1320,7 +1549,8 @@ async def delete_socio_photo(socio_id: str):
         oid = ObjectId(socio_id)
     except Exception:
         raise HTTPException(status_code=400, detail="ID inválido")
-    result = await db.socios.update_one({"_id": oid}, {"$set": {"photo": None, "photo_content_type": None}})
+    result = await db.socios.update_one({"_id": oid}, {"$set": {"photo": None, "photo_content_type": None,
+                                                                  "updated_at": datetime.now(UTC).isoformat()}})
     if result.matched_count == 0:
         raise HTTPException(status_code=404, detail="Socio no encontrado")
     if _using_embedded:
@@ -1339,9 +1569,9 @@ async def get_financials():
     total_cost = total_paid = total_pending = 0
     for d in docs:
         for p in (d.get("assigned_partners") or []):
-            amt = p.get("payment") or 0
+            amt = _pago(p)
             total_cost += amt
-            if p.get("payment_status") == "Pagado":
+            if isinstance(p, dict) and p.get("payment_status") == "Pagado":
                 total_paid += amt
             else:
                 total_pending += amt
@@ -1377,7 +1607,8 @@ async def get_app_settings():
 
 @api_router.put("/settings")
 async def update_app_settings(settings: NotificationSettingsModel):
-    update_doc = {k: v for k, v in settings.model_dump().items() if v is not None}
+    # solo lo que mandó la pantalla: antes, guardar un dato devolvía los demás a su valor de fábrica
+    update_doc = {k: v for k, v in settings.model_dump(exclude_unset=True).items() if v is not None}
     # Don't overwrite the real key if frontend sends a masked placeholder
     key = update_doc.get("resend_api_key") or ""
     if "****" in key or key.startswith("re_" + "*"):
@@ -1385,6 +1616,7 @@ async def update_app_settings(settings: NotificationSettingsModel):
     telegram_token = update_doc.get("telegram_bot_token") or ""
     if "•" in telegram_token or "****" in telegram_token:
         update_doc.pop("telegram_bot_token", None)
+    update_doc["updated_at"] = datetime.now(UTC).isoformat()
     existing = await db.app_settings.find_one({}, {"_id": 0})
     if existing:
         await db.app_settings.update_one({}, {"$set": update_doc})
@@ -1600,12 +1832,18 @@ async def reset_database():
     return {"success": True, "message": "Restaurado a la base de datos predeterminada."}
 
 
+async def _copia_o_nada(label: str):
+    """Copia previa a un borrado. Si no se puede guardar, no se borra nada (antes se borraba igual)."""
+    try:
+        await _create_backup(label=label)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=(
+            f"No se borró nada: no se pudo guardar antes una copia de seguridad ({e})."))
+
+
 @api_router.delete("/data/clear-all")
 async def clear_all_data_endpoint():
-    try:
-        await _create_backup(label="auto_pre_delete")
-    except Exception:
-        pass
+    await _copia_o_nada("auto_pre_delete")
     res_result = await db.reservations.delete_many({})
     soc_result = await db.socios.delete_many({})
     await db.app_settings.delete_many({})
@@ -1623,8 +1861,7 @@ async def clear_all_data_endpoint():
 async def cleanup_data(action: str = "cancelled", months_old: int = 6):
     if action == "preview":
         cancelled_count = await db.reservations.count_documents({"status": "Cancelado"})
-        cutoff = datetime.now(UTC) - timedelta(days=months_old * 30)
-        cutoff_str = cutoff.strftime("%Y-%m-%d")
+        cutoff_str = (datetime.now() - timedelta(days=months_old * 30)).strftime("%Y-%m-%d")
         docs = await db.reservations.find({"status": "Completado"}).to_list(None)
         old_completed = sum(1 for d in docs if d.get("event_date", "") < cutoff_str)
         return {
@@ -1634,10 +1871,9 @@ async def cleanup_data(action: str = "cancelled", months_old: int = 6):
             "months_threshold": months_old,
         }
 
-    try:
-        await _create_backup(label="auto_pre_cleanup")
-    except Exception:
-        pass
+    if action not in ("cancelled", "old_completed"):
+        return {"ok": False, "message": "Acción no reconocida"}
+    await _copia_o_nada("auto_pre_cleanup")
 
     if action == "cancelled":
         result = await db.reservations.delete_many({"status": "Cancelado"})
@@ -1646,8 +1882,7 @@ async def cleanup_data(action: str = "cancelled", months_old: int = 6):
         return {"ok": True, "deleted": result.deleted_count, "message": f"{result.deleted_count} reservas canceladas eliminadas"}
 
     if action == "old_completed":
-        cutoff = datetime.now(UTC) - timedelta(days=months_old * 30)
-        cutoff_str = cutoff.strftime("%Y-%m-%d")
+        cutoff_str = (datetime.now() - timedelta(days=months_old * 30)).strftime("%Y-%m-%d")
         docs = await db.reservations.find({"status": "Completado"}).to_list(None)
         ids_to_delete = [d["_id"] for d in docs if d.get("event_date", "") < cutoff_str]
         if ids_to_delete:
@@ -1662,12 +1897,15 @@ async def cleanup_data(action: str = "cancelled", months_old: int = 6):
 
 # ─── Backup helper ─────────────────────────────────────────
 
+_NO_COPIAR = {"remote_sessions", "sync_info"}      # sesiones del celular y marca de la nube
+
+
 async def _all_collections() -> list:
     try:
         names = await db.list_collection_names()
     except Exception:
         names = list(BACKUP_COLLECTIONS)
-    return [n for n in names if not n.startswith("system.")] or list(BACKUP_COLLECTIONS)
+    return [n for n in names if not n.startswith("system.") and n not in _NO_COPIAR] or list(BACKUP_COLLECTIONS)
 
 
 def _backup_doc(doc: dict) -> dict:
@@ -1777,12 +2015,17 @@ def _restaurar_extras(ex) -> dict:
 
 async def _create_backup(label: str = "manual") -> dict:
     backup_data = await _backup_payload(label)
-    ts = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
+    ts = datetime.now().strftime("%Y%m%d_%H%M%S")
     filename = f"backup_{label}_{ts}.json"
     filepath = BACKUP_DIR / filename
-    # en otro hilo: la copia diaria (a los 20 s de abrir) ya no congela el servidor
-    await asyncio.to_thread(lambda: filepath.write_text(
-        json.dumps(backup_data, ensure_ascii=False, indent=1, default=str), encoding="utf-8"))
+
+    def _escribir():        # en otro hilo (no congela el servidor) y a un temporal: nunca queda a medias
+        BACKUP_DIR.mkdir(parents=True, exist_ok=True)
+        tmp = filepath.with_name(filename + ".tmp")
+        with open(tmp, "wb") as f:              # por partes: de una vez congelaba la app durante la copia diaria
+            f.writelines(_a_partes(backup_data))
+        _reemplazar(tmp, filepath)
+    await asyncio.to_thread(_escribir)
     # Keep only last 15 backups
     existing = sorted(BACKUP_DIR.glob("backup_*.json"), key=lambda f: f.stat().st_mtime)
     for old in existing[:-15]:
@@ -1792,20 +2035,25 @@ async def _create_backup(label: str = "manual") -> dict:
 
 
 async def _daily_auto_backup():
-    """Una copia automática al día (la primera vez que se abre la app ese día), si hay datos."""
-    try:
-        await asyncio.sleep(20)                      # no estorbar el arranque
-        today = datetime.now(UTC).strftime("%Y%m%d")
-        if any(BACKUP_DIR.glob(f"backup_auto_{today}_*.json")):
-            return
-        n = await db.reservations.count_documents({}) + await db.socios.count_documents({})
-        if n == 0:
-            return
-        BACKUP_DIR.mkdir(parents=True, exist_ok=True)
-        r = await _create_backup("auto")
-        logger.warning(f"Copia automática diaria: {r['filename']} ({r['docs']} registros)")
-    except Exception as e:
-        logger.error(f"Copia automática diaria falló: {e}")
+    """Una copia automática al día, si hay datos. Se revisa cada media hora: antes solo al abrir,
+    y una app que se queda abierta semanas no volvía a hacer copias."""
+    await asyncio.sleep(20)                          # no estorbar el arranque
+    while True:
+        try:
+            await _copia_del_dia()
+        except Exception as e:
+            logger.error(f"Copia automática diaria falló: {e}")
+        await asyncio.sleep(1800)
+
+
+async def _copia_del_dia() -> bool:
+    if any(BACKUP_DIR.glob(f"backup_auto_{datetime.now():%Y%m%d}_*.json")):
+        return False
+    if not await db.reservations.count_documents({}) and not await db.socios.count_documents({}):
+        return False
+    r = await _create_backup("auto")
+    logger.warning(f"Copia automática diaria: {r['filename']} ({r['docs']} registros)")
+    return True
 
 
 # ─── Backup endpoints ──────────────────────────────────────
@@ -1820,9 +2068,9 @@ async def download_full_backup():
                                       "licencia": bool(extras["licencia"])}
     ts = datetime.now().strftime("%Y-%m-%d_%H%M")
     filename = f"CinemaReservas_copia_{ts}.json"
-    content = json.dumps(backup_data, ensure_ascii=False, indent=1, default=str)
+    content = await asyncio.to_thread(lambda: b"".join(_a_partes(backup_data)))
     return Response(
-        content=content.encode("utf-8"),
+        content=content,
         media_type="application/json",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
@@ -1837,8 +2085,16 @@ async def create_server_backup():
         raise HTTPException(status_code=500, detail=f"Error al crear respaldo: {e}")
 
 
+_copias_leidas: dict = {}         # (nombre, fecha, tamaño) -> cuántos registros trae
+
+
 @api_router.get("/backup/history")
 async def list_backups():
+    # en otro hilo y recordando lo leído: con fotos, abrir 15 copias congelaba la app varios segundos
+    return await asyncio.to_thread(_listar_copias)
+
+
+def _listar_copias() -> list:
     files = sorted(BACKUP_DIR.glob("backup_*.json"), key=lambda f: f.stat().st_mtime, reverse=True)
     result = []
     for f in files:
@@ -1846,15 +2102,19 @@ async def list_backups():
         size_kb = stat.st_size / 1024
         size_str = f"{size_kb:.0f} KB" if size_kb < 1024 else f"{size_kb / 1024:.1f} MB"
         label = "auto" if "auto_" in f.name else "manual"
-        kind = ("antes_restaurar" if "pre_restore" in f.name else "antes_borrar" if "pre_delete" in f.name
+        kind = ("antes_restaurar" if "pre_restore" in f.name else "antes_borrar" if "pre_delete" in f.name or "pre_cleanup" in f.name
                 else "automatica" if "auto_" in f.name else "manual")
-        counts = {}
-        try:
-            data = json.loads(f.read_text(encoding="utf-8"))
-            counts = (data.get("_meta") or {}).get("counts") or {
-                c: len(v) for c, v in data.items() if c != "_meta" and isinstance(v, list)}
-        except Exception:
-            kind = "danada"
+        clave = (f.name, stat.st_mtime_ns, stat.st_size)
+        if clave not in _copias_leidas:
+            try:
+                data = json.loads(f.read_text(encoding="utf-8"))
+                _copias_leidas[clave] = (data.get("_meta") or {}).get("counts") or {
+                    c: len(v) for c, v in data.items() if c != "_meta" and isinstance(v, list)}
+            except Exception:
+                _copias_leidas[clave] = None
+        counts = _copias_leidas[clave]
+        if counts is None:
+            counts, kind = {}, "danada"
         result.append({
             "filename": f.name,
             "size": size_str,
@@ -1868,13 +2128,19 @@ async def list_backups():
     return result
 
 
+def _archivo_copia(filename: str) -> Path:
+    """Ruta de una copia guardada; solo archivos .json de la carpeta de copias."""
+    p = _ruta_dentro(BACKUP_DIR, filename)
+    if p is None or "/" in filename or not filename.endswith(".json"):
+        raise HTTPException(status_code=400, detail="Nombre de archivo inválido")
+    if not p.is_file():
+        raise HTTPException(status_code=404, detail="Esa copia ya no existe")
+    return p
+
+
 @api_router.get("/backup/{filename}/download")
 async def download_backup_file(filename: str):
-    if not filename.endswith(".json") or "/" in filename or ".." in filename:
-        raise HTTPException(status_code=400, detail="Nombre de archivo inválido")
-    filepath = BACKUP_DIR / filename
-    if not filepath.exists():
-        raise HTTPException(status_code=404, detail="Respaldo no encontrado")
+    filepath = _archivo_copia(filename)
     return Response(
         content=filepath.read_bytes(),
         media_type="application/json",
@@ -1884,12 +2150,7 @@ async def download_backup_file(filename: str):
 
 @api_router.delete("/backup/{filename}")
 async def delete_backup_file(filename: str):
-    if not filename.endswith(".json") or "/" in filename or ".." in filename:
-        raise HTTPException(status_code=400, detail="Nombre de archivo inválido")
-    filepath = BACKUP_DIR / filename
-    if not filepath.exists():
-        raise HTTPException(status_code=404, detail="Respaldo no encontrado")
-    filepath.unlink()
+    _archivo_copia(filename).unlink()
     return {"success": True, "message": "Respaldo eliminado"}
 
 
@@ -1905,7 +2166,7 @@ async def _restore_from_data(backup_data) -> dict:
     # preparar TODO primero; si algo está mal no se borra nada
     prepared: dict = {}
     for cname, docs in backup_data.items():
-        if cname == "_meta" or not isinstance(docs, list) or cname.startswith("system."):
+        if cname == "_meta" or not isinstance(docs, list) or cname.startswith("system.") or cname in _NO_COPIAR:
             continue
         clean_docs = []
         for d in docs:
@@ -1995,13 +2256,9 @@ async def restore_backup(file: UploadFile = File(...)):
 @api_router.post("/backup/{filename}/restore")
 async def restore_backup_file(filename: str):
     """Restaura una de las copias guardadas en este equipo (carpeta de datos > backups)."""
-    if not filename.endswith(".json") or "/" in filename or "\\" in filename or ".." in filename:
-        raise HTTPException(status_code=400, detail="Nombre de archivo inválido")
-    filepath = BACKUP_DIR / filename
-    if not filepath.exists():
-        raise HTTPException(status_code=404, detail="Esa copia ya no existe")
+    filepath = _archivo_copia(filename)
     try:
-        backup_data = json.loads(filepath.read_text(encoding="utf-8"))
+        backup_data = json.loads(await asyncio.to_thread(filepath.read_text, encoding="utf-8"))
     except Exception:
         raise HTTPException(status_code=400, detail="Esa copia está dañada.")
     return await _restore_from_data(backup_data)
@@ -2104,6 +2361,18 @@ def _monto_csv(s: str) -> float:
     return float(re.sub(r"[.,]", "", entero or "0") + "." + dec)
 
 
+def _estados_conocidos(ajustes: dict) -> list:
+    """Estados de fábrica, los de versiones anteriores y los que creó el usuario en Apariencia."""
+    out = ["Reservado", "Pagado", "Pendiente", "Confirmado", "Completado", "Cancelado"]
+    try:
+        raw = (ajustes.get("appearance_snapshot") or {}).get("custom_statuses")
+        for e in (json.loads(raw) if isinstance(raw, str) else raw) or []:
+            out += [x for x in (e.get("key"), e.get("label")) if isinstance(x, str) and x not in out][:1]
+    except Exception:
+        pass
+    return out
+
+
 def _fecha_csv(s: str) -> str:
     """AAAA-MM-DD, o día/mes/año como la escribe Excel en español."""
     s = (s or "").strip().split(" ")[0].split("T")[0]
@@ -2138,6 +2407,9 @@ async def import_reservations_csv(file: UploadFile = File(...)):
         "advance_paid": ["advance_paid", "anticipo", "advance", "pago_anticipado"],
         "status":       ["status", "estado"],
         "notes":        ["notes", "notas", "note"],
+        "package_type": ["package_type", "paquete", "package"],
+        "tax_rate":     ["tax_rate", "impuesto %", "impuesto", "% impuesto"],
+        "tax_name":     ["tax_name", "nombre del impuesto", "nombre impuesto"],
     }
 
     def find_col(headers, candidates):
@@ -2147,9 +2419,18 @@ async def import_reservations_csv(file: UploadFile = File(...)):
                 return headers_lower[c.lower()]
         return None
 
-    imported = 0
+    imported = repetidas = 0
     errors = []
     now_str = datetime.now(UTC).isoformat()
+
+    def huella(d):
+        return (str(d.get("client_name") or "").strip().lower(), str(d.get("event_date") or "")[:10],
+                str(d.get("event_type") or "").strip().lower(), str(d.get("event_time") or "").strip(),
+                round(float(d.get("total_amount") or 0), 2))
+    ya = {huella(d) for d in await db.reservations.find(
+        {}, {"client_name": 1, "event_date": 1, "event_type": 1, "event_time": 1, "total_amount": 1}).to_list(None)}
+    ajustes = await db.app_settings.find_one({}, {"appearance_snapshot": 1}) or {}
+    estados = {e.lower(): e for e in _estados_conocidos(ajustes)}
 
     for i, row in enumerate(reader, start=2):
         try:
@@ -2169,20 +2450,29 @@ async def import_reservations_csv(file: UploadFile = File(...)):
                 "client_email":  get("client_email") or None,
                 "event_type":    get("event_type") or "Otro",
                 "event_date":    _fecha_csv(get("event_date")),
-                "event_time":    get("event_time") or None,
+                "event_time":    _v_hora(get("event_time")) if _hora_24(get("event_time")) else None,
                 "venue":         get("venue") or None,
-                "guests_count":  int(get("guests_count")) if get("guests_count").isdigit() else None,
+                "guests_count":  int(_monto_csv(get("guests_count"))) or None,
                 "total_amount":  _monto_csv(get("total_amount")),
                 "advance_paid":  _monto_csv(get("advance_paid")),
-                "status":        get("status") or "Pendiente",
+                "status":        estados.get(get("status").lower(), ""),
                 "notes":         get("notes") or None,
+                "package_type":  get("package_type") or None,
+                "tax_rate":      _monto_csv(get("tax_rate")) or None,
+                "tax_name":      get("tax_name") or None,
                 "receipts":      [],
                 "locations":     [],
                 "assigned_partners": [],
                 "created_at":    now_str,
                 "imported_from_csv": True,
             }
+            doc["status"] = doc["status"] or (
+                "Pagado" if 0 < doc["total_amount"] <= doc["advance_paid"] + 0.005 else "Reservado")
             ReservationCreate(**{k: doc[k] for k in ReservationCreate.model_fields if k in doc})   # mismas reglas que el formulario
+            if huella(doc) in ya:           # el mismo archivo dos veces no duplica las reservas
+                repetidas += 1
+                continue
+            ya.add(huella(doc))
             await db.reservations.insert_one(doc)
             imported += 1
         except ValidationError as e:
@@ -2192,68 +2482,87 @@ async def import_reservations_csv(file: UploadFile = File(...)):
 
     if _using_embedded:
         _en_segundo_plano(_save_embedded_data())
+    if imported:
+        _avisar_comprobantes()
     return {
         "ok": True,
         "imported": imported,
+        "duplicates": repetidas,
         "errors": errors[:10],
         "message": f"{imported} reservas importadas correctamente"
+                   + (f". {repetidas} ya estaban y no se repitieron" if repetidas else "")
                    + (f". {len(errors)} filas no se importaron. {errors[0]}" if errors else ""),
     }
 
 
+def _hoja_excel(docs: list, tipos: dict) -> bytes:
+    import openpyxl
+    from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
+    from openpyxl.styles import Font, PatternFill, Alignment
+    from openpyxl.utils import get_column_letter
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Reservas"
+    cols = [("Nombre", "client_name"), ("Teléfono", "client_phone"), ("Email", "client_email"),
+            ("Tipo Evento", "event_type"), ("Paquete", "package_type"), ("Fecha", "event_date"),
+            ("Hora", "event_time"), ("Lugar", "venue"), ("Invitados", "guests_count"),
+            ("Total", "total_amount"), ("Impuesto %", "tax_rate"), ("Impuesto incluido", None),
+            ("Anticipo", "advance_paid"), ("Saldo", None), ("Estado", "status"), ("Notas", "notes"),
+            ("Creado", "created_at")]
+    dinero = {"Total", "Impuesto incluido", "Anticipo", "Saldo"}
+    fondo, letra = PatternFill("solid", fgColor="4F46E5"), Font(color="FFFFFF", bold=True, size=11)
+    par, centro = PatternFill("solid", fgColor="F8F7FF"), Alignment(horizontal="center")
+    anchos = []
+    for n, (titulo, _) in enumerate(cols, start=1):
+        cell = ws.cell(row=1, column=n, value=titulo)
+        cell.fill, cell.font, cell.alignment = fondo, letra, centro
+        anchos.append(len(titulo))
+    for fila, doc in enumerate(docs, start=2):
+        for n, (titulo, key) in enumerate(cols, start=1):
+            if titulo == "Saldo":
+                value = round((doc.get("total_amount") or 0) - (doc.get("advance_paid") or 0), 2)
+            elif titulo == "Impuesto incluido":
+                value = _tax_of(doc) or None
+            else:
+                value = doc.get(key)
+            if titulo == "Tipo Evento":
+                value = tipos.get(value, value)
+            elif titulo == "Creado":
+                value = str(value or "")[:10]
+            if isinstance(value, str):      # texto pegado de Word trae caracteres que Excel no admite
+                value = ILLEGAL_CHARACTERS_RE.sub(" ", value)
+            cell = ws.cell(row=fila, column=n, value=value)
+            if isinstance(value, str) and value.startswith("="):
+                cell.data_type = "s"        # una nota que empieza con «=» no es una fórmula
+            if titulo in dinero:
+                cell.number_format = "#,##0.00"
+            if fila % 2 == 0:
+                cell.fill = par
+            anchos[n - 1] = max(anchos[n - 1], len(str(value if value is not None else "")))
+    for n, a in enumerate(anchos, start=1):
+        ws.column_dimensions[get_column_letter(n)].width = min(a + 4, 40)
+    ws.freeze_panes = "A2"
+    ws.auto_filter.ref = ws.dimensions
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
 @api_router.get("/export/reservations/xlsx")
 async def export_reservations_xlsx():
+    docs = await db.reservations.find({}, {"receipt_images": 0, "assigned_partners": 0}).to_list(None)
+    docs.sort(key=lambda d: str(d.get("event_date") or ""))
+    ajustes = await db.app_settings.find_one({}, {"appearance_snapshot": 1}) or {}
     try:
-        import openpyxl
-        from openpyxl.styles import Font, PatternFill, Alignment
-        from openpyxl.utils import get_column_letter
-        import io as _io
-
-        docs = await db.reservations.find({}, {"receipt_images": 0, "assigned_partners": 0}).to_list(None)
-        data = [doc_to_dict(d) for d in docs]
-
-        wb = openpyxl.Workbook()
-        ws = wb.active
-        ws.title = "Reservas"
-        headers = ["Nombre", "Teléfono", "Email", "Tipo Evento", "Fecha", "Hora",
-                   "Lugar", "Invitados", "Total", "Anticipo", "Saldo", "Estado", "Notas", "Creado"]
-        keys = ["client_name", "client_phone", "client_email", "event_type", "event_date",
-                "event_time", "venue", "guests_count", "total_amount", "advance_paid",
-                None, "status", "notes", "created_at"]
-        header_fill = PatternFill("solid", fgColor="4F46E5")
-        header_font = Font(color="FFFFFF", bold=True, size=11)
-        for col, header in enumerate(headers, start=1):
-            cell = ws.cell(row=1, column=col, value=header)
-            cell.fill = header_fill
-            cell.font = header_font
-            cell.alignment = Alignment(horizontal="center")
-        alt_fill = PatternFill("solid", fgColor="F8F7FF")
-        for row_idx, doc in enumerate(data, start=2):
-            fill = alt_fill if row_idx % 2 == 0 else None
-            for col_idx, key in enumerate(keys, start=1):
-                if key is None:
-                    value = (doc.get("total_amount") or 0) - (doc.get("advance_paid") or 0)
-                else:
-                    value = doc.get(key, "")
-                cell = ws.cell(row=row_idx, column=col_idx, value=value)
-                if fill:
-                    cell.fill = fill
-        for col in ws.columns:
-            max_len = max((len(str(c.value or "")) for c in col), default=8)
-            ws.column_dimensions[get_column_letter(col[0].column)].width = min(max_len + 4, 40)
-        buf = _io.BytesIO()
-        wb.save(buf)
-        buf.seek(0)
-        ts = datetime.now(UTC).strftime("%Y%m%d_%H%M")
-        return Response(
-            content=buf.getvalue(),
-            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            headers={"Content-Disposition": f'attachment; filename="reservaciones_{ts}.xlsx"'},
-        )
-    except ImportError:
-        return JSONResponse({"error": "openpyxl no instalado. Ejecuta: pip install openpyxl"}, status_code=500)
+        contenido = await asyncio.to_thread(_hoja_excel, docs, _event_type_names(ajustes))
     except Exception as e:
-        return JSONResponse({"error": str(e)}, status_code=500)
+        logger.error(f"Excel: {e}")
+        raise HTTPException(status_code=500, detail=f"No se pudo crear el Excel: {e}")
+    return Response(
+        content=contenido,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="reservas_{datetime.now():%Y-%m-%d}.xlsx"'},
+    )
 
 
 @api_router.post("/reminders/send")
@@ -3046,6 +3355,17 @@ def _themes_json_path() -> Path:
     return ROOT_DIR / "themes" / "saved_themes.json"
 
 
+async def _tema_borrado(nombre: str, borrado: bool = True):
+    """Recuerda los temas que quitó el usuario: antes volvían solos al abrir la app."""
+    if nombre:
+        await db.app_settings.update_one(
+            {}, {("$addToSet" if borrado else "$pull"): {"themes_deleted": nombre}}, upsert=True)
+
+
+async def _temas_borrados() -> set:
+    return set((await db.app_settings.find_one({}, {"themes_deleted": 1}) or {}).get("themes_deleted") or [])
+
+
 async def _write_themes_local_json_desktop(payload: dict | None = None) -> dict:
     if payload is None:
         payload = await _themes_snapshot_payload_desktop()
@@ -3059,6 +3379,9 @@ async def _write_themes_local_json_desktop(payload: dict | None = None) -> dict:
     except Exception as e:
         logger.warning(f"[themes] no se pudo escribir JSON local: {e}")
     return payload
+
+
+_ultimo_pull = {"at": None, "count": 0}       # última consulta a GitHub en esta sesión
 
 
 async def _pull_themes_from_github(cfg: dict) -> dict:
@@ -3102,16 +3425,17 @@ async def _pull_themes_from_github(cfg: dict) -> dict:
 
         imported = 0
         updated = 0
+        borrados = await _temas_borrados()
         for t in (data.get("themes") or []):
             name = (t.get("name") or "").strip()
-            if not name:
+            if not name or name in borrados:
                 continue
             snapshot = t.get("snapshot") or {}
             now_iso = datetime.now(UTC).isoformat()
             existing = await db.saved_themes.find_one({"name": name})
             if existing:
-                # actualiza solo si el snapshot difiere
-                if existing.get("snapshot") != snapshot:
+                # actualiza solo si el snapshot difiere y el usuario no lo cambió a su gusto
+                if existing.get("snapshot") != snapshot and not existing.get("user_at"):
                     await db.saved_themes.update_one(
                         {"_id": existing["_id"]},
                         {"$set": {"snapshot": snapshot, "updated_at": t.get("updated_at") or now_iso}},
@@ -3130,6 +3454,7 @@ async def _pull_themes_from_github(cfg: dict) -> dict:
         # Aplicar default remoto SOLO si cambio desde la ultima vez (antes se reaplicaba en cada
         # arranque: cambiaba appearance_updated_at, la pantalla se recargaba entera y se perdia
         # la apariencia elegida por el usuario).
+        nuevo_default = False
         remote_default = next((t for t in (data.get("themes") or []) if t.get("is_default")), None)
         if remote_default:
             doc_local = await db.saved_themes.find_one({"name": remote_default.get("name")})
@@ -3140,6 +3465,7 @@ async def _pull_themes_from_github(cfg: dict) -> dict:
                     {}, {"appearance_snapshot": 1, "appearance_user_at": 1, "themes_sync.default_aplicado": 1}) or {}
                 ya = (actual.get("themes_sync") or {}).get("default_aplicado")
                 if ya != clave:
+                    nuevo_default = True
                     cambios = {"default_theme_id": str(doc_local["_id"]),
                                "default_theme_name": doc_local.get("name", ""),
                                "themes_sync.default_aplicado": clave}
@@ -3150,16 +3476,18 @@ async def _pull_themes_from_github(cfg: dict) -> dict:
                         cambios["appearance_updated_at"] = datetime.now(UTC).isoformat()
                     await db.app_settings.update_one({}, {"$set": cambios}, upsert=True)
 
-        await db.app_settings.update_one(
-            {},
-            {"$set": {
-                "themes_sync.last_pull_at": datetime.now(UTC).isoformat(),
-                "themes_sync.last_pull_count": imported + updated,
-            }},
-            upsert=True,
-        )
-        if _using_embedded:
-            await _save_embedded_data()
+        _ultimo_pull.update(at=datetime.now(UTC).isoformat(), count=imported + updated)
+        if imported or updated or nuevo_default:     # antes la fecha obligaba a reescribir los datos en cada arranque
+            await db.app_settings.update_one(
+                {},
+                {"$set": {
+                    "themes_sync.last_pull_at": _ultimo_pull["at"],
+                    "themes_sync.last_pull_count": _ultimo_pull["count"],
+                }},
+                upsert=True,
+            )
+            if _using_embedded:
+                await _save_embedded_data()
         return {"ok": True, "imported": imported, "updated": updated}
     except Exception as e:
         return {"ok": False, "error": str(e)[:300]}
@@ -3260,6 +3588,7 @@ async def _sync_themes_all_channels_desktop(push_github: bool = True) -> dict:
 
 async def _pull_themes_from_github_safe():
     """Wrapper de startup: no lanza excepciones."""
+    await asyncio.sleep(4)                           # primero la pantalla: esto no corre prisa
     try:
         cfg = await _get_github_cfg()
         await _pull_themes_from_github(cfg)
@@ -3297,6 +3626,7 @@ async def create_saved_theme(payload: dict = Body(...)):
         "created_at": datetime.now(UTC).isoformat(),
     }
     result = await db.saved_themes.insert_one(doc)
+    await _tema_borrado(name, False)
     if _using_embedded:
         _en_segundo_plano(_save_embedded_data())
     _en_segundo_plano(_write_themes_local_json_desktop())
@@ -3309,9 +3639,12 @@ async def delete_saved_theme(theme_id: str):
         oid = ObjectId(theme_id)
     except Exception:
         raise HTTPException(status_code=400, detail="ID inválido")
-    result = await db.saved_themes.delete_one({"_id": oid})
-    if result.deleted_count == 0:
+    previo = await db.saved_themes.find_one({"_id": oid}, {"name": 1})
+    if not previo:
         raise HTTPException(status_code=404, detail="Tema no encontrado")
+    await db.saved_themes.delete_one({"_id": oid})
+    await _tema_borrado(previo.get("name", ""))
+    _en_segundo_plano(_write_themes_local_json_desktop())
     if _using_embedded:
         _en_segundo_plano(_save_embedded_data())
     return {"message": "Tema eliminado"}
@@ -3330,10 +3663,15 @@ async def update_saved_theme(theme_id: str, payload: dict = Body(...)):
         update["name"] = str(payload["name"]).strip()
     if not update:
         raise HTTPException(status_code=400, detail="Sin cambios")
-    update["updated_at"] = datetime.now(UTC).isoformat()
-    result = await db.saved_themes.update_one({"_id": oid}, {"$set": update})
-    if result.matched_count == 0:
+    update["updated_at"] = update["user_at"] = datetime.now(UTC).isoformat()
+    previo = await db.saved_themes.find_one({"_id": oid}, {"name": 1})
+    if not previo:
         raise HTTPException(status_code=404, detail="Tema no encontrado")
+    await db.saved_themes.update_one({"_id": oid}, {"$set": update})
+    if update.get("name", previo.get("name")) != previo.get("name"):     # renombrado: el viejo no vuelve
+        await _tema_borrado(previo.get("name", ""))
+        await _tema_borrado(update["name"], False)
+    _en_segundo_plano(_write_themes_local_json_desktop())
     doc = await db.saved_themes.find_one({"_id": oid})
     if _using_embedded:
         _en_segundo_plano(_save_embedded_data())
@@ -3408,8 +3746,8 @@ async def themes_sync_status():
         "last_github_at": ts.get("last_github_at"),
         "last_github_sha": ts.get("last_github_sha"),
         "last_github_commit": ts.get("last_github_commit"),
-        "last_pull_at": ts.get("last_pull_at"),
-        "last_pull_count": ts.get("last_pull_count", 0),
+        "last_pull_at": _ultimo_pull["at"] or ts.get("last_pull_at"),
+        "last_pull_count": _ultimo_pull["count"] if _ultimo_pull["at"] else ts.get("last_pull_count", 0),
         "last_status": ts.get("last_status") or "idle",
         "last_error": ts.get("last_error"),
         "github_configured": bool(gh_cfg.get("token")),
@@ -3432,8 +3770,12 @@ def _hash_app_password(password: str) -> str:
 def _verify_app_password(password: str, stored: str) -> bool:
     try:
         _, iterations, salt, hash_hex = stored.split("$")
-        dk = hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt), int(iterations))
-        return secrets.compare_digest(dk.hex(), hash_hex)
+        # el teclado del celular suele añadir un espacio al final: también se prueba sin él
+        for clave in dict.fromkeys((password, password.strip())):
+            dk = hashlib.pbkdf2_hmac("sha256", clave.encode(), bytes.fromhex(salt), int(iterations))
+            if secrets.compare_digest(dk.hex(), hash_hex):
+                return True
+        return False
     except Exception:
         return False
 
@@ -3464,8 +3806,11 @@ async def set_app_password_endpoint(payload: dict = Body(...)):
     if len(password) < 4:
         raise HTTPException(status_code=400, detail="La contraseña debe tener al menos 4 caracteres")
     doc = await db.app_settings.find_one({}, {"app_password_hash": 1}) or {}
-    if doc.get("app_password_hash") and not _verify_app_password(current, doc["app_password_hash"]):
-        raise HTTPException(status_code=401, detail="La contraseña actual es incorrecta")
+    if doc.get("app_password_hash"):        # con límite de intentos, como al entrar
+        cfg = await _attempts_guard()
+        if not _verify_app_password(current, doc["app_password_hash"]):
+            await _attempt_failed(cfg, "La contraseña actual es incorrecta")
+        await _attempts_reset(cfg)
     await db.app_settings.update_one(
         {},
         {"$set": {"app_password_hash": _hash_app_password(password), "app_password_hint": hint}},
@@ -4640,7 +4985,8 @@ async def upload_app_update_local(
 ):
     content = await file.read()
     file_id = str(uuid.uuid4())
-    safe_name = f"{file_id}_{file.filename}"
+    nombre = re.sub(r"[^\w.() -]", "_", re.split(r"[\\/]", file.filename or "")[-1])[-80:] or "archivo"
+    safe_name = f"{file_id}_{nombre}"           # sin carpetas: el nombre lo pone quien envía
     file_path = UPDATES_DIR / safe_name
     file_path.write_bytes(content)
     await db.app_updates.update_many({}, {"$set": {"is_latest": False}})
@@ -5601,7 +5947,7 @@ async def github_push_status():
 
 # ─── Metas (Goals) ────────────────────────────────────────
 
-class MetaUpsert(BaseModel):
+class MetaUpsert(_Datos):
     year: int
     month: int | None = None  # 1-12 or None for annual
     type: str  # "ventas" | "ganancias" | "gastos"
@@ -5622,6 +5968,11 @@ async def upsert_meta(meta: MetaUpsert):
     if meta.type not in ("ventas", "ganancias", "gastos"):
         raise HTTPException(status_code=400, detail="type inválido")
     key = {"year": meta.year, "type": meta.type, "month": meta.month}
+    if meta.month is not None and meta.amount <= 0:     # quitar la meta de un mes: vuelve a la automática
+        await db.metas.delete_many(key)                 # (antes quedaba en 0 y ese mes se quedaba sin meta)
+        if _using_embedded:
+            _en_segundo_plano(_save_embedded_data())
+        return {"ok": True, **key, "amount": 0.0}
     payload = {
         **key,
         "amount": float(meta.amount or 0),
@@ -5673,7 +6024,7 @@ async def metas_progress(year: int, type: str):
         monthly[m]["ventas"] += float(d.get("total_amount") or 0)
         monthly[m]["impuestos"] += _tax_of(d)
         for p in (d.get("assigned_partners") or []):
-            monthly[m]["gastos"] += float(p.get("payment") or 0)
+            monthly[m]["gastos"] += _pago(p)
 
     # Fetch goals for year+type
     goal_cursor = db.metas.find({"year": year, "type": type}, {"_id": 0})
@@ -5683,8 +6034,8 @@ async def metas_progress(year: int, type: str):
     for g in goal_docs:
         if g.get("month") is None:
             annual_goal = float(g.get("amount") or 0)
-        else:
-            goal_by_month[int(g["month"])] = float(g.get("amount") or 0)
+        elif float(g.get("amount") or 0) > 0:
+            goal_by_month[int(g["month"])] = float(g["amount"])
 
     def actual_for(m):
         v = monthly[m]
@@ -5849,7 +6200,7 @@ async def get_pending_notifications():
     settings_doc = await db.app_settings.find_one({}, {"_id": 0})
     periods = (settings_doc.get("reminder_periods") if settings_doc else None) or [3]
     days = max(periods) if periods else 3
-    today = datetime.now(UTC).date()
+    today = _reminder_now(settings_doc or {}).date()
     end = (today + timedelta(days=days)).isoformat()
     cursor = db.reservations.find(
         {"event_date": {"$gte": today.isoformat(), "$lte": end}, "status": {"$nin": ["Cancelado", "Completado"]}},
@@ -5885,11 +6236,7 @@ def _reminder_now(settings: dict) -> datetime:
 
 
 def _parse_hhmm(v, default=None):
-    try:
-        h, m = str(v or "").strip()[:5].split(":")
-        return int(h), int(m)
-    except Exception:
-        return default
+    return _hora_24(v) or default       # una hora imposible («25:99») detenía TODOS los avisos
 
 
 def _reminder_periods(settings: dict) -> list:
@@ -6014,13 +6361,26 @@ def _remote_channels(settings: dict) -> list:
     return out
 
 
+def _correo_opciones(settings: dict, asunto: str) -> dict:
+    """Remitente, copia (CC) y asunto de Ajustes › Recordatorios › Correo. El remitente puede ser
+    solo un nombre o «Mi Estudio <avisos@midominio.com>» (dominio verificado en Resend)."""
+    rem = re.sub(r"[\r\n]", " ", str(settings.get("resend_sender_name") or "")).strip()
+    m = re.match(r"^(.*?)\s*<\s*([^<>@\s]+@[^<>@\s]+)\s*>$", rem) or re.match(r"^()([^<>@\s]+@[^<>@\s]+)$", rem)
+    nombre, correo = (m[1], m[2]) if m else (rem, "onboarding@resend.dev")
+    nombre = re.sub(r"[<>\"]", "", nombre or settings.get("company_name") or "Cinema Reservas").strip()
+    out = {"from": f"{nombre} <{correo}>", "to": [settings["admin_email"]], "subject": asunto}
+    cc = [x for x in re.split(r"[,;\s]+", str(settings.get("resend_cc") or "")) if _EMAIL_RE.match(x)]
+    if cc:
+        out["cc"] = cc[:20]
+    return out
+
+
 async def _send_remote(settings: dict, channels: list, title: str, lines: list,
                        subject: str = "", icon: str = "🔔") -> dict:
     """Envía un aviso por Telegram / ntfy (celular) / correo. Devuelve {canal: ok|error}."""
     import httpx
     import html as _html
     body = "\n".join(l for l in lines if l)
-    company = settings.get("company_name") or settings.get("resend_sender_name") or "Cinema Reservas"
     results: dict = {}
     async with httpx.AsyncClient(timeout=15) as c:
         for ch in channels:
@@ -6042,9 +6402,8 @@ async def _send_remote(settings: dict, channels: list, title: str, lines: list,
                     _resend.api_key = settings["resend_api_key"]
                     rows = "".join(f"<p style='margin:4px 0;color:#334155'>{_html.escape(l)}</p>" for l in lines if l)
                     await asyncio.to_thread(_resend.Emails.send, {
-                        "from": f"{company} <onboarding@resend.dev>",
-                        "to": [settings["admin_email"]],
-                        "subject": subject or f"Recordatorio: {title}",
+                        **_correo_opciones(settings, subject or
+                                           f"{(settings.get('resend_subject_template') or '').strip() or 'Recordatorio'}: {title}"),
                         "html": (f"<div style='font-family:Segoe UI,Arial,sans-serif;padding:16px'>"
                                  f"<h2 style='margin:0 0 8px;color:#4f46e5'>{icon} {_html.escape(title)}</h2>{rows}"
                                  f"<p style='margin-top:16px;color:#94a3b8;font-size:12px'>Enviado por Cinema Reservas</p></div>"),
@@ -6194,10 +6553,14 @@ async def _sync_windows_schedule(upcoming: list, settings: dict) -> None:
     # se conservan los ya vencidos (Windows los acaba de mostrar) para no repetirlos
     now_s = _reminder_now(settings).strftime("%Y-%m-%dT%H:%M")
     old_s = (_reminder_now(settings) - timedelta(days=3)).strftime("%Y-%m-%dT%H:%M")
+    nuevos = sorted((it["key"], it["at"].strftime("%Y-%m-%dT%H:%M")) for it in items)
+    puestos = sorted((d.get("key") or "", d.get("at") or "") for d in
+                     await db.reminder_sched.find({"at": {"$gt": now_s}}).to_list(None))
+    if nuevos == puestos and not await db.reminder_sched.count_documents({"at": {"$lt": old_s}}):
+        return                                       # lo normal al abrir: ya estaban apuntados
     await db.reminder_sched.delete_many({"$or": [{"at": {"$gt": now_s}}, {"at": {"$lt": old_s}}]})
-    if items:
-        await db.reminder_sched.insert_many([{"key": it["key"], "at": it["at"].strftime("%Y-%m-%dT%H:%M")}
-                                             for it in items])
+    if nuevos:
+        await db.reminder_sched.insert_many([{"key": k, "at": at} for k, at in nuevos])
     if _using_embedded:
         _en_segundo_plano(_save_embedded_data())
 
@@ -6340,14 +6703,25 @@ async def storage_set_location(payload: dict = Body(...)):
         # copias de seguridad: se copian (no se mueven) a la carpeta nueva
         new_backups = target / 'backups'
         new_backups.mkdir(parents=True, exist_ok=True)
-        try:
-            for f in old_backups.glob("*.json"):
-                if not (new_backups / f.name).exists():
-                    shutil.copy2(f, new_backups / f.name)
-        except Exception as e:
-            logger.warning(f"No se pudieron copiar todas las copias de seguridad: {e}")
+        def _copiar():
+            pares = [(f, new_backups / f.name) for f in old_backups.glob("*.json")]
+            if mode != "use_existing":      # las fotos de los comprobantes y la ruta de Comprobantes: antes se quedaban atrás
+                img = old_dir / "uploads" / "comprobantes"
+                pares += [(f, target / "uploads" / "comprobantes" / f.name) for f in (img.iterdir() if img.is_dir() else ())
+                          if f.is_file() and not f.name.endswith(".tmp")]
+                pares += [(f, target / f.name) for f in [old_dir / "comprobantes_sync.json"] if f.is_file()]
+            for a, b in pares:
+                try:
+                    if not b.exists():
+                        b.parent.mkdir(parents=True, exist_ok=True)
+                        shutil.copy2(a, b)
+                except OSError as e:
+                    logger.warning(f"No se pudo copiar {a.name}: {e}")
+        await asyncio.to_thread(_copiar)
         DATA_DIR, DATA_FILE, BACKUP_DIR = target, new_file, new_backups
         DATA_BAK = DATA_FILE.with_name(DATA_FILE.name + '.bak')
+        if sync_comprobantes is not None:
+            sync_comprobantes.configurar(DATA_DIR)
         if target.resolve() == _VISIBLE_ROOT.resolve():
             DATA_LOCATION_FILE.unlink(missing_ok=True)
         else:
@@ -6398,7 +6772,8 @@ def _license_info() -> dict:
         "active": bool(st.valid),
         "reason": st.reason or "",
         "master": master,
-        "type": "Licencia maestra" if master else ("Licencia" if key else ""),
+        "type": "Licencia maestra" if master else ("Licencia" if key else "Prueba gratis" if st.trial_end else ""),
+        "trial": bool(st.trial_end), "trial_over": st.trial_over, "trial_end": iso(st.trial_end), "trial_days": lc.TRIAL_DAYS,
         "email": "" if master else (d.get("email") or st.email or ""),
         "key_masked": masked,
         "activated_at": iso(d.get("activated_at")),
@@ -6415,6 +6790,34 @@ def _license_info() -> dict:
 @api_router.get("/license")
 async def license_status():
     return await asyncio.to_thread(_license_info)
+
+
+@api_router.get("/prueba")
+async def trial_status():
+    """Cuánto queda de la prueba gratis. La pregunta la app en cualquier dispositivo; la licencia solo se escribe en la PC."""
+    def _run():
+        import license_core as lc
+        if _EN_NUBE or lc.dev_bypass():          # la versión en la nube no lleva licencia
+            return {"prueba": False}
+        st = lc.check_local()
+        if not (st.trial_end or st.trial_over):
+            return {"prueba": False}
+        return {"prueba": True, "termino": st.trial_over, "motivo": st.reason, "dias": lc.TRIAL_DAYS,
+                "segundos": max(0, int(st.trial_end - time.time())), "comprar": lc.buy_url(), "whatsapp": lc.WHATSAPP}
+    try:
+        return await asyncio.to_thread(_run)
+    except ImportError:
+        return {"prueba": False}
+
+
+@api_router.post("/license/activate")
+async def license_activate(payload: dict = Body(...)):
+    """Activa la clave en esta computadora desde la propia app (durante la prueba o al terminar)."""
+    def _run():
+        import license_core as lc
+        st = lc.activate(str(payload.get("key") or ""))
+        return {"ok": st.valid, "message": "Licencia activada. ¡Gracias por tu compra!" if st.valid else st.reason}
+    return await asyncio.to_thread(_run)
 
 
 @api_router.post("/license/recheck")
@@ -6457,13 +6860,7 @@ async def system_flush():
     """Lo llama la app justo antes de cerrarse: deja todo guardado en disco antes de
     detener el servidor (así no se pierde un cambio hecho en el último instante)."""
     if _using_embedded:
-        await _save_embedded_data()
-        async with _save_lock:          # espera a que termine el guardado en curso
-            pass
-        if _save_pending:
-            await _save_embedded_data()
-            async with _save_lock:
-                pass
+        await _guardar_ya()
     return {"ok": True}
 
 
@@ -6556,11 +6953,8 @@ async def test_email_connection():
     try:
         import resend as _resend
         _resend.api_key = settings_doc["resend_api_key"]
-        sender = settings_doc.get("sender_name") or "Cinema Productions"
         await asyncio.to_thread(_resend.Emails.send, {
-            "from": f"{sender} <onboarding@resend.dev>",
-            "to": [settings_doc["admin_email"]],
-            "subject": f"Prueba de email — {sender}",
+            **_correo_opciones(settings_doc, "Prueba de correo — Cinema Reservas"),
             "html": "<p>Conexion de email correcta.</p>",
         })
         return {"success": True, "message": f"Email de prueba enviado a {settings_doc['admin_email']}"}
@@ -6712,13 +7106,13 @@ async def run_diagnostic():
             server_info = await db.client.server_info()
             mongo_version = server_info.get("version", "?")
             add("mongo_conn", f"MongoDB conectado (v{mongo_version})", True,
-                f"URL: {_effective_mongo_url[:35]}...")
+                f"URL: {_mask_url(_effective_mongo_url)}")
     except Exception as e:
         add("mongo_conn", "MongoDB conectado", False, str(e)[:200], fixable=True)
 
     # 3) Archivo de datos embedded existe y es escribible
     if _using_embedded:
-        data_file = ROOT_DIR / "cinema_data.json"
+        data_file = DATA_FILE
         add("embedded_data_file",
             "Archivo de datos (cinema_data.json)",
             data_file.exists(),
@@ -7179,6 +7573,22 @@ _DEMO_TYPES = [("Boda", 8, 9000, 22000, 120), ("Quinceañera", 5, 5000, 12000, 9
                ("Evento Corporativo", 3, 6000, 15000, 150), ("Conferencia", 2, 3000, 8000, 100), ("Otro", 1, 1500, 4000, 40)]
 
 
+async def _aligerar_equipos() -> int:
+    """Quita de las reservas la copia de la foto de cada socio (ya está en su ficha): con muchas
+    reservas eran decenas de MB que se volvían a escribir en cada cambio."""
+    con_foto = {str(s["_id"]) for s in await db.socios.find({"photo": {"$nin": [None, ""]}}, {"_id": 1}).to_list(None)}
+    n = 0
+    for d in await db.reservations.find({}, {"assigned_partners": 1}).to_list(None):
+        eq = d.get("assigned_partners")
+        if not isinstance(eq, list) or not any(isinstance(p, dict) and p.get("photo") and str(p.get("socio_id")) in con_foto for p in eq):
+            continue
+        nuevo = [{k: v for k, v in p.items() if k not in ("photo", "photo_content_type")}
+                 if isinstance(p, dict) and str(p.get("socio_id")) in con_foto else p for p in eq]
+        await db.reservations.update_one({"_id": d["_id"]}, {"$set": {"assigned_partners": nuevo}})
+        n += 1
+    return n
+
+
 @api_router.get("/demo/status")
 async def demo_status():
     n = await db.reservations.count_documents({"is_demo": True})
@@ -7256,6 +7666,12 @@ _sync = {"client": None, "url": "", "status": "off", "last_ok": "", "error": "",
          "running": False, "again": False, "pulled": 0, "pushed": 0, "kick": None}
 
 
+# Ajustes que son de cada equipo y no viajan a la nube (si no, abrir el acceso desde el celular en
+# una PC lo abría también en las demás)
+_AJUSTES_LOCALES = {"remote_access_enabled", "remote_notify", "remote_last_url", "themes_sync",
+                    "update_notified_version"}
+
+
 def _sync_cfg() -> dict:
     try:
         return json.loads(SYNC_CFG_FILE.read_text(encoding="utf-8")) or {}
@@ -7295,6 +7711,71 @@ def _sync_stamp(doc: dict) -> str:
     return str(doc.get("updated_at") or doc.get("created_at") or "")
 
 
+def _campos_ajustes(doc: dict) -> dict:
+    return {k: _sync_hash({"v": v}) for k, v in (doc or {}).items() if k != "_id" and k not in _AJUSTES_LOCALES}
+
+
+def _mezclar_ajustes(l: dict, r: dict, base: dict) -> dict:
+    """Ajustes campo por campo: gana el equipo que lo cambió desde la última vez. Antes ganaba un
+    documento entero y se perdía, por ejemplo, la hora de avisos puesta en la otra PC."""
+    lc, rc, out = _campos_ajustes(l), _campos_ajustes(r), {}
+    for k in {**lc, **rc}:
+        sello = "appearance_updated_at" if k.startswith("appearance_") else "updated_at"
+        if lc.get(k) == rc.get(k) or rc.get(k) == base.get(k):
+            src = l
+        elif lc.get(k) == base.get(k):
+            src = r
+        else:                                       # cambió en los dos: el más reciente
+            src = r if str(r.get(sello) or "") > str(l.get(sello) or "") else l
+        if k in src:
+            out[k] = src[k]
+    return out
+
+
+async def _sync_ajustes(rdb, state: dict) -> tuple:
+    """Sincroniza el documento único de ajustes. Devuelve (bajados, subidos)."""
+    r = await rdb.app_settings.find_one({})
+    l = await db.app_settings.find_one({})          # después de la nube: es la versión de este instante
+    if not l and not r:
+        return 0, 0
+    base = state.get("_ajustes") or {}
+    nuevo = _mezclar_ajustes(l or {}, r, base) if r else {k: v for k, v in l.items() if k in _campos_ajustes(l)}
+    campos, baja, sube = _campos_ajustes(nuevo), 0, 0
+    if campos != _campos_ajustes(l):
+        propios = {k: v for k, v in (l or {}).items() if k in _AJUSTES_LOCALES}
+        await _put(db.app_settings, "app_settings", l, {**propios, **nuevo})
+        baja = 1
+    if r is None or campos != _campos_ajustes(r):
+        await _put(rdb.app_settings, "app_settings", r, nuevo)
+        sube = 1
+    state["_ajustes"] = campos
+    return baja, sube
+
+
+async def _misma_nube(rdb, state: dict) -> dict:
+    """La nube lleva una marca. Si falta o es otra, alguien vació o volvió a crear la base en Atlas:
+    se empieza de cero JUNTANDO los datos (antes la PC entendía «lo borraron todo» y borraba lo suyo)."""
+    info = await rdb.sync_info.find_one({"_id": "nube"})
+    if not info:
+        info = {"_id": "nube", "marca": uuid.uuid4().hex, "creada": datetime.now(UTC).isoformat()}
+        try:
+            await rdb.sync_info.insert_one(dict(info))
+        except Exception:                           # otra PC la puso a la vez
+            info = await rdb.sync_info.find_one({"_id": "nube"}) or info
+    if state.get("_marca") not in (None, info["marca"]):
+        logger.warning("La base de la nube es nueva o se vació: se juntan los datos sin borrar nada")
+        state = {}
+    state["_marca"] = info["marca"]
+    return state
+
+
+async def _copia_si_borra_mucho(coll: str, L: dict, R: dict, B: dict):
+    """Si la nube va a borrar muchos registros de esta PC, primero se guarda una copia."""
+    fuera = [k for k, d in L.items() if k not in R and _sync_hash(d) == B.get(k)]
+    if coll in ("reservations", "socios") and len(fuera) >= 5 and len(fuera) >= len(L) * 0.3:
+        await _create_backup("auto_pre_sync")
+
+
 def _sync_active() -> bool:
     cfg = _sync_cfg()
     return bool(cfg.get("enabled") and cfg.get("url") and _using_embedded and not _EN_NUBE)
@@ -7325,11 +7806,9 @@ async def _sync_join(rdb, coll: str, L: dict, R: dict) -> bool:
     reemplazaban paquetes, empresa, apariencia y contraseña de todos. Ajusta L y R."""
     if coll == "app_settings" and L.get("_unico") and R.get("_unico"):
         l, r = L["_unico"], R["_unico"]
-        junto = {**l, **{k: v for k, v in r.items() if k != "_id"}}
+        junto = {**l, **{k: v for k, v in r.items() if k != "_id" and k not in _AJUSTES_LOCALES}}
         await _put(db[coll], coll, l, junto)
-        await _put(rdb[coll], coll, r, junto)
-        L["_unico"] = junto
-        R["_unico"] = {**junto, "_id": r["_id"]}
+        await _put(rdb[coll], coll, r, {k: v for k, v in junto.items() if k not in _AJUSTES_LOCALES})
         return True
     if coll == "saved_themes" and R:       # los temas de fábrica ya están en la nube: no duplicarlos
         names = {d.get("name") for d in R.values()}
@@ -7353,7 +7832,7 @@ async def _sync_once() -> dict:
     try:
         rdb = await _sync_remote_db(_sync_cfg()["url"])
         await asyncio.wait_for(rdb.command("ping"), timeout=10)
-        state = _sync_load_state()
+        state = await _misma_nube(rdb, _sync_load_state())
         changed_local = False
         joining = bool(_sync_cfg().get("joining"))   # primera vez de esta PC en esta nube
         for coll in _SYNC_COLLS:
@@ -7364,9 +7843,17 @@ async def _sync_once() -> dict:
             newB = {}
             if joining:
                 changed_local |= await _sync_join(rdb, coll, L, R)
+            if coll in _SYNC_SINGLETON:
+                baja, sube = await _sync_ajustes(rdb, state)
+                pulled, pushed, changed_local = pulled + baja, pushed + sube, changed_local or bool(baja)
+                continue
+            await _copia_si_borra_mucho(coll, L, R, B)
+            # las huellas, en otro hilo: con fotos en las reservas congelaban la app en cada pasada
+            LH, RH = await asyncio.to_thread(
+                lambda L=L, R=R: tuple({k: _sync_hash(d) for k, d in x.items()} for x in (L, R)))
             for k in set(L) | set(R) | set(B):
                 l, r = L.get(k), R.get(k)
-                lh, rh, bh = _sync_hash(l), _sync_hash(r), B.get(k)
+                lh, rh, bh = LH.get(k), RH.get(k), B.get(k)
                 if lh == rh:
                     if lh:
                         newB[k] = lh
@@ -7382,6 +7869,12 @@ async def _sync_once() -> dict:
                 else:
                     pull = _sync_stamp(r) > _sync_stamp(l)   # cambió en los dos: gana el más reciente
                 if pull:
+                    _id = (l or r)["_id"]
+                    if _sync_hash(await db[coll].find_one({"_id": _id})) != lh:
+                        if bh:                  # se editó en esta PC mientras se consultaba la nube:
+                            newB[k] = bh        # no se pisa, se resuelve en la siguiente pasada
+                        _sync["again"] = True
+                        continue
                     if r is None:
                         await db[coll].delete_one({"_id": l["_id"]})
                     else:
@@ -7445,6 +7938,60 @@ async def _sync_loop():
         await asyncio.sleep(30)
 
 
+# ── «Solo en la nube» y sin internet al abrir ────────────────────────────────────────
+# Se trabaja con la copia de esta PC y se avisa en pantalla. Al volver la conexión se sube lo
+# creado o editado mientras tanto y se sigue en la nube (antes eso se quedaba en la PC, sin avisar).
+_PENDIENTE_FILE = ROOT_DIR / "nube_pendiente.json"
+_sin_nube = {"desde": ""}
+
+
+def _sin_nube_fin():
+    _sin_nube["desde"] = ""
+    _PENDIENTE_FILE.unlink(missing_ok=True)
+
+
+def _sin_nube_desde() -> str:
+    try:
+        return str(json.loads(_PENDIENTE_FILE.read_text(encoding="utf-8")).get("desde") or "")
+    except Exception:
+        return ""
+
+
+async def _subir_pendientes(rdb, datos: dict, desde: str) -> int:
+    """Sube a la nube lo que se tocó en esta PC desde «desde», si allá no hay algo más nuevo."""
+    n = 0
+    for coll in ("reservations", "socios", "metas"):
+        for d in datos.get(coll) or []:
+            if d.get("is_demo") or not d.get("_id") or _sync_stamp(d) < desde:
+                continue
+            r = await rdb[coll].find_one({"_id": d["_id"]})
+            if r is None or _sync_stamp(r) < _sync_stamp(d):
+                await rdb[coll].replace_one({"_id": d["_id"]}, d, upsert=True)
+                n += 1
+    return n
+
+
+async def _volver_a_la_nube(url: str, espera: float = 15):
+    global db, client, _using_embedded
+    while _sin_nube["desde"] and _using_embedded:
+        await asyncio.sleep(espera)
+        cli = None
+        try:
+            cli = await _new_motor_client_async(url, 8000)
+            await _mongo_ping(cli)
+            if not (_sin_nube["desde"] and _using_embedded):
+                return
+            n = await _subir_pendientes(cli[DB_NAME], await _dump_collections(db), _sin_nube["desde"])
+            await _guardar_ya()
+        except Exception:
+            if cli is not None:
+                cli.close()
+            continue
+        db, client, _using_embedded = cli[DB_NAME], cli, False
+        _sin_nube_fin()
+        logger.warning("Volvió la conexión con la nube: %d cambios subidos", n)
+
+
 async def _dump_collections(source_db) -> dict:
     return {c: await source_db[c].find({}).to_list(None) for c in _SYNC_COLLS}
 
@@ -7456,7 +8003,10 @@ async def _local_from_snapshot(snap: dict):
         await db[c].delete_many({})
         if docs:
             await db[c].insert_many([dict(d) for d in docs])
-        state[c] = {_sync_key(c, d): _sync_hash(d) for d in docs}
+        if c in _SYNC_SINGLETON:
+            state["_ajustes"] = _campos_ajustes(docs[0]) if docs else {}
+        else:
+            state[c] = {_sync_key(c, d): _sync_hash(d) for d in docs}
     _sync_save_state(state)
     await _save_embedded_data()
 
@@ -7476,9 +8026,10 @@ async def storage_modes():
     url = cfg.get("url") or (CUSTOM_DB_FILE.read_text().strip() if direct and CUSTOM_DB_FILE.exists() else "")
     return {
         "cloud_runtime": _EN_NUBE,
-        "local": _using_embedded,
-        "cloud": direct or bool(cfg.get("enabled")),
-        "mode": "cloud" if direct else ("both" if cfg.get("enabled") else "local"),
+        "local": _using_embedded and not _sin_nube["desde"],
+        "cloud": direct or bool(cfg.get("enabled") or _sin_nube["desde"]),
+        "offline_since": _sin_nube["desde"],     # «solo en la nube» y sin conexión: se trabaja con la copia de esta PC
+        "mode": "cloud" if direct or _sin_nube["desde"] else ("both" if cfg.get("enabled") else "local"),
         "url": _mask_url(url),
         "has_url": bool(url),
         "sync": {k: _sync[k] for k in ("status", "last_ok", "error", "pulled", "pushed")} if cfg.get("enabled") else None,
@@ -7512,13 +8063,14 @@ async def set_storage_modes(payload: dict = Body(...)):
                 test.close()
 
     was_direct = not _using_embedded
+    _sin_nube_fin()
     if want_local:
         if was_direct:
             # venía trabajando directo en la nube: la copia local puede ser vieja, se trae la de la nube
             snap = await _dump_collections(db)
-            CUSTOM_DB_FILE.unlink(missing_ok=True)
             await _use_embedded_db()
             await _local_from_snapshot(snap)
+        CUSTOM_DB_FILE.unlink(missing_ok=True)
         if want_cloud:
             first = not cfg.get("enabled") or cfg.get("url") != url
             _sync_save_cfg({"enabled": True, "url": url,
@@ -7538,14 +8090,21 @@ async def set_storage_modes(payload: dict = Body(...)):
             msg = "Listo: tus datos se guardan solo en esta PC."
     else:
         # solo nube: primero se sube lo último de la PC, luego se trabaja directo en Atlas
-        if _using_embedded and cfg.get("enabled"):
-            await _sync_once()
-        elif _using_embedded:
-            _sync_save_cfg({"enabled": True, "url": url,
-                            "joining": cfg.get("url") != url or bool(cfg.get("joining"))})
-            SYNC_STATE_FILE.unlink(missing_ok=True)
-            await _sync_once()
         if _using_embedded:
+            if not cfg.get("enabled"):
+                _sync_save_cfg({"enabled": True, "url": url,
+                                "joining": cfg.get("url") != url or bool(cfg.get("joining"))})
+                SYNC_STATE_FILE.unlink(missing_ok=True)
+            for _ in range(180):                    # si ya hay una pasada en marcha, se espera
+                if not _sync["running"]:
+                    break
+                await asyncio.sleep(0.5)
+            res = await _sync_once()
+            if "pulled" not in res or _sync["status"] == "error":     # antes cambiaba igual y «desaparecían» reservas
+                if not cfg.get("enabled"):
+                    _sync_save_cfg({**cfg, "enabled": False})
+                raise HTTPException(status_code=502, detail=(
+                    "No se cambió nada: tus datos no se pudieron subir a la nube. " + (_sync["error"] or "Inténtalo de nuevo.")))
             await _save_embedded_data()
         new_client = await _new_motor_client_async(url, 8000)
         db = new_client[DB_NAME]
@@ -7604,6 +8163,12 @@ def _is_local_request(request) -> bool:
         return False
     host = (request.headers.get("host") or "").rsplit(":", 1)[0].strip("[]").lower()
     return host in ("localhost", "127.0.0.1", "::1", "testserver", "")
+
+
+# Sin contraseña, cualquiera en la misma Wi-Fi entra a la app: lo que administra la PC (carpetas, base,
+# copias, contraseña, actualizaciones, borrar todo) queda solo para la propia PC.
+_SOLO_EN_LA_PC = re.compile(r"^/api/(backup|storage|settings/database|security|updates|github|diagnostic|license"
+                            r"|data|remote|deployment|system|comprobantes/(ubicacion|desconectar)|demo|errors/settings)(/|$)")
 
 
 def _via_tunnel(request) -> bool:
@@ -7693,8 +8258,12 @@ async def _remote_auth(request, call_next):
         return _simple_page("Acceso desactivado",
                             "<p>El acceso desde el celular está apagado en este momento. "
                             "Actívalo en la PC: Ajustes › Acceso desde el celular.</p>", 403)
-    if not flags["has"]:
-        return await call_next(request)        # red local sin contraseña: como siempre
+    if not flags["has"]:                       # red local sin contraseña: el uso diario, como siempre
+        if _SOLO_EN_LA_PC.match(request.url.path) and (
+                request.method != "GET" or request.url.path.startswith(("/api/backup/", "/api/updates/download"))):
+            return JSONResponse({"detail": "Esto solo se puede hacer en la computadora donde está instalada la app "
+                                           "(o ponle contraseña en Ajustes › Seguridad y entra con ella)."}, status_code=403)
+        return await call_next(request)
 
     # Otra página web (aunque sea otro túnel *.trycloudflare.com) no puede usar la sesión
     origin = request.headers.get("origin")
@@ -7816,7 +8385,8 @@ async def remote_logout(request: Request):
 
 def _tools_dir() -> Path:
     if sys.platform == "win32":
-        base = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "CinemaProductions"
+        import ssl_bootstrap
+        base = ssl_bootstrap.carpeta_base()
     elif sys.platform == "darwin":
         base = Path.home() / "Library" / "Application Support" / "CinemaReservas"
     else:
@@ -8168,6 +8738,9 @@ async def _save_local_after_changes(request, call_next):
         _en_segundo_plano(_save_embedded_data())
         if not request.url.path.startswith(("/api/storage/", "/api/remote/")):
             _sync_kick()                    # PC + nube: sube el cambio en unos segundos
+    if _fallo_guardado and _using_embedded:
+        from urllib.parse import quote
+        response.headers["X-Guardado-Fallo"] = quote(_fallo_guardado)     # la pantalla lo avisa
     return response
 
 
@@ -8185,7 +8758,7 @@ async def _validation_error_es(request, exc: RequestValidationError):
             m = m[len("Value error, "):]
         elif err.get("type") == "missing":
             m = "Falta el campo «%s»" % (err.get("loc") or ["?"])[-1]
-        elif "valid number" in m or "valid integer" in m:
+        elif "valid number" in m or "valid integer" in m or "finite number" in m:
             m = "El campo «%s» debe ser un número" % (err.get("loc") or ["?"])[-1]
         msgs.append(m)
     return JSONResponse(status_code=422, content={"detail": "; ".join(dict.fromkeys(msgs)) or "Datos no válidos",
@@ -8246,6 +8819,28 @@ async def _solo_paginas_propias(request, call_next):
         if ajeno:
             return JSONResponse({"detail": "Origen no permitido."}, status_code=403)
     return await call_next(request)
+
+from starlette.middleware.gzip import GZipMiddleware, DEFAULT_EXCLUDED_CONTENT_TYPES  # noqa: E402
+
+
+class _ComprimirFuera:
+    """Comprime lo que viaja fuera de esta PC (el celular por el túnel, otra computadora, la versión
+    en la nube): la lista de reservas y las pantallas pesan hasta 10 veces menos. En la propia PC no:
+    ahí comprimir tarda más que enviar."""
+
+    def __init__(self, app):
+        self.app = app
+        self.gzip = GZipMiddleware(app, minimum_size=1024, compresslevel=5, exclude_content_types=(
+            *DEFAULT_EXCLUDED_CONTENT_TYPES, "application/octet-stream", "application/pdf",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+
+    async def __call__(self, scope, receive, send):
+        fuera = scope["type"] == "http" and not _is_local_request(Request(scope))
+        await (self.gzip if fuera else self.app)(scope, receive, send)
+
+
+app.add_middleware(_ComprimirFuera)
+
 
 # ─── Serve React build (SPA) ─────────────────────────────
 
@@ -8384,12 +8979,12 @@ if BUILD_DIR is not None:
         if path.startswith("api/") or path == "api":
             return JSONResponse({"detail": "Esta función no está disponible en la versión de escritorio."},
                                 status_code=404)
-        f = BUILD_DIR / path
-        if f.exists() and f.is_file():
+        f = _ruta_dentro(BUILD_DIR, path)       # antes «/C:/…» o «/..%2f…» leía cualquier archivo
+        if f is not None and f.is_file():
             # sw.js e index.html: no cachear para poder actualizar en caliente.
             if path in ("sw.js", "index.html", "manifest.json"):
                 return FileResponse(str(f), headers=_NO_CACHE_HEADERS)
-            return FileResponse(str(f))
+            return FileResponse(str(f), headers={"Cache-Control": "public, max-age=86400"})   # logo
         html_path = BUILD_DIR / "index.html"
         html = _inject_local_url(html_path.read_text(encoding="utf-8"))
         return Response(content=html, media_type="text/html; charset=utf-8", headers=_NO_CACHE_HEADERS)
@@ -8442,7 +9037,7 @@ if __name__ == "__main__":
 
     # ── SSL autofirmado auto-generado (primer arranque) ──────────────
     # Genera un cert RSA-2048 self-signed con SAN=[localhost, 127.0.0.1]
-    # y lo cachea en %LOCALAPPDATA%\CinemaProductions\ssl (10 años).
+    # y lo guarda en la carpeta del programa, \ssl (10 años).
     # Reutilizado en siguientes arranques (idempotente).
     _ssl_cert_file = None
     _ssl_key_file = None
@@ -8559,7 +9154,8 @@ if __name__ == "__main__":
             except Exception:
                 pass
 
-    _uv_kwargs = dict(host="0.0.0.0", port=8001, log_level="warning", access_log=False)
+    # timeout_keep_alive: con los 5 s de fábrica cada consulta tras una pausa abría otra conexión cifrada
+    _uv_kwargs = dict(host="0.0.0.0", port=8001, log_level="warning", access_log=False, timeout_keep_alive=75)
     if _ssl_cert_file and _ssl_key_file:
         _uv_kwargs["ssl_certfile"] = _ssl_cert_file
         _uv_kwargs["ssl_keyfile"] = _ssl_key_file

@@ -13,6 +13,9 @@ Flujo:
   4. Sin internet funciona GRACE_DAYS dias desde la ultima respuesta firmada; cada RECHECK_DAYS
      revalida en segundo plano (reembolso/contracargo -> bloqueada).
 Gumroad ya no se usa: sus claves dejaron de valer.
+
+Prueba gratis: un equipo sin licencia usa la app TRIAL_DAYS dias desde la primera vez que se abre.
+Despues pide la clave o comprarla; los datos no se tocan. Es por equipo y una sola vez.
 """
 from __future__ import annotations
 
@@ -43,7 +46,9 @@ LIC_PUBLICA = "749588252d4efa72fcbf646e41ef98bfdaf8bf0c7143940dad4f7c7329b0e4b2"
 MAX_DEVICES = 2          # equipos por licencia (lo decide el servidor; aqui solo se informa)
 RECHECK_DAYS = 7
 GRACE_DAYS = 30
+TRIAL_DAYS = 3            # prueba gratis, contada desde la primera vez que se abre en el equipo
 CLOCK_TOLERANCE_DAYS = 2  # cuanto puede ir el reloj hacia atras (cambio de hora, zona) sin bloquear
+TRIAL_BACK_S = 2 * 3600   # lo mismo para la prueba gratis, que es mas corta
 TOKEN_MAX_S = 600         # una respuesta firmada al activar no puede tener mas de 10 min (ni venir del futuro)
 APP_NAME = "Cinema Reservas"
 KEY_RX = re.compile(r"^CR(-[A-Z2-9]{4}){4}$")   # alfabeto de la web: sin 0/O/1/I
@@ -253,8 +258,93 @@ def _load() -> dict | None:
 
 
 class Status:
-    def __init__(self, valid: bool, reason: str = "", email: str = "", key: str = ""):
+    """trial_end: cuando termina la prueba (0 si no se usa la prueba). trial_over: la prueba ya no vale."""
+    def __init__(self, valid: bool, reason: str = "", email: str = "", key: str = "",
+                 trial_end: float = 0, trial_over: bool = False):
         self.valid, self.reason, self.email, self.key = valid, reason, email, key
+        self.trial_end, self.trial_over = trial_end, trial_over
+
+
+# ── Prueba gratis ─────────────────────────────────────────────────────────
+# Se anota en dos sitios: junto a la licencia y en la carpeta comun del equipo. Asi desinstalar, borrar
+# uno de los archivos o entrar con otro usuario de Windows no la vuelve a empezar.
+def _trial_paths() -> list:
+    if sys.platform == "darwin":
+        comun = Path("/Users/Shared")
+    else:
+        comun = Path(os.environ.get("PROGRAMDATA") or os.environ.get("APPDATA") or Path.home() / ".config")
+    return [license_path().with_name("prueba.json"), comun / "CinemaProductions" / "prueba.json"]
+
+
+def _trial_sign(d: dict, mid: str) -> str:
+    msg = "prueba|%s|%d|%d|%d" % (mid, int(d.get("start", 0)), int(d.get("seen", 0)), 1 if d.get("closed") else 0)
+    return hmac.new(_SECRET + b"|" + mid.encode(), msg.encode(), hashlib.sha256).hexdigest()
+
+
+def _trial_load(mid: str) -> tuple:
+    """(prueba de este equipo o None, cuantas copias buenas hay). Manda el inicio mas antiguo."""
+    out, copias = None, 0
+    for p in _trial_paths():
+        try:
+            d = json.loads(p.read_text(encoding="utf-8"))
+            if not hmac.compare_digest(str(d.get("sig", "")), _trial_sign(d, mid)):
+                continue                              # editada a mano, o copiada de otra computadora
+        except Exception:
+            continue
+        copias += 1
+        out = d if out is None else {"start": min(out["start"], d["start"]), "seen": max(out["seen"], d["seen"]),
+                                     "closed": bool(out.get("closed") or d.get("closed"))}
+    return out, copias
+
+
+def _trial_save(d: dict, mid: str) -> bool:
+    d = {"start": int(d["start"]), "seen": int(d["seen"]), "closed": bool(d.get("closed"))}
+    texto, ok = json.dumps({**d, "sig": _trial_sign(d, mid)}), False
+    for p in _trial_paths():
+        try:
+            p.parent.mkdir(parents=True, exist_ok=True)
+            tmp = p.with_suffix(".%d.tmp" % os.getpid())
+            tmp.write_text(texto, encoding="utf-8")
+            os.replace(tmp, p)
+            ok = True
+        except Exception:
+            pass
+    return ok
+
+
+def _trial_close() -> None:
+    """Un equipo que ya tuvo licencia no recibe otra prueba al quitarsela."""
+    mid, now = machine_id(), time.time()
+    d, _ = _trial_load(mid)
+    _trial_save({"start": (d or {}).get("start", now), "seen": max(now, (d or {}).get("seen", 0)), "closed": True}, mid)
+
+
+def _trial_status() -> Status:
+    """Sin licencia: la prueba gratis, que empieza sola la primera vez."""
+    mid, now = machine_id(), time.time()
+    d, copias = _trial_load(mid)
+    if d is None:
+        d, copias = {"start": now, "seen": now, "closed": False}, 2
+        if not _trial_save(d, mid):
+            return Status(False, "No se pudo empezar la prueba gratis en este equipo. Escribe tu licencia o escríbenos "
+                                 "por WhatsApp.", trial_over=True)
+    if d.get("closed"):
+        return Status(False, "Este equipo no tiene licencia activada.", trial_over=True)
+    if now < d["seen"] - TRIAL_BACK_S:                 # reloj atrasado para estirar la prueba
+        return Status(False, "La fecha de este equipo está atrasada. Activa «fecha y hora automáticas» y vuelve a abrir "
+                             "Cinema Reservas, o escribe tu licencia.", trial_over=True)
+    now, fin = max(now, d["seen"]), d["start"] + TRIAL_DAYS * 86400
+    if now > d["seen"] + 60 or copias < 2:
+        _trial_save({**d, "seen": now}, mid)
+    if now >= fin:
+        return Status(False, "Tu prueba gratis de %d días terminó. Tus reservas siguen guardadas: escribe tu licencia "
+                             "o cómprala para seguir." % TRIAL_DAYS, trial_over=True)
+    return Status(True, trial_end=fin)
+
+
+def screen_reason(st: Status) -> str:
+    """Lo que dice la pantalla de licencia al abrirse (vacio si no hay nada que explicar)."""
+    return st.reason if st.key or st.trial_over else ""
 
 
 def _token_ok(d: dict, mid: str, nonce: str | None = None) -> dict | None:
@@ -279,7 +369,7 @@ def check_local() -> Status:
     """Validacion sin internet: comprobante firmado por el servidor, mismo equipo, dias sin red."""
     d = _load()
     if not d:
-        return Status(False, "No hay licencia activada.")
+        return _trial_status()
     mid = machine_id()
     key = d.get("key", "")
     if d.get("machine") != mid:
@@ -417,6 +507,7 @@ def activate(key: str) -> Status:
     if is_master(key):
         _save({"key": key, "machine": mid, "email": "Licencia maestra", "activated_at": now,
                "last_check": now, "revoked": False, "master": True})
+        _trial_close()
         return Status(True, "", "Licencia maestra", key)
     key = normalize(key)
     if not key:
@@ -435,6 +526,7 @@ def activate(key: str) -> Status:
            "activated_at": now, "last_check": int(t["ts"]), "revoked": False,
            "used": lic.get("usados"), "limit": lic.get("limite"),
            "token": r.get("token"), "firma": r.get("firma")})
+    _trial_close()
     return Status(True, "", str(lic.get("correo") or ""), key)
 
 
@@ -485,6 +577,8 @@ def deactivate_local(force: bool = False) -> None:
         d = _load() or {}
         if not force and d.get("master") and is_master(d.get("key", "")):
             return
+        if d or force:
+            _trial_close()
         license_path().unlink()
     except Exception:
         pass

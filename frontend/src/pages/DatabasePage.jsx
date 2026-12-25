@@ -1,3 +1,5 @@
+import { confirmar } from "@/lib/confirmar";
+import { localDate } from "@/lib/apiMsg";
 import React, { useEffect, useState, useRef, memo } from "react";
 import BackupsSimple from "@/components/BackupsSimple";
 import StorageModes from "@/components/StorageModes";
@@ -381,7 +383,7 @@ export default function DatabasePage() {
   };
 
   const handleDeleteUpdate = async (id) => {
-    if (!window.confirm("¿Eliminar esta versión?")) return;
+    if (!(await confirmar({ titulo: "¿Eliminar esta versión?", si: "Eliminar" }))) return;
     try {
       await fetch(`${BASE}/api/updates/${id}`, { method: "DELETE" });
       setDbUpdates(prev => prev.filter(u => u.id !== id));
@@ -625,7 +627,7 @@ export default function DatabasePage() {
   };
 
   const handleDisconnectGithub = async () => {
-    if (!window.confirm("¿Desconectar la cuenta de GitHub? El repositorio quedará configurado, solo se borra el token.")) return;
+    if (!(await confirmar({ titulo: "¿Desconectar GitHub?", detalle: "Solo se borra el token.", si: "Desconectar" }))) return;
     try {
       await disconnectGithub();
       toast({ title: "Cuenta desconectada" });
@@ -847,7 +849,7 @@ export default function DatabasePage() {
   // ── Auto-corregir TODO lo que sea corregible ──────────────────────────
   const [diagFixingAll, setDiagFixingAll] = useState(false);
   const handleFixAll = async () => {
-    if (!window.confirm("Se ejecutarán correcciones automáticas en todos los items que estén marcados como corregibles (reinstalar dependencias, recrear .env, resetear repo, etc.). ¿Continuar?")) return;
+    if (!(await confirmar({ tipo: "pregunta", titulo: "¿Corregir todo?", detalle: "Reinstala dependencias, recrea .env y restablece el repositorio.", si: "Corregir" }))) return;
     setDiagFixingAll(true);
     try {
       const res = await fixAllDiagnosticIssues();
@@ -906,7 +908,7 @@ export default function DatabasePage() {
   };
 
   const handleResetContext = async () => {
-    if (!window.confirm("¿Restaurar el contexto por defecto? Se perderán tus ediciones.")) return;
+    if (!(await confirmar({ titulo: "¿Restaurar el contexto?", detalle: "Se pierden tus ediciones.", si: "Restaurar" }))) return;
     try {
       const data = await resetAiContext();
       setCtxContent(data.content || "");
@@ -1205,7 +1207,7 @@ export default function DatabasePage() {
       const blob = await res.blob();
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement("a"); a.href = url;
-      a.download = `reservaciones_${new Date().toISOString().slice(0,10)}.xlsx`;
+      a.download = `reservaciones_${localDate()}.xlsx`;
       document.body.appendChild(a); a.click();
       document.body.removeChild(a); window.URL.revokeObjectURL(url);
       toast({ title: "Excel descargado ✓" });
@@ -2139,8 +2141,8 @@ export default function DatabasePage() {
                                     )}
                                     <button
                                       disabled={busy}
-                                      onClick={() => {
-                                        if (window.confirm(`¿Eliminar a ${u.email}? Esta acción es irreversible.`)) {
+                                      onClick={async () => {
+                                        if (await confirmar({ titulo: `¿Eliminar a ${u.email}?`, detalle: "No se puede deshacer.", si: "Eliminar" })) {
                                           runUserAction(u.user_id,
                                             () => adminDeleteUser(SOPORTE_FACTORY_PASSWORD, u.user_id),
                                             "Usuario eliminado");

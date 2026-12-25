@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { getEventTypeName } from "@/lib/eventConfig";
+import { localDate } from "@/lib/apiMsg";
 import {
   X, Camera, Video, Users, CheckCircle, Clock, DollarSign,
   CalendarDays, History, TrendingUp, Wallet, EyeOff, Eye, Phone, Trash2
@@ -97,7 +98,7 @@ function EventCard({ ev, socioId, formatCurrency, onTogglePayment, onRemove }) {
 export default function SocioProfileModal({ socio, events, formatCurrency, onTogglePayment, onRemove, onClose, onPhotoChanged }) {
   const [hidePaid, setHidePaid] = useState(false);
   const RoleIcon = ROLE_ICONS[socio.role] || Users;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDate();
 
   const { upcoming, past, totalPaid, totalPending, paidCount } = useMemo(() => {
     let totalPaid = 0, totalPending = 0, paidCount = 0;

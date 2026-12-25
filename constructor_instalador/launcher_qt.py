@@ -9,6 +9,7 @@ from PySide6.QtCore import QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QLinearGradient, QPainter
 from PySide6.QtWidgets import QApplication, QLabel, QMessageBox
 
+import license_core as lic
 from license_ui import ask_license
 from ui_common import Frameless, GradientButton, font, paint_bokeh
 
@@ -113,7 +114,7 @@ def main(arg: str, st, starter, version, do_uninstall) -> int:
         return uninstall(do_uninstall)
 
     if not st.valid:
-        if not ask_license(app, version(), st.reason if st.key else ""):
+        if not ask_license(app, version(), lic.screen_reason(st)):
             return 0
 
     from types import SimpleNamespace

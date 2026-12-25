@@ -489,6 +489,25 @@ body { background-color: var(--body-bg) !important; }
 [data-dark="true"] .text-slate-600.hover\:bg-white\/50:not(.nav-active) { color: #94a3b8 !important; }
 [data-dark="true"] .hover\:bg-white\/50:hover { background-color: rgba(255,255,255,0.06) !important; }
 
+/* Bloques con fondo propio (degradados claros escritos a mano). --panel = blanco en claro */
+:root { --panel: 255 255 255; }
+[data-dark="true"] { --panel: 27 30 44; }
+.sec-card { background: linear-gradient(135deg, var(--p-from) 0%, var(--p-to) 100%); }
+.sec-ink { color: var(--p-ink); }
+.cal-free { background: rgb(255 255 255 / .25); } .cal-free:hover { background: rgb(255 255 255 / .55); }
+[data-dark="true"] .cal-free { background: rgb(148 163 184 / .07); } [data-dark="true"] .cal-free:hover { background: rgb(148 163 184 / .16); }
+.wa-chat { background: #e7ddd2; } .wa-bubble { background: #d9fdd3; }
+[data-dark="true"] .wa-chat { background: #0b141a; } [data-dark="true"] .wa-bubble { background: #005c4b; color: #e9edef !important; }
+[data-dark="true"] .sec-card { background: linear-gradient(135deg, color-mix(in oklab, var(--p-acc) 20%, #151826), color-mix(in oklab, var(--p-acc) 11%, #151826)); }
+[data-dark="true"] .sec-ink { color: color-mix(in oklab, var(--p-acc) 42%, #fff); }
+[data-dark="true"] .sec-blobs { opacity: .08; }
+[data-dark="true"] .rd-hero, [data-dark="true"] .rd-payment-card { background: linear-gradient(135deg, #1d2030, #171a27); border-color: rgb(148 163 184 / .16); box-shadow: 0 24px 60px -24px rgb(0 0 0 / .7); }
+[data-dark="true"] .rd-hero { --rd-a: rgba(139,92,246,.26); --rd-b: rgba(236,72,153,.18); }
+[data-dark="true"] .rd-title { background: linear-gradient(120deg, #fff 0%, #c4b5fd 50%, #f9a8d4 95%); -webkit-background-clip: text; background-clip: text; }
+[data-dark="true"] .rd-info-tile { background: rgb(148 163 184 / .08); border-color: rgb(148 163 184 / .15); }
+[data-dark="true"] .rd-info-tile input { background: transparent !important; }
+[data-dark="true"] .rd-info-tile .ultra-datetime-btn { color: #f3f6fb; } [data-dark="true"] .rd-info-tile .ultra-datetime-btn .empty { color: #8592a9; }
+
 /* ═══════════════════════════════════════════
    FONT SCALE
 ═══════════════════════════════════════════ */
@@ -911,7 +930,9 @@ html:not([data-noise="on"]) body:not(.app-blur-unfocus)::after { content: none; 
 }
 
 /* Shine sweep on primary buttons */
-.btn-primary { position: relative; overflow: hidden; }
+/* :where = sin prioridad: si el elemento es «absolute» (el fondo de un botón activo, un contador
+   en una esquina) se respeta. Antes se quedaba sin tamaño y no se veía. */
+:where(.btn-primary) { position: relative; overflow: hidden; }
 .btn-primary::before {
   content: "";
   position: absolute;
@@ -2119,6 +2140,11 @@ html.cp-quiet *, html.cp-quiet *::before, html.cp-quiet *::after {
 @keyframes cp-indeterminate { from { transform: translateX(-40%); } to { transform: translateX(140%); } }
 .cp-indeterminate { animation: cp-indeterminate 1.2s ease-in-out infinite; }
 
+/* «Cargando»: solo se ve si de verdad tarda. Casi siempre los datos llegan antes y así no parpadea. */
+@keyframes cp-tarda { from { opacity: 0; } }
+.cp-tarda { animation: cp-tarda .2s ease-out .15s backwards; }
+html.cp-quiet .cp-tarda { animation-play-state: running !important; }   /* sin el foco también se ve */
+
 /* Formulario de reserva (claro) en modo oscuro */
 [data-dark="true"] .cp-rf { background-color: #151726 !important; border-color: rgba(255,255,255,0.06) !important; }
 [data-dark="true"] .cp-rf .bg-slate-50,
@@ -2158,7 +2184,7 @@ html.cp-quiet *, html.cp-quiet *::before, html.cp-quiet *::after {
 
 /* ── Calendario: entrada de los días y onda en los días que faltan para el próximo evento ── */
 @keyframes cal-in { from { opacity: 0; transform: translateY(8px) scale(.94); } to { opacity: 1; transform: none; } }
-.cal-cell-in { animation: cal-in .42s cubic-bezier(.22, 1, .36, 1) backwards; }
+.cal-cell-in { animation: cal-in .3s cubic-bezier(.22, 1, .36, 1) backwards; }
 /* la entrada es corta y deja los días a la vista: nunca se congela con el ahorro de energía */
 html.cp-quiet .cal-cell-in { animation-play-state: running !important; }
 @keyframes cal-wave { 0%, 100% { opacity: 0; } 45% { opacity: 1; } }
@@ -2168,10 +2194,11 @@ html.cp-quiet .cal-cell-in { animation-play-state: running !important; }
   box-shadow: inset 0 0 0 1.5px var(--cw, #8b5cf6), 0 0 16px -4px var(--cw, #8b5cf6);
   opacity: 0; animation: cal-wave 2.8s ease-in-out infinite; animation-delay: var(--cw-delay, 0s);
 }
-@keyframes cal-box-ring { 0% { box-shadow: 0 0 0 0 rgba(255, 255, 255, .55); } 100% { box-shadow: 0 0 0 14px rgba(255, 255, 255, 0); } }
+/* el aro crece con transform y opacidad (lo mueve la tarjeta gráfica): animar la sombra repintaba sin parar */
+@keyframes cal-box-ring { 0% { transform: scale(.95); opacity: .6; } 100% { transform: scale(1.16); opacity: 0; } }
 .cal-countdown-box::before {
   content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-  animation: cal-box-ring 2.2s ease-out infinite;
+  box-shadow: 0 0 0 5px rgba(255, 255, 255, .9); opacity: 0; animation: cal-box-ring 2.2s ease-out infinite;
 }
 @media (prefers-reduced-motion: reduce) {
   .cal-cell-in, .cal-countdown::after, .cal-countdown-box::before { animation: none; }
@@ -2189,7 +2216,14 @@ html.cp-quiet .cal-cell-in { animation-play-state: running !important; }
 /* ── Banner de Base de datos ── */
 @keyframes db-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
 .db-float { animation: db-float 3.6s ease-in-out infinite; }
-@keyframes db-travel { 0% { left: 0; opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { left: calc(100% - 12px); opacity: 0; } }
+/* Prueba gratis: aviso al abrir y ventana al terminar */
+.prueba-aviso { translate: -50% 0; box-shadow: 0 10px 30px rgb(15 23 42 / .28); animation: prueba-entra .35s cubic-bezier(.22, 1, .36, 1); }
+.prueba-ventana { box-shadow: 0 30px 80px rgb(15 23 42 / .35); }
+.prueba-ventana::backdrop { background: rgb(15 23 42 / .6); backdrop-filter: blur(10px); }
+@keyframes prueba-entra { from { opacity: 0; transform: translateY(16px); } }
+[data-animations="false"] .prueba-aviso { animation: none; }
+@media (prefers-reduced-motion: reduce) { .prueba-aviso { animation: none; } }
+@keyframes db-travel { 0% { transform: translateX(0); opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { transform: translateX(6.25rem); opacity: 0; } }   /* ancho de la pista (w-28) menos el punto (w-3) */
 .db-travel { animation: db-travel 1.5s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .db-float, .db-travel { animation: none; } }
 

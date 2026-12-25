@@ -42,7 +42,11 @@ def data_dir() -> Path:
     if IS_MAC:
         base = Path.home() / "Library" / "Application Support" / "CinemaProductions"
     else:
-        base = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "CinemaProductions"
+        try:
+            import ssl_bootstrap                         # la carpeta que el cliente eligió al instalar
+            base = ssl_bootstrap.carpeta_base()
+        except ImportError:
+            base = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "CinemaProductions"
     base.mkdir(parents=True, exist_ok=True)
     return base
 
@@ -84,14 +88,15 @@ def _page_url(view: str) -> str:
 class Window:
     """Ventana sin marco (pantallas propias: instalador, licencia, arranque, desinstalar)."""
 
-    def __init__(self, api, view: str, width: int, height: int, title: str = APP_TITLE):
+    def __init__(self, api, view: str, width: int, height: int, title: str = APP_TITLE,
+                 fondo: str = "#6b3bd1"):
         import webview
         self._lock = threading.Lock()
         self._last = 0.0
         self.can_close = lambda: True
         self.w = webview.create_window(title, _page_url(view), js_api=api, width=width, height=height,
                                        resizable=False, frameless=True, easy_drag=False,
-                                       background_color="#0b0a10", text_select=False)
+                                       background_color=fondo, text_select=False)
         self.w.events.shown += self._polish
         self.w.events.closing += self._closing
 
@@ -443,7 +448,7 @@ def app_window(url: str, on_closed=None, extra=None):
     g = _load_geom()
     state = {"max": g.get("maximized", True)}
     kw = dict(width=g.get("width", 1440), height=g.get("height", 900), min_size=(820, 560),
-              resizable=True, background_color="#0b0a10")
+              resizable=True, background_color="#6b3bd1")
     chrome = None
     if IS_WIN:
         # el tamano guardado esta en pixeles reales (Win32): se aplica al mostrarse

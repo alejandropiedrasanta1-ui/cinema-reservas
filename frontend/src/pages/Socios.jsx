@@ -1,5 +1,6 @@
+import { confirmar } from "@/lib/confirmar";
 import { useEffect, useState, useRef } from "react";
-import { getSocios, deleteSocio, getReservations, getFinancials, updateReservation } from "@/lib/api";
+import { getSocios, deleteSocio, getReservations, getFinancials, updateReservation, peekApi } from "@/lib/api";
 import { Plus, Trash2, Edit2, Camera, Video, Users, TrendingUp, DollarSign, CheckCircle, Clock, GripVertical, CalendarPlus, X, ChevronDown, ToggleLeft, ToggleRight, Search, Sparkles, Calendar, Eye, EyeOff } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useSettings } from "@/context/SettingsContext";
@@ -14,7 +15,7 @@ import { getEventTypeName } from "@/lib/eventConfig";
 
 // Ordena eventos por fecha: próximos ascendentes primero, luego pasados descendentes
 const sortEventsByDate = (evs) => {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDate();
   return [...evs].sort((a, b) => {
     const ad = a.event_date || "", bd = b.event_date || "";
     const aF = ad >= today, bF = bd >= today;
@@ -267,11 +268,13 @@ function AssignEventPanel({ socio, reservations, formatCurrency, onAssigned, onC
 }
 
 export default function Socios() {
-  const [socios,       setSocios]       = useState([]);
+  // lo último leído: la página sale al instante y se refresca en silencio
+  const [cached] = useState(() => { const s = peekApi("/socios"), r = peekApi("/reservations"); return s && r ? { s, r } : null; });
+  const [socios,       setSocios]       = useState(cached?.s ?? []);
   const [orderedIds,   setOrderedIds]   = useState(() => { try { return JSON.parse(localStorage.getItem(ORDER_KEY)) || []; } catch { return []; } });
-  const [reservations, setReservations] = useState([]);
+  const [reservations, setReservations] = useState(cached?.r ?? []);
   const [financials,   setFinancials]   = useState(null);
-  const [loading,      setLoading]      = useState(true);
+  const [loading,      setLoading]      = useState(!cached);
   const [showForm,     setShowForm]     = useState(false);
   const [editTarget,   setEditTarget]   = useState(null);
   const [dragOverId,   setDragOverId]   = useState(null);
@@ -291,7 +294,7 @@ export default function Socios() {
       setSocios(s); setReservations(r); setFinancials(f);
     } catch (e) { console.error(e); } finally { if (!silent) setLoading(false); }
   };
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load({ silent: !!cached }); }, []);
   useEffect(() => { if (orderedIds.length > 0) localStorage.setItem(ORDER_KEY, JSON.stringify(orderedIds)); }, [orderedIds]);
 
   const sortedSocios = [...socios].sort((a, b) => {
@@ -315,9 +318,11 @@ export default function Socios() {
   const handleDragEnd = () => { setDragOverId(null); dragIdRef.current = null; };
 
   const handleDelete = async (id) => {
-    if (!window.confirm("¿Eliminar este socio?")) return;
+    const name = socios.find(s => s.id === id)?.name || "este socio";
+    const { pending } = getPaymentSummary(id);
+    if (!(await confirmar({ titulo: `¿Eliminar a ${name}?`, detalle: pending > 0 ? `Le debes ${formatCurrency(pending)}.` : undefined, si: "Eliminar" }))) return;
     try { await deleteSocio(id); toast({ title: "Socio eliminado" }); load({ silent: true }); }
-    catch { toast({ title: "Error al eliminar", variant: "destructive" }); }
+    catch (err) { toast({ title: "No se pudo eliminar", description: apiMsg(err), variant: "destructive" }); }
   };
 
   const togglePayment = async (reservation, socioId) => {
@@ -334,7 +339,7 @@ export default function Socios() {
   };
 
   const removeFromEvent = async (reservation, socioId) => {
-    if (!window.confirm("¿Quitar a este socio del evento?")) return;
+    if (!(await confirmar({ titulo: "¿Quitar del evento?", si: "Quitar" }))) return;
     const partners = (reservation.assigned_partners || []).filter(p => p.socio_id !== socioId);
     try {
       await updateReservation(reservation.id, { assigned_partners: partners });
@@ -353,7 +358,7 @@ export default function Socios() {
   const getPaymentSummary   = (id) => {
     let paid = 0, pending = 0;
     reservations.forEach(r => {
-      const p = (r.assigned_partners || []).find(p => p.socio_id === id);
+      const p = r.status === "Cancelado" ? null : (r.assigned_partners || []).find(p => p.socio_id === id);
       if (!p) return;
       if (p.payment_status === "Pagado") paid += (p.payment || 0);
       else pending += (p.payment || 0);

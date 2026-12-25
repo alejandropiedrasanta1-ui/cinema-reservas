@@ -16,7 +16,7 @@ function pad(n) { return String(n).padStart(2, "0"); }
 function fmtDate(str) {
   const d = parseDate(str);
   if (!d) return "";
-  return `${DOW[d.getDay()].toLowerCase()}, ${d.getDate()} ${MONTHS[d.getMonth()].toLowerCase().slice(0,3)} ${d.getFullYear()}`;
+  return `${["dom", "lun", "mar", "mié", "jue", "vie", "sáb"][d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()].toLowerCase().slice(0,3)} ${d.getFullYear()}`;
 }
 function fmtTime(str) {
   if (!str) return "";
@@ -43,6 +43,9 @@ function AnchoredPopover({ anchorRef, open, onClose, width = 260, children, clas
       // keep inside viewport horizontally
       if (left + width > vw - 8) left = Math.max(8, vw - 8 - width);
       let top = r.bottom + gap;
+      // sin sitio debajo (campo cerca del final de la pantalla): se abre hacia arriba, nunca cortado
+      const h = popRef.current?.offsetHeight || 0;
+      if (h && top + h > window.innerHeight - gap) top = r.top - gap - h >= gap ? r.top - gap - h : Math.max(gap, window.innerHeight - gap - h);
       setPos({ top, left });
     };
     update();

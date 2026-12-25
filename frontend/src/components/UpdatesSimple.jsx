@@ -1,3 +1,4 @@
+import Grafico from "@/components/motion/Grafico";
 import { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, Sparkles, Loader2, RefreshCw, AlertTriangle, ArrowDownCircle, ShieldCheck, PackageCheck } from "lucide-react";
 import { useSettings } from "@/context/SettingsContext";
@@ -97,16 +98,16 @@ export default function UpdatesSimple({ localVersion }) {
   const newsItem = history.find((v) => v.version === (isNew ? remote : localVersion)) || history[0];
 
   const look = {
-    checking: { color: "#94a3b8", icon: <Loader2 size={44} className="animate-spin" />, title: "Buscando…", sub: `Tienes la versión ${localVersion}` },
-    latest: { color: "#10b981", icon: <CheckCircle2 size={44} />, title: "Estás al día", sub: `Versión ${localVersion}` },
-    available: { color: "#7c3aed", icon: <Sparkles size={44} />, title: "Versión nueva", sub: `Tienes la ${localVersion}. Ya salió la ${remote}.` },
+    checking: { color: "#94a3b8", icon: <Grafico tipo="sincro" size={68} bucle />, title: "Buscando", sub: `Tienes la versión ${localVersion}` },
+    latest: { color: "#10b981", icon: <Grafico tipo="bien" size={76} />, title: "Al día", sub: `Versión ${localVersion}` },
+    available: { color: "#7c3aed", icon: <Grafico tipo="actualizar" size={68} />, title: "Versión nueva", sub: `${localVersion} → ${remote}` },
     downloading: { color: "#7c3aed", icon: <span className="text-2xl font-black tabular-nums">{pct}%</span>, title: `Descargando la ${remote}`,
-      sub: "Puedes seguir usando la app: la descarga continúa aunque salgas de aquí." },
-    ready: { color: "#10b981", icon: <PackageCheck size={44} />, title: `La ${remote} está lista`,
-      sub: `La app se cierra y vuelve a abrirse sola en ${light ? "unos segundos" : "menos de un minuto"}.` },
-    installing: { color: "#7c3aed", icon: <Loader2 size={44} className="animate-spin" />, title: `Instalando la ${remote}`,
-      sub: "La app se cerrará y volverá a abrirse sola. Tus datos ya quedaron guardados." },
-    error: { color: "#f59e0b", icon: <AlertTriangle size={44} />, sub: error,
+      sub: "Sigue usando la app" },
+    ready: { color: "#10b981", icon: <Grafico tipo="actualizar" size={68} />, title: `La ${remote} está lista`,
+      sub: light ? "Se reinicia en segundos" : "Se reinicia en un minuto" },
+    installing: { color: "#7c3aed", icon: <Grafico tipo="actualizar" size={68} bucle />, title: `Instalando la ${remote}`,
+      sub: "Vuelve sola en un momento" },
+    error: { color: "#f59e0b", icon: <Grafico tipo="error" size={68} />, sub: error,
       title: { check: "No se pudo revisar", download: "La descarga se detuvo", install: "No se pudo instalar" }[errKind] },
   }[state];
   const C = 289;   // perímetro del círculo (r = 46)
@@ -147,7 +148,6 @@ export default function UpdatesSimple({ localVersion }) {
               <PackageCheck size={18} /> {state === "error" ? "Intentar de nuevo" : "Instalar y volver a abrir"}
             </button>
           )}
-          {state === "ready" && <p className="text-[11px] text-slate-500">¿Estás ocupado? Instálala cuando quieras: ya no hay que descargarla otra vez.</p>}
           {state === "downloading" && (
             <button type="button" onClick={cancel} data-testid="updates-cancel"
               className="w-full py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-black text-sm">Cancelar</button>
@@ -159,12 +159,6 @@ export default function UpdatesSimple({ localVersion }) {
             </button>
           )}
         </div>
-        {["available", "ready"].includes(state) && (
-          <p className="mt-3 flex items-center justify-center gap-1.5 text-[11px] text-slate-500">
-            <ShieldCheck size={13} className="text-emerald-600 shrink-0" /> Tus reservas y ajustes se conservan.
-          </p>
-        )}
-
         {newsItem && (
           <button type="button" onClick={() => setShowNews((v) => !v)} data-testid="updates-news-toggle"
             className="mt-4 text-sm font-bold text-indigo-600 hover:text-indigo-800">
@@ -186,8 +180,7 @@ export default function UpdatesSimple({ localVersion }) {
       <label className="flex items-center justify-center gap-2 text-xs text-slate-500 cursor-pointer select-none">
         <input type="checkbox" checked={!!autoCheckUpdates} onChange={(e) => changeAutoCheckUpdates(e.target.checked)}
           data-testid="auto-check-toggle" className="accent-indigo-600" />
-        Avisarme de versiones nuevas al abrir la app
-      </label>
+       Avisarme de versiones nuevas      </label>
     </div>
   );
 }

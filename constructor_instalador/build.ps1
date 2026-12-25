@@ -72,6 +72,8 @@ $pth = Get-ChildItem "$work\rt\python*._pth" | Select-Object -First 1
 py -m pip install --target "$work\rt\Lib\site-packages" --platform win_amd64 --python-version $pyMm `
     --only-binary=:all: --no-compile --disable-pip-version-check -q -r "$sys\requirements.txt"
 if ($LASTEXITCODE) { throw "pip fallo instalando las dependencias" }
+# marca para modo_desarrollo\servidor_dev.ps1: este runtime tiene exactamente estas librerias
+Set-Content "$work\rt.requisitos" (Get-FileHash "$sys\requirements.txt" -Algorithm SHA256).Hash
 Compress-Archive "$work\rt\*" "$pay\runtime.zip" -CompressionLevel Optimal
 
 # ── 2) app: servidor + frontend (sin datos, tests ni mapas) ──
@@ -116,7 +118,7 @@ here, srv, embed = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
 h = hashlib.sha256()
 def suma(n, b): h.update(n.encode() + b"\0" + hashlib.sha256(b).digest())
 for f in ("launcher.py", "launcher_qt.py", "puerto.py", "web_launcher.py", "webui.py", "license_ui.py", "ui_common.py", "instalacion.py",
-          "ui_web/index.html", "ui_web/app.css"):
+          "ui_web/index.html", "ui_web/app.css", "ui_web/anybody.woff2", "ui_web/poppins-600.woff2"):
     suma(f, (here / f).read_bytes().replace(b"\r\n", b"\n"))
 for f in ("requirements.txt", "license_core.py"):
     suma(f, (srv / f).read_bytes().replace(b"\r\n", b"\n"))
@@ -133,10 +135,11 @@ Write-Host "      motor $motor"
 Compress-Archive "$work\app\*" "$pay\app.zip" -CompressionLevel Optimal
 
 # Novedades de esta version (NOVEDADES.md: "## X.Y.Z" y una linea "- " por cada una)
+# El instalador muestra título y detalle: [{t, d}]
 $news = @(); $in = $false
 foreach ($l in Get-Content "$here\..\NOVEDADES.md" -Encoding UTF8) {
     if ($l -match '^##\s+(\S+)') { $in = $Matches[1] -eq $ver; continue }
-    if ($in -and $l -match '^-\s+(.+)') { $news += (($Matches[1] -replace '\*\*(.+?)\*\*.*', '$1') -replace '\.$', '') }
+    if ($in -and $l -match '^-\s+\*\*(.+?)\*\*\s*(.*)$') { $news += [pscustomobject]@{ t = $Matches[1]; d = $Matches[2].Trim() } }
 }
 if (-not $news) { throw "NOVEDADES.md no tiene la version $ver" }
 [IO.File]::WriteAllText("$pay\novedades.json", (ConvertTo-Json @($news)), (New-Object Text.UTF8Encoding $false))
@@ -145,8 +148,8 @@ Copy-Item "$sys\icono.ico" "$pay\icono.ico"
 Copy-Item "$sys\icono.ico" "$here\icono.ico" -Force
 Copy-Item "$sys\build\logo.png" "$here\logo.png" -Force
 Copy-Item "$sys\build\logo.png" "$here\ui_web\logo.png" -Force
-$web = @("--add-data", "$here\ui_web\index.html;ui_web", "--add-data", "$here\ui_web\app.css;ui_web",
-         "--add-data", "$here\ui_web\logo.png;ui_web")
+Copy-Item "$sys\build\logo.png" "$here\ui_setup\logo.png" -Force
+$web = @("--add-data", "$here\ui_web;ui_web")
 
 # Datos de version de los .exe (Propiedades > Detalles; Windows/SmartScreen muestran editor y version)
 $vt = (($ver -split '\.') + @('0', '0', '0', '0'))[0..3] -join ', '
@@ -208,7 +211,9 @@ Write-Host "[4/4] Instalador"
 $exSetup = $fuera | ForEach-Object { "--exclude-module", $_ }          # sin tkinter: el splash usa Tcl/Tk
 Invoke-Empaquetar "CinemaReservas-Setup" (@("--onefile", "--windowed", "--icon", "$here\icono.ico",
     "--version-file", "$work\ver_setup.txt", "--splash", "$here\splash.png", "--add-data", "${pay};payload",
-    "--add-data", "$here\icono.ico;.", "--add-data", "$here\logo.png;.") + $web + $exSetup + @("$here\setup_app.py")) "$work\pi_setup"
+    "--add-data", "$here\icono.ico;.", "--add-data", "$here\logo.png;.",
+    # pantalla propia del instalador: no cuenta para el motor, se puede cambiar sin obligar a bajar todo
+    "--add-data", "$here\ui_setup;ui_setup") + $web + $exSetup + @("$here\setup_app.py")) "$work\pi_setup"
 if ($LASTEXITCODE) { throw "PyInstaller (setup) fallo" }
 $mb = (Get-Item "$work\dist\CinemaReservas-Setup.exe").Length / 1MB
 if ($mb -gt 150) { throw ("El instalador pesa {0:N0} MB: se colo algo que sobra. Revisa _build\dist\CinemaProductions\_lanzador" -f $mb) }

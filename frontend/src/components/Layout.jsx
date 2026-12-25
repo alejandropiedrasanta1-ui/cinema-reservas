@@ -1,6 +1,7 @@
 import { NavLink } from "react-router-dom";
-import { LayoutDashboard, CalendarDays, List, Menu, X, SlidersHorizontal, Users, Database, Palette, RefreshCw, ArrowRight, Target } from "lucide-react";
+import { Menu, X, ArrowRight } from "lucide-react";
 import { useState, useEffect } from "react";
+import { useLocation } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { useSettings } from "@/context/SettingsContext";
 import WelcomeTour from "@/components/WelcomeTour";
@@ -9,11 +10,14 @@ import GithubUpdateNotifier from "@/components/GithubUpdateNotifier";
 import UpdateFailureDialog from "@/components/UpdateFailureDialog";
 import UpdateProgressToast from "@/components/UpdateProgressToast";
 import FloatingDecor from "@/components/FloatingDecor";
+import DesignedSidebar, { designMargin, getDesign } from "@/components/sidebar/designs";
+import { useNavItems } from "@/components/sidebar/navItems";
 import { useAdvancedSecurity } from "@/hooks/useAdvancedSecurity";
+import Marco, { esVistaPropia, useInterfaz } from "@/interfaces/Marco";
 
 export default function Layout({ children }) {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const { tr, preset, logoUrl, logoSize, logoHidden, sidebarCompact, iconSize, sidebarStyle, islandMargins, navConfig } = useSettings();
+  const { language, logoUrl, logoSize, logoHidden, sidebarCompact, iconSize, sidebarStyle, sidebarDesign, islandMargins } = useSettings();
   const sidebarLogoH = Math.min(Math.max(logoSize || 40, 24), 80);
 
   // Sidebar sweep (barrido de luz al crear reserva/socio/etc). Solo transform/opacidad;
@@ -103,23 +107,14 @@ export default function Layout({ children }) {
   };
 
   const sidebarExtra = styleMap[sidebarStyle] || {};
-  const mainMarginLeft = ["floating", "island"].includes(sidebarStyle)
+  const design = getDesign(sidebarDesign);      // null = clásico
+  const mainMarginLeft = design ? `${designMargin(design, compact)}px` : ["floating", "island"].includes(sidebarStyle)
     ? `calc(${sidebarWidth} + ${sidebarStyle === "island" ? mSide + mGap + 6 : 14}px)`
     : sidebarWidth;
 
-  const NAV_DEFS = {
-    "/dashboard":       { label: tr.nav.dashboard,                   icon: LayoutDashboard,    tile: "linear-gradient(135deg,#818cf8,#6366f1)" },
-    "/calendario":      { label: tr.nav.reservations,                icon: CalendarDays,       tile: "linear-gradient(135deg,#34d399,#059669)" },
-    "/socios":          { label: tr.nav.socios || "Socios",          icon: Users,              tile: "linear-gradient(135deg,#f472b6,#db2777)" },
-    "/metas":           { label: tr.nav.metas || "Metas",            icon: Target,             tile: "linear-gradient(135deg,#fbbf24,#f59e0b)" },
-    "/base-de-datos":   { label: tr.nav.database || "Base de Datos", icon: Database,           tile: "linear-gradient(135deg,#22d3ee,#0891b2)" },
-    "/apariencia":      { label: tr.nav.appearance || "Apariencia",  icon: Palette,            tile: "linear-gradient(135deg,#a78bfa,#7c3aed)" },
-    "/ajustes":         { label: tr.nav.settings,                    icon: SlidersHorizontal,  tile: "linear-gradient(135deg,#94a3b8,#475569)" },
-    "/actualizaciones": { label: tr.nav.updates || "Actualizaciones",                  icon: RefreshCw,          tile: "linear-gradient(135deg,#fb7185,#e11d48)" },
-  };
-  const navItems = (navConfig || Object.keys(NAV_DEFS).map(p => ({ path: p, custom: "" })))
-    .map(c => NAV_DEFS[c.path] ? { path: c.path, label: c.custom || NAV_DEFS[c.path].label, icon: NAV_DEFS[c.path].icon, tile: NAV_DEFS[c.path].tile } : null)
-    .filter(Boolean);
+  const navItems = useNavItems();
+  const interfaz = useInterfaz(), location = useLocation();
+  if (interfaz !== "clasica") return <Marco id={interfaz} propia={esVistaPropia(location)}>{children}</Marco>;
 
   return (
     <div className="flex min-h-screen" style={{ position: "relative", zIndex: 1 }}>
@@ -129,6 +124,10 @@ export default function Layout({ children }) {
       <UpdateProgressToast />
       <WelcomeTour />
       {/* Desktop Sidebar */}
+      {design ? (
+        <DesignedSidebar id={design.id} items={navItems} compact={compact} es={language !== "en"}
+          logo={{ url: logoUrl, size: logoSize, hidden: logoHidden }} />
+      ) : (
       <aside
         className="hidden md:flex flex-col min-h-screen glass-sidebar fixed left-0 top-0 z-20 transition-all duration-300 overflow-hidden"
         style={{ width: sidebarWidth, ...sidebarExtra }}
@@ -268,6 +267,7 @@ export default function Layout({ children }) {
           ))}
         </nav>
       </aside>
+      )}
 
       {/* Mobile Header */}
       <div className="md:hidden fixed top-0 left-0 right-0 z-30 glass border-b border-white/50">

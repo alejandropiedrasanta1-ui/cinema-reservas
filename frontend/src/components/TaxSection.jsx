@@ -1,4 +1,5 @@
 // Ajustes › Impuesto: país, nombre y % que se suma al precio de las reservas (lib/offer.js).
+import Ayuda from "@/components/motion/Ayuda";
 import { useEffect, useState } from "react";
 import { Check, Loader2, Percent, Save } from "lucide-react";
 import { Section } from "@/components/appearance/SectionShell";
@@ -65,7 +66,7 @@ export default function TaxSection() {
             <input type="checkbox" className="mt-0.5 w-4 h-4 accent-violet-600" checked={!!tax.enabled} disabled={!rate} data-testid="tax-enabled"
               onChange={(e) => upd({ enabled: e.target.checked })} />
             <span>Sumarlo solo en las reservas nuevas
-              <span className="block text-[11px] font-medium text-slate-500">En cada reserva lo puedes quitar o poner con un toque. Las que ya tienes no cambian.</span>
+              <Ayuda>En cada reserva lo puedes quitar o poner con un toque. Las que ya tienes no cambian.</Ayuda>
             </span>
           </label>
           {rate > 0 && (
@@ -74,10 +75,8 @@ export default function TaxSection() {
             </p>
           )}
           <div className="flex flex-wrap items-center gap-3">
-            <p className="flex-1 min-w-[220px] text-[11px] text-slate-500">
-              Los porcentajes son la tasa general de cada país y pueden cambiar: confírmalos con tu contador.
-              El impuesto se cobra al cliente pero no se cuenta en tu ganancia.
-            </p>
+            <Ayuda>Los porcentajes son la tasa general de cada país y pueden cambiar: confírmalos con tu contador.
+              El impuesto se cobra al cliente pero no se cuenta en tu ganancia.</Ayuda>
             <button type="button" onClick={save} disabled={!dirty || saving} data-testid="tax-save"
               className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl btn-primary text-white text-sm font-bold disabled:opacity-50">
               {saving ? <Loader2 size={15} className="animate-spin" /> : dirty ? <Save size={15} /> : <Check size={15} />} {dirty ? "Guardar impuesto" : "Guardado"}

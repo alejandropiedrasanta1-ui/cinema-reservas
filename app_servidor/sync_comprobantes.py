@@ -178,6 +178,11 @@ def _poner_ajuste(con, clave, valor):
                 " ON CONFLICT(clave) DO UPDATE SET valor=excluded.valor", (clave, valor))
 
 
+def _latido(con):
+    _poner_ajuste(con, "reservas_visto", datetime.now().isoformat(timespec="seconds"))
+    con.commit()
+
+
 def avisar():
     """Llamar tras crear/editar/borrar una reserva: sincroniza en seguida."""
     if _aviso is not None:
@@ -265,7 +270,9 @@ def leer_paquetes() -> dict:
 # ── historial.db ──────────────────────────────────────────
 
 def _abrir(ruta: Path):
-    con = sqlite3.connect(ruta, timeout=2)     # corto: si Comprobantes escribe, se reintenta luego
+    # corto: si Comprobantes escribe, se reintenta luego. Se abre en otro hilo (ver _sincronizar) y se
+    # usa siempre de uno en uno, bajo _candado.
+    con = sqlite3.connect(ruta, timeout=2, check_same_thread=False)
     con.row_factory = sqlite3.Row
     con.execute("PRAGMA foreign_keys = ON")
     cols = {f[1] for f in con.execute("PRAGMA table_info(clientes)")}
@@ -322,6 +329,29 @@ def _escribir_cliente(con, cliente_id, nuevo, actual):
 
 # ── reservas ──────────────────────────────────────────────
 
+def _estado_por_pago(total, pagado, actual=None):
+    """«Pagado» cuando el total está cubierto; si deja de estarlo, «Reservado». No toca los estados
+    que puso el usuario (Cancelado, Completado o los propios)."""
+    if actual not in (None, "", "Pendiente", "Confirmado", "Reservado", "Pagado"):
+        return actual
+    if pagado >= total > 0:
+        return "Pagado"
+    return "Reservado" if actual in (None, "", "Pagado") else actual
+
+
+async def _confirmar(con):
+    """commit con reintentos: Comprobantes puede tener la base tomada un instante. Sin esto las
+    reservas quedaban enlazadas a un cliente que no se llegó a guardar."""
+    for i in range(8):
+        try:
+            await asyncio.to_thread(con.commit)
+            return
+        except sqlite3.OperationalError:
+            if i == 7:
+                raise
+            await asyncio.sleep(0.25)
+
+
 def _doc_reserva(f, c):
     pagado = c["pagado"]
     doc = {
@@ -329,7 +359,7 @@ def _doc_reserva(f, c):
         "client_email": None, "event_type": c["evento"] or "Evento", "event_date": c["fecha"],
         "event_time": None, "venue": c["lugar"] or None, "guests_count": None,
         "total_amount": c["total"], "advance_paid": pagado,
-        "status": "Confirmado" if pagado > 0 else "Pendiente",
+        "status": _estado_por_pago(c["total"], pagado),
         "notes": _servicios_texto(f["servicios"]) or None, "package_type": c["paquete"] or None,
         "assigned_partners": [], "receipt_images": [],
     }
@@ -479,26 +509,25 @@ async def _sincronizar(db) -> int:
     if not ruta.is_file():
         estado["activo"] = False
         return 0
-    con = _abrir(ruta)
+    con = await asyncio.to_thread(_abrir, ruta)      # si Comprobantes tiene la base tomada, espera ahí y no aquí
     if con is None:
         estado["activo"] = False
         return 0
     global _ultimo_latido
     with closing(con):
-        conectado = _leer_ajuste(con, "conectado", "1") == "1"
+        conectado = await asyncio.to_thread(_leer_ajuste, con, "conectado", "1") == "1"
         estado["conectado"] = conectado
         # latido: Comprobantes muestra «Cinema Reservas conectado» si es reciente (cada 30 s basta;
         # antes se escribia en cada pasada y eso tocaba historial.db sin necesidad)
         if time.monotonic() - _ultimo_latido >= LATIDO_CADA:
-            _poner_ajuste(con, "reservas_visto", datetime.now().isoformat(timespec="seconds"))
-            con.commit()
+            await asyncio.to_thread(_latido, con)
             _ultimo_latido = time.monotonic()
         if not conectado:
             estado["activo"] = False
             return 0
         estado["activo"] = True
         cambios = await _pasada(db, con)
-        con.commit()
+        await _confirmar(con)
         estado["clientes"] = con.execute("SELECT COUNT(*) FROM clientes").fetchone()[0]
         estado["enlazados"] = con.execute(
             "SELECT COUNT(*) FROM clientes WHERE reserva_id IS NOT NULL AND reserva_id NOT IN ('', ?)",
@@ -550,8 +579,9 @@ async def resincronizar(db) -> dict:
 
 async def _pasada(db, con) -> int:
     cambios = 0
-    clientes, pagos = _leer_clientes(con)
-    reservas = await db.reservations.find({}, {"receipt_images.data": 0}).to_list(None)
+    clientes, pagos = await asyncio.to_thread(_leer_clientes, con)
+    # las de ejemplo (modo demo) no van a Comprobantes: eran clientes falsos en datos reales
+    reservas = await db.reservations.find({"is_demo": {"$ne": True}}, {"receipt_images.data": 0}).to_list(None)
     por_id = {str(r["_id"]): r for r in reservas}
     enlazados = set()
 
@@ -571,8 +601,10 @@ async def _pasada(db, con) -> int:
         cr, cc = _canon_reserva(r), _canon_cliente(f)
         m = _mezclar(cr, cc, ultimo)
         upd = _cambios_reserva(m, cr)
-        if cr["pagado"] <= 0 < m["pagado"] and r.get("status") == "Pendiente":
-            upd["status"] = "Confirmado"            # llego el anticipo desde Comprobantes
+        if "advance_paid" in upd or "total_amount" in upd:      # llegó un pago desde Comprobantes
+            est = _estado_por_pago(m["total"], m["pagado"], r.get("status"))
+            if est != r.get("status"):
+                upd["status"] = est
         if upd or ultimo != m:
             upd["comprobante_sync"] = {"cliente_id": f["id"], "ultimo": m}
             if cs.get("recibos_quitados"):
@@ -617,6 +649,8 @@ async def _pasada(db, con) -> int:
             cr = _canon_reserva(r)
             m = _mezclar(cr, cc, None)
             upd = _cambios_reserva(m, cr)
+            if "advance_paid" in upd or "total_amount" in upd:
+                upd["status"] = _estado_por_pago(m["total"], m["pagado"], r.get("status"))
             upd["comprobante_sync"] = {"cliente_id": f["id"], "ultimo": m}
             await db.reservations.update_one({"_id": r["_id"]}, {"$set": upd})
             if m != cc:

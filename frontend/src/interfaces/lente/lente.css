@@ -1,0 +1,173 @@
+/* Interfaz «Lente». Medidas en --u: a 1600×900 una unidad es un pixel, igual que en el diseño aprobado. */
+.lente {
+  --fondo1: #eef1f3; --fondo2: #d5dade; --tinta: #1a2026; --cuerpo: #323c45; --gris: #515d67; --linea: #b9c1c7; --campo: #76818b; --indice: #d9281e; --papel: #f8fafb; --toque: rgb(26 32 38 / .07);
+  --aro1: #f8fafb; --aro2: #c3cad0; --aro3: #8f9aa3; --escala: #e9edf0; --grabado: #1a2026;
+  --mas-fondo: #fff; --mas-tinta: #1a2026; --mas-toque: #e6eaed; --mas-radio: 6px;
+  position: absolute; inset: 0; container-type: size; outline: none; color: var(--tinta); font-family: "Saira Variable", sans-serif; font-stretch: 88%;
+}
+[data-dark="true"] .lente {
+  --fondo1: #222b33; --fondo2: #151b20; --tinta: #eef1f3; --cuerpo: #c9d1d7; --gris: #9ba8b2; --linea: #3b464f; --campo: #76838e; --indice: #ff5b4f; --papel: #2a343d; --toque: rgb(238 241 243 / .1);
+  --aro1: #8d98a1; --aro2: #56626c; --aro3: #2c353d; --escala: #39444d; --grabado: #e3e8ec;
+  --mas-fondo: #2a343d; --mas-tinta: #eef1f3; --mas-toque: #3a464f;
+}
+.lente:focus-visible { outline: none; }
+.lente-cuerpo {
+  --u: max(.62px, min(100cqw / 1600, 100cqh / 900));
+  --radio: min(max(69cqh, 45cqw - 12cqh), 90cqh, 42cqw); --borde: max(81.9cqw - var(--radio), 425px); --pad: max(28px, var(--u) * 64);
+  --col: min(var(--u) * 640, var(--borde) - var(--pad) - var(--u) * 26);
+  position: absolute; inset: 0; overflow: clip; background: linear-gradient(100deg, var(--fondo1), var(--fondo2)); font-size: max(14.5px, var(--u) * 21); line-height: 1.35;
+}
+.lente button { color: inherit; font-family: inherit; }
+.lente button:disabled { cursor: default; }
+.lente svg.lucide { width: 1.15em; height: 1.15em; flex: none; }
+
+/* ── el lente ── */
+.lente-objetivo { position: absolute; left: var(--borde); top: calc(50cqh - var(--radio)); width: calc(var(--radio) * 2); height: calc(var(--radio) * 2); border-radius: 50%; outline: none !important; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.lente-objetivo[data-gira] { cursor: grabbing; }
+.lente-objetivo[data-entra] { animation: lente-entra 1.1s cubic-bezier(.16, 1, .3, 1); }
+@keyframes lente-entra { from { transform: translateX(calc(var(--u) * 90)); } }
+.lente-objetivo > svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.lente-objetivo > canvas { position: absolute; left: 24.194%; top: 24.194%; width: 51.613%; height: 51.613%; border-radius: 50%; pointer-events: none; }
+.lente-objetivo text { font-family: "Saira Variable", sans-serif; text-anchor: middle; dominant-baseline: central; }
+.lente-aro1 { stop-color: var(--aro1); } .lente-aro2 { stop-color: var(--aro2); } .lente-aro3 { stop-color: var(--aro3); }
+.lente-escala { fill: var(--escala); }
+.lente-raya { fill: var(--grabado); }
+.lente-foco { stroke: transparent; stroke-width: 7; }
+.lente-objetivo:focus-visible .lente-foco { stroke: var(--indice); }
+.lente-marca { pointer-events: visiblePainted; fill: #93a0aa; font-weight: 450; letter-spacing: -1px; transition: opacity .25s; }
+.lente-marca rect { fill: #7d8892; }
+.lente-con, .lente-con rect { fill: #f2b705; }
+.lente-con { font-weight: 650; }
+.lente-todo { fill: #e9edf0; font-weight: 600; }
+.lente-sin[data-es] { fill: #fff; font-weight: 600; }
+.lente-marca[data-tenue] { opacity: .6; }
+.lente-marca rect.lente-hoy { fill: #fff; }
+.lente-marca rect.lente-corte { fill: #56626c; }
+.lente-rotulo { fill: #c3cad0; font-weight: 500; letter-spacing: 0; }
+
+/* ── cabecera ── */
+.lente-cabeza { position: absolute; z-index: 5; left: var(--pad); top: max(18px, var(--u) * 36); height: max(34px, var(--u) * 42); display: flex; align-items: center; gap: max(13px, var(--u) * 26); font-size: max(15px, var(--u) * 21); font-weight: 500; white-space: nowrap; }
+.lente-cabeza .if-marca { margin-right: 0; font-weight: 650; }
+.lente-cabeza .if-marca img { height: max(28px, var(--u) * 36); max-width: max(96px, var(--u) * 140); }
+.lente-cabeza nav { display: flex; gap: inherit; }
+.lente-cabeza nav button { color: var(--gris); padding: .25em 0; border: solid transparent; border-width: max(3px, var(--u) * 4) 0; }
+.lente-cabeza nav button:hover { color: var(--tinta); }
+.lente-cabeza nav button[aria-current] { color: var(--tinta); font-weight: 650; border-bottom-color: var(--indice); }
+.lente-nueva { display: inline-flex; align-items: center; gap: .3em; font-weight: 600; padding: .3em .1em; }
+.lente-nueva:hover { text-decoration: underline; text-underline-offset: .3em; text-decoration-thickness: 2px; }
+.lente-mas { display: grid; place-items: center; width: max(32px, var(--u) * 40); height: max(32px, var(--u) * 40); border-radius: 6px; }
+.lente-mas:hover, .lente-mas[aria-expanded="true"] { background: var(--toque); }
+.lente .if-mas-caja { max-height: calc(100cqh - 90px); overflow-y: auto; }
+
+/* ── mes y lista ── */
+.lente-mando { position: absolute; z-index: 3; left: calc(var(--pad) - .45em); top: max(62px, var(--u) * 100); display: flex; align-items: center; gap: .15em; font-size: max(15px, var(--u) * 21); white-space: nowrap; }
+.lente-mando b { min-width: 9.2em; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+.lente-mando[data-anio] b { min-width: 3.4em; }
+.lente-paso { display: grid; place-items: center; width: 1.9em; height: 1.9em; border-radius: 6px; }
+.lente-paso:hover { background: var(--toque); }
+.lente-liga { display: inline-flex; align-items: center; gap: .4em; padding: .28em .65em; border-radius: 6px; font-weight: 550; }
+.lente-liga:hover:not(:disabled), .lente-liga[aria-expanded="true"] { background: var(--toque); }
+.lente-liga:disabled { color: var(--gris); opacity: .65; }
+
+/* ── lo que está en foco ── si algún día no cabe todo, se desplaza; el relleno deja sitio al desenfoque */
+.lente-hoja { --arriba: max(104px, var(--u) * 158); position: absolute; z-index: 2; left: calc(var(--pad) - 14px); top: calc(var(--arriba) - 6px); bottom: max(12px, var(--u) * 32); width: calc(var(--col) + 28px); padding: 6px 14px; display: flex; flex-direction: column; align-items: flex-start; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--linea) transparent; }
+.lente-hoja > * { flex: none; max-width: 100%; }
+.lente .lente-titulo { margin: 0; font-family: inherit; font-size: calc(var(--u) * var(--t)); font-weight: 650; font-stretch: 82%; letter-spacing: -.03em; line-height: 1; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; padding: .04em .06em .12em 0; }
+.lente .lente-datos { margin: max(8px, var(--u) * 14) 0 0; font-size: max(15.5px, var(--u) * 26); font-weight: 450; line-height: 1.42; color: var(--cuerpo); }
+.lente-datos > span { display: block; text-wrap: balance; }
+.lente-datos > .lente-corta { overflow: hidden; text-overflow: ellipsis; text-wrap: nowrap; }
+.lente-cifras { display: flex; flex-wrap: wrap; gap: .2em max(28px, var(--u) * 52); margin-top: max(12px, var(--u) * 26); color: var(--gris); font-weight: 500; font-size: max(14.5px, var(--u) * 20); }
+.lente-cifras b { display: block; font-size: max(30px, var(--u) * 50); font-weight: 600; font-stretch: 80%; letter-spacing: -.025em; line-height: 1.1; color: var(--tinta); font-variant-numeric: tabular-nums; }
+.lente-btn { height: max(42px, var(--u) * 60); padding: 0 max(15px, var(--u) * 26); border-radius: 6px; background: var(--tinta); font-size: max(15px, var(--u) * 21); font-weight: 600; white-space: nowrap; transition: transform .12s ease-out, background-color .15s; }
+.lente .lente-btn { color: var(--fondo1); }
+.lente .lente-btn2 { background: transparent; color: var(--tinta); box-shadow: inset 0 0 0 2px var(--linea); }
+.lente-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--tinta) 86%, var(--fondo2)); }
+.lente-btn2:hover:not(:disabled) { background: var(--toque); }
+.lente-btn:active:not(:disabled) { transform: scale(.975); }
+.lente-btn:disabled { opacity: .6; }
+.lente-cobro { display: flex; flex-wrap: wrap; align-items: center; gap: max(8px, var(--u) * 12); margin-top: max(14px, var(--u) * 28); }
+.lente-campo { display: flex; align-items: center; height: max(42px, var(--u) * 60); width: max(142px, var(--u) * 210); border-radius: 6px; background: var(--papel); box-shadow: inset 0 0 0 1.5px var(--campo); font-size: max(16px, var(--u) * 23); font-weight: 600; cursor: text; }
+.lente-campo:focus-within { box-shadow: inset 0 0 0 3px var(--tinta); }
+.lente-campo > span { padding-left: .65em; color: var(--gris); }
+/* :not(#_) le gana a los estilos de campo de index.css (modo oscuro y «estilo de campos»), que llevan !important */
+.lente-campo input:not(#_) { flex: 1; min-width: 0; width: 0; height: 100%; padding: 0 .35em; border: 0 !important; outline: 0; background: transparent !important; color: inherit !important; font: inherit; font-variant-numeric: tabular-nums; }
+.lente-campo input:not(#_)::placeholder { color: var(--gris) !important; font-weight: 450; }
+.lente-campo button { height: 100%; padding: 0 .7em; font-size: .82em; color: var(--gris); border-radius: 6px; }
+.lente-campo button:hover { color: var(--tinta); }
+.lente-nota { font-weight: 550; color: var(--cuerpo); }
+.lente-van { display: flex; align-items: center; gap: .7em; margin-top: max(12px, var(--u) * 24); width: 100%; color: var(--cuerpo); font-weight: 500; }
+.lente .lente-van p { margin: 0; line-height: 1.3; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.lente-asigna { position: relative; flex: none; }
+.lente-gente { position: absolute; z-index: 8; bottom: calc(100% + 6px); left: 0; display: flex; flex-direction: column; width: max(230px, var(--u) * 320); max-height: min(300px, 42cqh); overflow-y: auto; padding: 6px; border-radius: 6px; background: var(--mas-fondo); box-shadow: 0 18px 50px -12px rgb(0 0 0 / .45); }
+.lente-gente button { display: flex; align-items: baseline; gap: .6em; padding: .5em .65em; border-radius: 4px; text-align: left; white-space: nowrap; flex: none; }
+.lente-gente button:hover, .lente-gente button:focus-visible { background: var(--mas-toque); }
+.lente-gente b { flex: none; max-width: 78%; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.lente-gente i { font-style: normal; color: var(--gris); overflow: hidden; text-overflow: ellipsis; }
+.lente-mismo { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: max(6px, var(--u) * 12); }
+.lente-mismo button { max-width: 9em; padding: .14em .5em; border-radius: 5px; box-shadow: inset 0 0 0 1.5px var(--linea); font-weight: 550; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lente-mismo button:hover { background: var(--toque); }
+.lente .lente-mismo button[aria-pressed="true"] { background: var(--tinta); color: var(--fondo1); box-shadow: none; }
+.lente-hoja > .lente-pie { margin-top: auto; padding-top: 12px; width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: max(16px, var(--u) * 30); }
+.lente-salto { display: grid; justify-items: start; min-width: 0; padding: .35em 0 0; border-top: 2px solid var(--linea); text-align: left; font-size: max(14px, var(--u) * 18); font-weight: 500; color: var(--gris); line-height: 1.35; }
+.lente-salto > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lente .lente-salto { color: var(--gris); }
+.lente-salto b { font-size: 1.14em; font-weight: 600; color: var(--tinta); }
+.lente-salto:hover { border-color: var(--indice); }
+
+/* ── lista del mes ── */
+.lente-hoja > .lente-lista, .lente-hoja > .lente-socios { flex: 0 1 auto; min-height: 0; width: 100%; margin-top: max(10px, var(--u) * 20); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--linea) transparent; }
+.lente-lista button { display: flex; align-items: center; gap: .8em; width: 100%; padding: .42em .5em .42em 0; border-bottom: 1px solid var(--linea); text-align: left; line-height: 1.25; }
+.lente-lista button:hover { background: var(--toque); }
+.lente-lista-dia { flex: none; width: 3em; color: var(--gris); font-size: .86em; }
+.lente-lista-dia b { display: block; font-size: 1.6em; font-weight: 650; font-stretch: 80%; line-height: 1.05; color: var(--tinta); }
+.lente-lista-que { flex: 1; min-width: 0; color: var(--gris); font-size: .92em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lente-lista-que b { display: block; font-size: 1.12em; font-weight: 600; color: var(--tinta); overflow: hidden; text-overflow: ellipsis; }
+.lente-lista-falta { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; }
+.lente-lista [aria-current] { box-shadow: inset max(3px, var(--u) * 4) 0 var(--indice); padding-left: .8em; background: var(--toque); }
+.lente-lista :focus-visible, .lente-socios :focus-visible, .lente-gente :focus-visible { outline-offset: -3px; }
+
+/* ── equipo ── */
+.lente-socios > li { border-bottom: 2px solid var(--linea); }
+.lente-socios > li[data-abierto] { border-color: var(--tinta); }
+.lente-socio { display: flex; align-items: center; gap: .8em; }
+.lente-socio-quien { flex: 1; min-width: 0; --n: max(20px, var(--u) * 33); padding: max(7px, var(--u) * 13) 0; text-align: left; }
+.lente-socios[data-pocos] .lente-socio-quien { --n: max(21px, var(--u) * 39); padding: max(9px, var(--u) * 19) 0; }
+/* si el rol no cabe junto al nombre baja de renglón, y ese renglón no se ve */
+.lente-socio-quien > span { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: .6em; height: calc(var(--n) * 1.22); overflow: hidden; }
+.lente-socio-quien b { max-width: 100%; font-size: var(--n); font-weight: 620; font-stretch: 82%; letter-spacing: -.02em; line-height: 1.22; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lente-socio-quien i { flex: 1 1 4.6em; min-width: 0; font-style: normal; color: var(--gris); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lente-socio-debe { flex: none; font-size: max(19px, var(--u) * 30); font-weight: 600; font-stretch: 80%; font-variant-numeric: tabular-nums; }
+.lente-socio-pagar { flex: none; height: max(30px, var(--u) * 42); padding: 0 .75em; border-radius: 6px; box-shadow: inset 0 0 0 2px var(--linea); font-weight: 600; }
+.lente-socio-pagar:hover:not(:disabled) { background: var(--toque); }
+.lente-socio-pagar[data-nada] { visibility: hidden; }
+.lente-socios[data-aldia] .lente-socio-pagar { display: none; }
+.lente-socio-pagar:disabled { opacity: .55; }
+.lente-socio-mas { padding: 0 0 .6em; color: var(--cuerpo); }
+.lente-socio-mas button { display: flex; gap: 1em; width: 100%; padding: .22em 0; text-align: left; }
+.lente-socio-mas button:hover span:first-child { text-decoration: underline; text-underline-offset: .25em; }
+.lente-socio-mas button span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lente-socio-mas button span:last-child { font-weight: 600; font-variant-numeric: tabular-nums; }
+.lente .lente-socio-mas p { margin: 0; color: var(--gris); }
+.lente-hoja[data-panel="equipo"], .lente-hoja[data-panel="espera"] { --arriba: max(76px, var(--u) * 118); }
+
+/* ── metas ── */
+.lente-anio { display: flex; width: 100%; gap: max(3px, var(--u) * 6); margin-top: max(12px, var(--u) * 26); }
+.lente-anio button { flex: 1; min-width: 0; display: grid; gap: .3em; justify-items: center; font-size: max(13px, var(--u) * 17); font-weight: 500; border-bottom: max(3px, var(--u) * 4) solid transparent; padding-bottom: .15em; }
+.lente .lente-anio button { color: var(--gris); }
+.lente .lente-anio button[aria-pressed="true"] { color: var(--tinta); font-weight: 650; border-color: var(--indice); }
+.lente-barra { position: relative; width: 100%; height: max(74px, 15cqh); border-bottom: 2px solid var(--linea); }
+.lente-barra i { position: absolute; inset: 0 22% 0; border-radius: 3px 3px 0 0; background: color-mix(in srgb, var(--tinta) 45%, var(--fondo2)); transform-origin: bottom; transition: transform .5s cubic-bezier(.16, 1, .3, 1), background-color .2s; }
+.lente-anio button:hover .lente-barra i { background: color-mix(in srgb, var(--tinta) 70%, var(--fondo2)); }
+.lente-anio button[aria-pressed="true"] .lente-barra i { background: var(--tinta); }
+.lente-barra u { position: absolute; left: 4%; right: 4%; height: 3px; margin-bottom: -1.5px; background: var(--indice); text-decoration: none; }
+.lente-mes { width: 100%; margin-top: max(12px, var(--u) * 26); }
+.lente .lente-mes h2 { margin: 0; font-family: inherit; font-size: max(24px, var(--u) * 40); font-weight: 620; font-stretch: 82%; letter-spacing: -.025em; line-height: 1.1; }
+.lente-mes .lente-cifras { margin-top: max(6px, var(--u) * 12); column-gap: max(18px, var(--u) * 40); }
+.lente-mes .lente-cifras u { display: inline-block; width: 1.1em; height: 3px; margin-right: .4em; vertical-align: .26em; background: var(--indice); }
+.lente-mes .lente-cifras b { font-size: max(24px, var(--u) * 38); }
+
+/* ── avisos ── */
+.lente-cuerpo[data-aviso] .lente-hoja { bottom: max(46px, var(--u) * 64); }
+.lente-aviso { position: absolute; z-index: 6; left: var(--pad); bottom: 0; display: flex; align-items: center; gap: .4em; padding: .3em .4em .3em .8em; border-radius: 6px 6px 0 0; background: var(--tinta); color: var(--fondo1); font-size: 14.5px; font-weight: 500; }
+.lente-tarda { animation: lente-aparece .3s .6s both; }
+@keyframes lente-aparece { from { opacity: 0; } }

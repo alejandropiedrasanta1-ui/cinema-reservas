@@ -2,6 +2,7 @@ import { memo, useEffect, useRef, useState, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Wallet, Sparkles, AlertCircle, Camera, Video, Users, ArrowRight, Flame, TrendingDown, CheckCircle, Clock, ChevronDown } from "lucide-react";
 import { getEventTypeName } from "@/lib/eventConfig";
+import { enUso } from "@/lib/enUso";
 
 /**
  * Big animated banner for the Socios (partners) page.
@@ -48,13 +49,13 @@ const CountUp = memo(function CountUp({ value, duration, format }) {
 });
 const roundNum = (v) => Math.round(v);
 
-// Índice que avanza cada `ms`; se detiene mientras la ventana está oculta/minimizada
+// Índice que avanza cada `ms`; se detiene mientras la ventana no se usa
 function useRotation(count, ms) {
   const [idx, setIdx] = useState(0);
   useEffect(() => {
     if (count < 2) return;
     let id = null;
-    const start = () => { if (id === null) id = setInterval(() => setIdx((i) => (i + 1) % count), ms); };
+    const start = () => { if (id === null) id = setInterval(() => { if (enUso()) setIdx((i) => (i + 1) % count); }, ms); };
     const stop = () => { if (id !== null) { clearInterval(id); id = null; } };
     const onVis = () => (document.hidden ? stop() : start());
     if (!document.hidden) start();
@@ -107,7 +108,7 @@ const DebtTicker = memo(function DebtTicker({ debts, formatCurrency, jumpTo }) {
             Al día
           </p>
           <p className="text-white/80 font-bold text-base">
-            No hay pagos pendientes al equipo. ¡Sigue así!
+            Equipo al día
           </p>
         </motion.div>
       ) : (
@@ -280,6 +281,7 @@ export default function PartnerDebtBanner({
   const debts = useMemo(() => {
     const map = new Map();
     reservations.forEach((r) => {
+      if (r.status === "Cancelado") return;
       (r.assigned_partners || []).forEach((p) => {
         if (p.payment_status === "Pagado") return;
         const amount = parseFloat(p.payment) || 0;
@@ -366,12 +368,13 @@ export default function PartnerDebtBanner({
         }}
       />
 
-      {/* CORNER — Total debt */}
+      {/* CORNER — Total debt (celular y tableta; en pantallas anchas va dentro de la tarjeta de la
+          derecha: en la esquina la tapaba) */}
       <motion.div
         initial={{ opacity: 0, x: 12 }}
         animate={{ opacity: 1, x: 0 }}
         transition={{ delay: 0.15, duration: 0.25 }}
-        className="absolute top-5 right-5 z-20 rounded-2xl px-4 py-3 pr-5"
+        className="lg:hidden absolute top-5 right-5 z-20 rounded-2xl px-4 py-3 pr-5"
         style={{
           background: "rgba(0,0,0,0.35)",
           border: "1px solid rgba(255,255,255,0.18)",
@@ -464,11 +467,19 @@ export default function PartnerDebtBanner({
               className="absolute -right-8 -top-8 w-32 h-32 rounded-full"
               style={{ background: "radial-gradient(circle, rgba(255,255,255,0.15), transparent 70%)", opacity: 0.8 }}
             />
-            <div className="flex items-center gap-2 mb-3 relative z-10">
+            <div className="flex items-start gap-2 mb-3 relative z-10">
               <Users size={14} className="text-rose-300" />
               <p className="text-[10px] uppercase tracking-[0.25em] text-white/70 font-black">
                 Socios con deuda
               </p>
+              <div className="hidden lg:block ml-auto text-right" data-testid="banner-total-debt-wide">
+                <p className="text-[10px] uppercase tracking-[0.2em] text-white/70 font-black flex items-center justify-end gap-1.5">
+                  {isCritical && <span className="w-1.5 h-1.5 rounded-full bg-rose-400 animate-pulse" />} Deuda total
+                </p>
+                <p className="text-2xl font-black leading-tight text-rose-100" style={{ fontFamily: "Cabinet Grotesk, sans-serif" }}>
+                  <CountUp value={totalDebt} duration={600} format={formatCurrency} />
+                </p>
+              </div>
             </div>
             <div className="flex items-end gap-3 relative z-10 mb-4">
               <p

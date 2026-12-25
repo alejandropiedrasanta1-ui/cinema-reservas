@@ -1,6 +1,7 @@
-import { useContext, useMemo, useState, useRef } from "react";
+import { useCallback, useContext, useMemo, useState, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ChevronDown, Search, X } from "lucide-react";
+import { AyudaContext, BotonAyuda } from "@/components/motion/Ayuda";
 import { SectionSearchContext, matchesSearch, extractText, normalizeText } from "@/lib/sectionSearch";
 
 /* ─────────────────────────────────────────────────────────────────────
@@ -39,7 +40,7 @@ function hashPalette(seed = "") {
 // degradado radial (antes: blur-3xl = filter: blur(64px) animado en cada tarjeta).
 function AmbientBlobs({ from, to }) {
   return (
-    <div className="absolute inset-0 pointer-events-none overflow-hidden rounded-4xl">
+    <div className="sec-blobs absolute inset-0 pointer-events-none overflow-hidden rounded-4xl">
       <div
         className="absolute -top-20 -right-20 w-64 h-64 rounded-full opacity-40"
         style={{ background: `radial-gradient(closest-side, ${from} 30%, transparent 100%)`, transform: "scale(1.5)" }}
@@ -56,6 +57,10 @@ export function Section({ icon: Icon, title, desc, children, badge, isNew, keywo
   const query = useContext(SectionSearchContext);
   const [open, setOpen] = useState(defaultOpen);
   const [hovered, setHovered] = useState(false);
+  // cuántas explicaciones hay dentro: sin ninguna no se enseña el «?»
+  const [ver, setVer] = useState(false), [ayudas, setAyudas] = useState(0);
+  const registra = useCallback(() => { setAyudas((n) => n + 1); return () => setAyudas((n) => n - 1); }, []);
+  const ayuda = useMemo(() => ({ ver, registra }), [ver, registra]);
   const cardRef = useRef(null);
   const searching = !!(query && query.trim());
   const slug = id || normalizeText(title).replace(/\s+/g, "-");
@@ -85,12 +90,12 @@ export function Section({ icon: Icon, title, desc, children, badge, isNew, keywo
         onMouseLeave={() => setHovered(false)}
         style={{
           transformStyle: "preserve-3d",
-          background: `linear-gradient(135deg, ${palette.from} 0%, ${palette.to} 100%)`,
+          "--p-from": palette.from, "--p-to": palette.to, "--p-ink": palette.text, "--p-acc": palette.accent,
           boxShadow: hovered
             ? `0 22px 55px -20px ${palette.accent}45, 0 12px 30px -15px rgba(0,0,0,0.12)`
             : `0 15px 45px -15px ${palette.accent}30, 0 8px 20px -8px rgba(0,0,0,0.08)`,
         }}
-        className="relative rounded-4xl overflow-hidden border border-white/60 transition-shadow duration-500"
+        className="sec-card relative rounded-4xl overflow-hidden border border-white/60 transition-shadow duration-500"
       >
         {/* Blobs ambientales */}
         <AmbientBlobs from={palette.from} to={palette.accent + "88"} />
@@ -133,8 +138,8 @@ export function Section({ icon: Icon, title, desc, children, badge, isNew, keywo
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 flex-wrap">
                 <motion.h2
-                  className="text-lg md:text-xl font-black tracking-tight leading-tight"
-                  style={{ fontFamily: "Cabinet Grotesk, sans-serif", color: palette.text, letterSpacing: "-0.02em" }}
+                  className="sec-ink text-lg md:text-xl font-black tracking-tight leading-tight"
+                  style={{ fontFamily: "Cabinet Grotesk, sans-serif", letterSpacing: "-0.02em" }}
                 >
                   {title}
                 </motion.h2>
@@ -149,25 +154,24 @@ export function Section({ icon: Icon, title, desc, children, badge, isNew, keywo
                 {/* en el celular el distintivo va junto al título (a la derecha no cabe) */}
                 {badge && <div className="sm:hidden" onClick={e => e.stopPropagation()}>{badge}</div>}
               </div>
-              <p className="text-xs md:text-sm font-semibold mt-1 opacity-70" style={{ color: palette.text }}>
-                {desc}
-              </p>
+              {ver && desc && <p className="sec-ink text-xs md:text-sm font-semibold mt-1 opacity-80">{desc}</p>}
             </div>
           </div>
 
           {/* Badge + chevron */}
           <div className="flex items-center gap-3 shrink-0" style={{ transform: "translateZ(20px)" }}>
             {badge && <div className="hidden sm:block" onClick={e => e.stopPropagation()}>{badge}</div>}
+            {isOpen && (desc || ayudas > 0) && <BotonAyuda ver={ver} onClick={() => setVer(v => !v)} />}
             <motion.div
               animate={{ rotate: isOpen ? 180 : 0 }}
               transition={{ duration: 0.2, ease: "easeOut" }}
-              className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl flex items-center justify-center shadow-md"
+              className="sec-ink w-9 h-9 sm:w-10 sm:h-10 rounded-2xl flex items-center justify-center shadow-md"
               style={{
-                background: "rgba(255,255,255,0.85)",
+                background: "rgb(var(--panel) / 0.85)",
                 border: `1.5px solid ${palette.accent}40`,
               }}
             >
-              <ChevronDown size={18} style={{ color: palette.text }} strokeWidth={2.6} />
+              <ChevronDown size={18} strokeWidth={2.6} />
             </motion.div>
           </div>
         </div>
@@ -187,7 +191,7 @@ export function Section({ icon: Icon, title, desc, children, badge, isNew, keywo
               <div
                 className="mx-2 sm:mx-3 mb-2 sm:mb-3 rounded-3xl bg-white/85 border border-white/70 shadow-inner"
               >
-                <div className="px-4 py-4 sm:px-5 sm:py-5">{children}</div>
+                <div className="px-4 py-4 sm:px-5 sm:py-5"><AyudaContext.Provider value={ayuda}>{children}</AyudaContext.Provider></div>
               </div>
             </motion.div>
           )}

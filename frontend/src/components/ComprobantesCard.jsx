@@ -75,7 +75,6 @@ export default function ComprobantesCard() {
           </button>
         </div>
         <p className="mt-5 text-2xl font-black" style={{ fontFamily: "Cabinet Grotesk, sans-serif" }}>Comprobantes</p>
-        <p className="text-sm text-white/90">Conecta con tu programa de comprobantes: clientes, pagos e imágenes pasan solos.</p>
       </div>
 
       <div className="p-4 space-y-3">

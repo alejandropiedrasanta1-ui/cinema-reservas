@@ -1,3 +1,5 @@
+import Proceso from "@/components/motion/Proceso";
+import Ayuda from "@/components/motion/Ayuda";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   CalendarDays, Users, Target, ShieldCheck, Download, Upload, Plus, RotateCcw, Loader2,
@@ -101,7 +103,6 @@ export default function BackupsSimple({ onShowAdvanced }) {
         <div className="flex items-center flex-wrap gap-x-2 gap-y-0.5 mb-4">
           <ShieldCheck size={16} className="text-emerald-600" />
           <p className="text-sm font-black text-slate-900 whitespace-nowrap" style={{ fontFamily: "Cabinet Grotesk, sans-serif" }}>Tus datos</p>
-          <span className="text-[11px] text-slate-500">· se guardan solos al momento en este equipo</span>
         </div>
         <div className="grid grid-cols-3 gap-3">
           {[
@@ -127,31 +128,29 @@ export default function BackupsSimple({ onShowAdvanced }) {
         <div className="flex flex-col lg:flex-row lg:items-start gap-4 mb-5">
           <div className="flex-1 min-w-0">
             <p className="text-[17px] font-black text-slate-900" style={{ fontFamily: "Cabinet Grotesk, sans-serif" }}>Copias de seguridad</p>
-            <p className="text-xs text-slate-500 mt-1">
-              Se hace una copia automática cada día al abrir la app. Si algo sale mal, elige una copia y pulsa «Restaurar».
-            </p>
+            <Ayuda>Se hace una copia automática cada día al abrir la app. Si algo sale mal, elige una copia y pulsa «Restaurar».</Ayuda>
           </div>
           <div className="flex flex-wrap gap-2 shrink-0">
             <button type="button" onClick={createNow} disabled={!!busy} data-testid="db-backup-create"
               className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl btn-primary text-white text-xs font-black disabled:opacity-60">
-              {busy === "create" ? <Loader2 size={13} className="animate-spin" /> : <Plus size={13} />} Crear copia ahora
+              {busy === "create" ? <Loader2 size={13} className="animate-spin" /> : <Plus size={13} />} Crear copia
             </button>
             <a href={downloadBackupUrl()} data-testid="db-backup-download"
               className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-white border border-slate-200 text-slate-700 text-xs font-black hover:border-slate-300">
-              <Download size={13} /> Descargar a mi PC
+              <Download size={13} /> Descargar
             </a>
             <button type="button" onClick={() => fileRef.current?.click()} disabled={!!busy} data-testid="db-backup-restore-file"
               className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-white border border-slate-200 text-slate-700 text-xs font-black hover:border-slate-300 disabled:opacity-60">
-              {busy === "preview" ? <Loader2 size={13} className="animate-spin" /> : <Upload size={13} />} Restaurar desde archivo
+              {busy === "preview" ? <Loader2 size={13} className="animate-spin" /> : <Upload size={13} />} Restaurar archivo
             </button>
             <input ref={fileRef} type="file" accept=".json,application/json" className="hidden" onChange={pickFile} />
           </div>
         </div>
 
-        {list.length === 0 ? (
+        {busy === "create" ? <Proceso tipo="copia" texto="Creando la copia" /> : list.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-200 py-8 text-center">
             <History size={22} className="mx-auto text-slate-300 mb-2" />
-            <p className="text-xs text-slate-500">Aún no hay copias. Pulsa «Crear copia ahora».</p>
+            <p className="text-xs text-slate-500">Sin copias</p>
           </div>
         ) : (
           <div className="rounded-2xl border border-slate-100 divide-y divide-slate-100 overflow-hidden">
@@ -191,7 +190,8 @@ export default function BackupsSimple({ onShowAdvanced }) {
       {/* ── Confirmar restaurar ── */}
       <Dialog open={!!confirm} onOpenChange={(v) => { if (!v && busy !== "restore") setConfirm(null); }}>
         <DialogContent className="max-w-md p-0 bg-white border border-slate-200 rounded-3xl overflow-hidden" data-testid="db-restore-confirm">
-          {confirm && (
+          {confirm && busy === "restore" && <div className="p-6"><DialogTitle className="sr-only">Restaurando</DialogTitle><DialogDescription className="sr-only">Restaurando la copia</DialogDescription><Proceso tipo="restaurar" texto="Restaurando" /></div>}
+          {confirm && busy !== "restore" && (
             <div className="p-6">
               <div className="w-12 h-12 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center mb-4">
                 <AlertTriangle size={22} />

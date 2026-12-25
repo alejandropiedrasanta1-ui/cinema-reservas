@@ -2,7 +2,8 @@
 // ícono con halo, título con degradado, subtítulo y una decoración a la derecha (`deco`).
 import { motion } from "framer-motion";
 
-export default function PageBanner({ icon: Icon, title, subtitle, deco, palette, testId }) {
+export default function PageBanner({ icon: Icon, title, subtitle: largo, deco, palette, testId }) {
+  const subtitle = typeof largo === "string" && largo.split(/\s+/).length > 6 ? null : largo;      // las frases no: solo lo corto
   const p = palette;
   return (
     <motion.div

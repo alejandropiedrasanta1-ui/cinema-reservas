@@ -1,0 +1,252 @@
+/* Sala de edición. Siempre en grafito, también en modo claro: es un cuarto de montaje.
+   --u es el tamaño base de letra; las medidas de los paneles las calcula Sala.jsx. */
+.sala { --fondo: #26282c; --panel: #303338; --hondo: #1d1f22; --raya: #43474e; --txt: #f0efeb; --gris: #a5a9b1; --negro: #17181a; --rojo: #ff5a4f; --verde: #37bcae; --naranja: #f2914b; --corte: cubic-bezier(.77, 0, .18, 1);
+  position: absolute; inset: 0; overflow: hidden; background: var(--fondo); color: var(--txt); font: 500 var(--u, 16px)/1.3 "Barlow Semi Condensed", sans-serif; color-scheme: dark; user-select: none; }
+.sala :is(h1, h2, p) { margin: 0; font-family: inherit; text-transform: none; text-shadow: none; }
+:where(.sala) button { font: inherit; color: inherit; }
+.sala button:hover { transform: none; }
+.sala :focus-visible { outline: 3px solid var(--txt); outline-offset: 2px; }
+.sala-tarde { animation: sala-aparece .2s .5s both; }
+@keyframes sala-aparece { from { opacity: 0; } }
+
+/* cabecera */
+.sala-cabecera { position: relative; z-index: 30; height: var(--arriba, 52px); display: flex; align-items: center; gap: calc(var(--u) * .5); padding: 0 calc(var(--u) * 1.1); background: var(--panel); border-bottom: 1px solid var(--hondo); white-space: nowrap; }
+.sala-cabecera .if-marca { font-size: 1.11em; margin-right: calc(var(--u) * .9); }
+.sala-cabecera .if-marca img { height: calc(var(--arriba, 52px) - 18px); }
+.sala-cabecera nav { display: flex; }
+.sala-cabecera nav button { padding: .35em .75em; border-radius: 4px; color: var(--gris); }
+.sala-cabecera nav button:hover, .sala-cabecera nav button[aria-current] { color: var(--txt); }
+.sala-cabecera nav button[aria-current] { font-weight: 600; box-shadow: inset 0 -2px var(--rojo); border-radius: 0; }
+.sala-total { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; padding: .35em .6em; border-radius: 4px; color: var(--gris); font-variant-numeric: tabular-nums; }
+.sala-total:hover { color: var(--txt); }
+.sala-total[data-espera] { visibility: hidden; }
+.sala-nueva { flex: none; border: 2px solid #7b808a; border-radius: 4px; padding: .22em .8em; font-weight: 600; font-size: .95em; transition: background-color .15s, color .15s; }
+.sala-nueva:hover { background: var(--txt); border-color: var(--txt); color: var(--hondo); }
+.sala-cabecera .if-mas { --mas-fondo: #3b3f45; --mas-tinta: var(--txt); --mas-toque: #4c5159; --mas-radio: 6px; }
+.sala-mas { display: grid; place-items: center; width: 2.1em; height: 2.1em; border-radius: 4px; color: var(--gris); }
+.sala-mas:hover, .sala-mas[aria-expanded="true"] { color: var(--txt); background: #3b3f45; }
+
+/* monitor e inspector */
+.sala-arriba { position: absolute; left: var(--g); right: var(--g); top: calc(var(--arriba) + var(--g)); display: grid; grid-template-columns: minmax(0, 66fr) minmax(0, 34fr); gap: var(--g); transition: transform .44s var(--corte), opacity .3s; }
+.sala[data-vista="equipo"] .sala-arriba { transform: translateY(-40px); opacity: 0; pointer-events: none; }
+.sala-visor, .sala-insp { height: var(--visor); border-radius: 6px; overflow: hidden; container-type: size; transition: height .44s var(--corte); }
+.sala[data-vista="equipo"] :is(.sala-visor, .sala-insp) { height: 46cqh; transition: none; }
+.sala-visor { position: relative; background: var(--c, var(--hondo)); color: var(--negro); }
+.sala-papel { --c: var(--txt); }
+.sala-espera { position: absolute; inset: 0; display: grid; place-items: center; color: var(--gris); }
+.sala-cuadro { position: absolute; inset: 9.6cqh 4.5cqw auto; font-size: clamp(15px, min(2.65cqw, 6.6cqh), 40px); line-height: 1.35; }
+.sala-cuadro h1 { width: fit-content; max-width: 100%; font-size: calc(clamp(30px, min(9cqw, 22cqh), 150px) * var(--k, 1)); font-weight: 700; letter-spacing: -.03em; line-height: .97; margin: .04em 0 .02em -.03em; padding: 0 .03em .19em 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; user-select: text; }
+.sala-una { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sala-dos { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; max-width: 78cqw; }
+.sala-fila { display: flex; gap: .5em; margin-top: .7em; font-size: .78em; }
+.sala-fila button, .sala-equipo > *, .sala-mismo { background: var(--negro); color: #fff; border-radius: 4px; font-weight: 600; }
+.sala-fila button { padding: .5em .9em; transition: background-color .15s; }
+.sala-fila button:hover, .sala-equipo button:hover { background: #3a3d42; }
+.sala-visor :focus-visible { outline-color: var(--negro); }
+.sala-visor :is(.sala-mismo, .sala-equipo) button:focus-visible { outline-color: var(--negro); }
+.sala-equipo { position: absolute; left: 4.5cqw; bottom: 8.4cqh; display: flex; gap: .5em; font-size: clamp(14px, min(1.95cqw, 4.9cqh), 30px); line-height: 1.2; }
+.sala-equipo > * { padding: .43em .8em; white-space: nowrap; }
+.sala-equipo > button { display: flex; align-items: center; gap: .4em; padding: .43em .5em; }
+.sala-equipo em { font-style: normal; padding-right: .3em; }
+.sala-equipo > [data-nuevo] { animation: sala-entra .4s cubic-bezier(.34, 1.4, .5, 1); }
+.sala-equipo > .sala-pendiente { opacity: .5; }
+@keyframes sala-entra { from { transform: scale(.6); opacity: 0; } }
+.sala-cuenta { position: absolute; right: 4.5cqw; bottom: 6.8cqh; text-align: right; font-size: clamp(14px, min(2.15cqw, 5.3cqh), 34px); font-weight: 600; line-height: 1; pointer-events: none; }
+.sala-cuenta strong { display: block; font-size: 5.1em; font-weight: 700; letter-spacing: -.05em; line-height: .85; padding-bottom: .02em; }
+.sala-mismo { position: absolute; right: 4.5cqw; top: calc(9.6cqh - .4em); display: flex; align-items: center; line-height: 1; font-size: clamp(13px, min(1.6cqw, 4.2cqh), 24px); }
+.sala-mismo button { display: grid; place-items: center; padding: .4em .6em; border-radius: 4px; }
+.sala-mismo button:disabled { opacity: .35; }
+.sala-cuadro:has(~ .sala-mismo) > p:first-child { padding-right: 24cqw; }
+
+.sala-insp { background: var(--panel); padding: 5.6cqh 5.2cqw; padding: clamp(12px, var(--visor) * .056, 34px) clamp(14px, var(--u) * 1.5, 40px); font-size: 1.1em; }
+.sala-insp-titulo { display: flex; align-items: center; justify-content: space-between; gap: 1em; margin-bottom: clamp(2px, 3cqh, 18px); }
+.sala-insp-titulo h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.12em; font-weight: 600; letter-spacing: 0; user-select: text; }
+.sala-insp-titulo button, .sala-barra > button, .sala-cab-eventos button, .sala-cab button, .sala-singente button { flex: none; border-radius: 4px; background: #43474e; font-weight: 600; transition: background-color .15s; }
+.sala-insp-titulo button { padding: .3em .7em; font-size: .86em; }
+.sala :is(.sala-insp-titulo, .sala-barra, .sala-cab-eventos, .sala-cab, .sala-singente) > button:hover:not(:disabled) { background: #565b64; }
+.sala-lin { display: flex; justify-content: space-between; align-items: baseline; gap: .8em; color: var(--gris); padding: clamp(1px, 2.1cqh, 14px) 0; border-bottom: 1px solid var(--raya); white-space: nowrap; }
+.sala-lin b { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--txt); font-size: clamp(20px, min(1.52em, 9cqw), 42px); font-weight: 600; font-variant-numeric: tabular-nums; user-select: text; }
+.sala-medidor { position: relative; height: clamp(12px, 6.2cqh, 34px); margin: clamp(8px, 4.6cqh, 28px) 0; background: var(--hondo); border-radius: 3px; overflow: hidden; }
+.sala-medidor i { position: absolute; inset: 0; background: var(--c); transform-origin: left; transition: transform .7s cubic-bezier(.16, 1, .3, 1); }
+.sala-medidor .sala-previo { inset: 0 auto 0 0; opacity: .45; transition: none; }
+.sala-campo { position: relative; display: flex; gap: .6em; height: clamp(38px, 14cqh, 76px); }
+.sala-campo label { flex: 1; min-width: 0; display: flex; align-items: center; gap: .35em; padding: 0 .35em 0 .7em; background: var(--hondo); border: 2px solid #6b7079; border-radius: 4px; font-size: 1.16em; font-weight: 600; color: var(--gris); cursor: text; }
+.sala-campo label:focus-within { border-color: var(--txt); }
+.sala-campo label[data-mal] { border-color: var(--rojo); }
+/* la app deja elegir el estilo de sus campos con !important: aquí manda este */
+.sala.sala .sala-campo input[data-testid][data-testid] { flex: 1; min-width: 0; width: 100%; height: 100%; padding: 0 !important; border: 0 !important; background: none !important; color: var(--txt) !important; font: inherit; font-size: 1em !important; outline: none; }
+.sala.sala .sala-campo input[data-testid]::placeholder { color: var(--gris) !important; }
+.sala-campo label button { flex: none; padding: .25em .6em; border-radius: 3px; background: #43474e; color: var(--txt); font-size: .78em; }
+.sala-campo label button:hover { background: #565b64; }
+.sala-campo > button { flex: none; padding: 0 1.2em; border-radius: 4px; background: var(--txt); color: var(--hondo); font-weight: 600; transition: background-color .15s, transform .12s; }
+.sala-campo > button:hover { background: #fff; }
+.sala-campo > button:active { transform: scale(.98); }
+.sala-campo > button:disabled { opacity: .55; }
+.sala-campo p { position: absolute; left: 0; bottom: calc(100% + 6px); max-width: 100%; padding: .4em .7em; border-radius: 4px; background: var(--txt); color: #9c1a12; font-size: .9em; font-weight: 600; }
+.sala-nota { color: var(--gris); padding-top: clamp(2px, 1.5cqh, 10px); line-height: 1.35; }
+.sala-anual { font-size: .92em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sala-medidor + .sala-anual { padding-top: 0; }
+.sala-lin b[data-largo] { font-size: clamp(16px, min(1.2em, 7cqw), 34px); }
+
+/* línea de tiempo */
+.sala-linea { position: absolute; left: var(--g); right: var(--g); bottom: var(--g); height: var(--linea); display: flex; flex-direction: column; background: var(--hondo); border-radius: 6px; overflow: hidden; transition: height .44s var(--corte); }
+.sala-barra { flex: none; position: relative; z-index: 6; height: var(--barra); display: flex; align-items: center; gap: .4em; padding: 0 .55em; background: var(--panel); border-bottom: 1px solid var(--hondo); white-space: nowrap; font-size: .95em; }
+.sala-barra > button { padding: .2em .7em; height: 1.75em; }
+.sala-barra > button:nth-child(-n+2) { display: grid; place-items: center; width: 1.75em; padding: 0; }
+.sala-lee { flex: 1; min-width: 0; padding-left: .5em; overflow: hidden; text-overflow: ellipsis; }
+.sala-lee b { font-size: var(--u); font-weight: 600; font-variant-numeric: tabular-nums; }
+.sala-lee span { margin-left: .8em; color: var(--gris); }
+.sala-barra > .sala-aviso { min-width: 0; overflow: hidden; text-overflow: ellipsis; background: var(--rojo); color: var(--negro); }
+.sala-barra > .sala-aviso:hover:not(:disabled) { background: #ff7b72; }
+.sala-zoom { display: flex; align-items: center; gap: .4em; color: var(--gris); transition: opacity .2s; }
+.sala-zoom[data-fuera] { opacity: 0; }
+.sala-zoom button { padding: .2em .5em; border-radius: 4px; }
+.sala-zoom button:hover, .sala-zoom button[aria-pressed="true"] { color: var(--txt); }
+.sala .sala-zoom input[type="range"] { appearance: none; width: calc(var(--u) * 7); height: 1.6em; background: linear-gradient(#6b7079 0 0) center / 100% 2px no-repeat !important; border: 0; cursor: pointer; border-radius: 4px; }
+.sala-zoom input::-webkit-slider-thumb { appearance: none; width: .55em; height: 1.1em; border-radius: 2px; background: var(--txt); }
+.sala-cuerpo { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; transition: opacity .25s; }
+.sala-cuerpo[data-fuera] { opacity: 0; }
+.sala-fijo, .sala-personas { position: relative; display: grid; grid-template-columns: var(--cab) minmax(0, 1fr); transition: grid-template-columns .44s var(--corte); }
+.sala-fijo { flex: none; grid-template-rows: var(--regla) calc(var(--eventos) + .4em); }
+.sala-personas { flex: 1; min-height: 0; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: #565b64 transparent; }
+.sala-esquina, .sala-cab-eventos, .sala-cabezas { position: relative; z-index: 4; background: var(--panel); border-right: 1px solid var(--hondo); }
+.sala-esquina { display: flex; align-items: center; padding: 0 .9em; font-weight: 600; color: var(--gris); white-space: nowrap; overflow: hidden; }
+.sala-zona { position: relative; overflow: clip; overflow-clip-margin: 0; cursor: default; touch-action: none; }
+.sala-arr { grid-column: 2; grid-row: 1 / 3; }
+.sala-arr::before { content: ""; position: absolute; inset: 0 0 auto; height: var(--regla); background: var(--panel); }
+.sala-arr::after { content: ""; position: absolute; inset: auto 0 0; height: 1px; background: #2f3237; }
+.sala-regla { position: absolute; inset: 0 0 auto; height: var(--regla); z-index: 3; cursor: ew-resize; touch-action: none; }
+.sala-aba { min-height: 100%; }
+.sala-capa { position: absolute; left: 0; top: 0; bottom: 0; width: 0; transform-origin: 0 0; }
+.sala-capa > .sala-fondo { left: 0; top: 0; bottom: 0; }
+.sala-aba .sala-capa { position: relative; min-height: 100%; }
+.sala-capa > *, .sala-fondo > *, .sala-pista-eventos > *, .sala-pista > * { position: absolute; left: calc(var(--d) * var(--z) * 1px); }
+.sala-finde, .sala-hoy { top: 0; bottom: 0; background: #26282c; }
+.sala-finde { width: calc(var(--z) * 2px); }
+.sala-hoy { width: calc(var(--z) * 1px); background: #2b2e33; }
+.sala-arr :is(.sala-finde, .sala-hoy) { top: var(--regla); }
+.sala-dd, .sala-mm { top: 0; height: var(--regla); display: flex; align-items: center; padding-left: .5em; color: var(--gris); white-space: pre; pointer-events: none; }
+.sala-dd { font-size: .96em; }
+.sala-dd[data-mes]::before, .sala-mm::before { content: ""; position: absolute; left: 0; top: 0; width: 1px; height: 200em; background: var(--raya); }
+.sala-dd, .sala-clip :is(span, small), .sala-parte span { transition: opacity .14s; }
+[data-mueve] :is(.sala-dd, .sala-clip span, .sala-clip small, .sala-parte span) { opacity: 0; }
+.sala-dd em { font-style: normal; }
+.sala-dd[data-hoy] { color: var(--txt); font-weight: 700; }
+.sala-mm { color: var(--txt); font-weight: 600; }
+[data-zoom="lejos"] :is(.sala-dd, .sala-fondo) { display: none; }
+[data-zoom="medio"] .sala-dd { font-size: .88em; padding-left: .25em; }
+[data-zoom="medio"] .sala-dd em { display: none; }
+
+.sala-pista-eventos { left: 0 !important; top: var(--regla); height: calc(var(--eventos) + .4em); }
+.sala-clip, .sala-parte { left: calc(var(--d) * var(--z) * 1px + var(--hueco) * var(--h, 1) * .4) !important; width: max(3px, calc(var(--w) * var(--z) * 1px - var(--hueco) * var(--h, 1))); border-radius: 4px; overflow: hidden; background: var(--c); color: var(--negro); font-weight: 600; text-align: left; contain: strict; }
+.sala-clip { top: .33em; bottom: .33em; container-type: size; }
+.sala-clip:hover, .sala-parte:hover { filter: brightness(1.07); }
+.sala-clip i { position: absolute; inset: 0; background: rgb(255 255 255 / .58); transform-origin: right; transition: transform .7s cubic-bezier(.16, 1, .3, 1); }
+.sala-clip :is(span, small) { position: absolute; left: .5em; right: .3em; }
+[data-zoom="lejos"] .sala-clip :is(span, small) { display: none; }
+.sala-clip span { top: .4em; font-size: 1.1em; font-size: round(1.1em, 1px); line-height: 1.04; max-height: calc(100% - 2em); overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.sala-clip small { bottom: .45em; font-size: .92em; font-weight: 600; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:is(.sala-clip, .sala-parte)[data-k="3"] { --h: .4; border-radius: 3px; }
+@container (width < 88px) { .sala-clip small { display: none; } .sala-clip span { font-size: .88em; -webkit-line-clamp: 4; max-height: calc(100% - .7em); } }
+/* clips angostos: el nombre va de pie, como en las pistas muy apretadas de un editor */
+@container (width < 58px) { .sala-clip span { inset: .35em 0; writing-mode: vertical-rl; display: block; max-height: none; width: 100%; white-space: nowrap; line-height: 100cqw; font-size: min(.92em, 84cqw); overflow-wrap: normal; } }
+@container (width < 12px) { .sala-clip span { display: none; } }
+.sala-clip[data-sel], .sala-clip[data-sobre] { outline: 3px solid var(--txt); outline-offset: -1px; z-index: 1; }
+.sala-clip[data-sobre] { filter: brightness(1.12); }
+.sala-libre { top: .33em; margin-top: var(--regla); height: calc(var(--eventos) - .3em); width: calc(var(--z) * 1px - var(--hueco)); display: grid; place-content: center; justify-items: center; border: 2px dashed #6b7079; border-radius: 4px; color: var(--gris); font-size: .92em; overflow: hidden; }
+.sala-libre:hover { border-color: var(--txt); color: var(--txt); }
+:is([data-zoom="lejos"], [data-zoom="medio"]) .sala-libre { display: none; }
+
+.sala-pista { position: absolute; left: 0 !important; top: calc(var(--i) * var(--persona)); height: var(--persona); transition: top .44s var(--corte), height .44s var(--corte); }
+.sala-parte { top: .25em; bottom: .25em; }
+[data-zoom="lejos"] .sala-parte { opacity: .65; }
+.sala-parte span { position: absolute; left: .55em; right: .25em; top: 50%; transform: translateY(-50%); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .98em; }
+.sala-parte[data-k="2"] span { left: .3em; font-size: .86em; letter-spacing: -.01em; }
+.sala-parte[data-k="3"] span, [data-zoom="cerca"] .sala-parte[data-k="2"] span, :is([data-zoom="medio"], [data-zoom="lejos"]) .sala-parte span { display: none; }
+.sala-parte[data-debe]::before { content: ""; position: absolute; inset: 0; background: rgb(255 255 255 / .58); }
+.sala-parte[data-nuevo] { animation: sala-cae .38s cubic-bezier(.16, 1, .3, 1); }
+@keyframes sala-cae { from { transform: scale(1.14); } }
+.sala-hueco { top: .25em; bottom: .25em; margin-left: calc(var(--hueco) * .4); width: calc(var(--w) * var(--z) * 1px - var(--hueco)); min-width: 6px; border: 2px dashed var(--txt); border-radius: 4px; }
+.sala-rayas { position: absolute; inset: 0; pointer-events: none; }
+.sala-rayas i { display: block; height: var(--persona); border-bottom: 1px solid #2f3237; transition: height .44s var(--corte); }
+
+/* cabezas de las pistas */
+.sala-cab-eventos, .sala-cab { display: flex; align-items: center; gap: .7em; padding: 0 .9em; border-bottom: 1px solid var(--hondo); min-width: 0; overflow: hidden; white-space: nowrap; }
+.sala-cab { height: var(--persona); cursor: grab; touch-action: none; transition: height .44s var(--corte), background-color .15s; }
+.sala-cab:hover { background: #3a3e44; }
+.sala-cab b, .sala-cab-eventos b { font-weight: 600; flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.sala-cab small, .sala-cab-eventos small { color: var(--gris); font-size: .89em; min-width: 0; overflow: hidden; text-overflow: ellipsis; margin-left: auto; }
+.sala-cab img { flex: none; width: 2.3em; height: 2.3em; border-radius: 4px; object-fit: cover; }
+:is(.sala-cab, .sala-cab-eventos) > div { flex: 1; min-width: 0; display: grid; line-height: 1.2; }
+:is(.sala-cab, .sala-cab-eventos) > div small { margin: 0; }
+.sala-cab-eventos > div b { white-space: normal; }
+:is(.sala-cab, .sala-cab-eventos) strong { font-size: 1.3em; font-weight: 600; font-variant-numeric: tabular-nums; }
+:is(.sala-cab, .sala-cab-eventos) button { padding: .4em .85em; background: var(--txt); color: var(--hondo); }
+.sala :is(.sala-cab, .sala-cab-eventos) > button:hover:not(:disabled) { background: #fff; }
+:is(.sala-cab, .sala-cab-eventos) button:disabled { opacity: .5; }
+.sala-cab em { font-style: normal; color: var(--gris); }
+.sala-singente { display: grid; gap: .6em; justify-items: start; padding: .8em .9em; color: var(--gris); }
+.sala-singente button { padding: .35em .8em; color: var(--txt); }
+
+/* cabezal */
+.sala-cabezal-zona { position: absolute; left: var(--cab); right: 0; top: 0; bottom: 0; overflow: clip; pointer-events: none; z-index: 3; transition: left .44s var(--corte); }
+.sala-meses-atras { z-index: 1; }
+.sala-cabezal { position: absolute; top: 0; bottom: 0; left: -1.5px; width: 3px; background: var(--rojo); will-change: transform; }
+.sala-cabezal button { position: absolute; left: 50%; top: 0; width: 2.3em; height: var(--regla); margin-left: -1.15em; pointer-events: auto; cursor: ew-resize; touch-action: none; }
+.sala-cabezal button::before { content: ""; position: absolute; left: 50%; top: 0; width: 1.3em; height: 1.45em; margin-left: -.65em; background: var(--rojo); clip-path: polygon(0 0, 100% 0, 100% 60%, 50% 100%, 0 60%); }
+.sala .sala-cabezal button:focus-visible { outline: none; }
+.sala-cabezal button:focus-visible::after { content: ""; position: absolute; left: 50%; top: .28em; width: .5em; height: .5em; margin-left: -.25em; border-radius: 50%; background: #fff; }
+
+/* llevar a alguien a un evento */
+.sala-fantasma { --c: #565b64; position: absolute; left: 0; top: 0; z-index: 20; pointer-events: none; min-width: 8em; padding: .5em .7em; border-radius: 4px; background: var(--c); color: var(--negro); box-shadow: 0 12px 26px rgb(0 0 0 / .55); font-weight: 600; white-space: nowrap; }
+.sala-fantasma b { display: block; font-weight: 600; }
+.sala-fantasma small { display: block; max-width: 16em; overflow: hidden; text-overflow: ellipsis; font-size: .88em; }
+[data-lleva="no"] .sala-fantasma, [data-lleva="ya"] .sala-fantasma { color: var(--txt); }
+[data-lleva], [data-lleva] * { cursor: grabbing !important; }
+.sala-menu { position: absolute; z-index: 25; min-width: 18em; max-width: 26em; padding: 6px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #7b808a transparent; border-radius: 6px; background: #3b3f45; box-shadow: 0 18px 50px -12px rgb(0 0 0 / .7); animation: sala-menu .14s ease-out; }
+@keyframes sala-menu { from { opacity: 0; transform: translateY(6px); } }
+.sala-menu button { display: flex; justify-content: space-between; align-items: baseline; gap: 1em; width: 100%; padding: .5em .7em; border-radius: 4px; font-weight: 600; text-align: left; white-space: nowrap; }
+.sala-menu button :is(span, small) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.sala-menu button span { flex: 0 1 auto; }
+.sala-menu button small { flex: 0 1 auto; max-width: 50%; color: #b9bdc4; font-weight: 500; }
+.sala-menu button:hover, .sala-menu button:focus-visible { background: #4c5159; outline-offset: -3px; }
+.sala-menu button[aria-disabled] { color: #b9bdc4; cursor: default; }
+
+/* metas */
+.sala-metas { position: absolute; inset: var(--barra) 0 0; display: grid; grid-template-columns: var(--cab) minmax(0, 1fr); opacity: 0; visibility: hidden; transition: opacity .25s, visibility 0s .25s; }
+.sala-metas[data-activa] { opacity: 1; visibility: visible; transition: opacity .25s; }
+.sala-ejes { position: relative; background: var(--panel); border-right: 1px solid var(--hondo); color: var(--gris); font-variant-numeric: tabular-nums; }
+.sala-ejes-pie { height: var(--regla); display: flex; align-items: center; justify-content: space-between; gap: .6em; padding: 0 .9em; white-space: nowrap; }
+.sala-ejes-pie b { color: var(--txt); font-weight: 600; }
+.sala-ejes-pie small { font-size: .92em; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.sala-ejes-zona { position: absolute; inset: var(--regla) 0 0; }
+.sala-ejes-zona span { position: absolute; right: .7em; transform: translateY(50%); font-size: .92em; white-space: nowrap; }
+.sala-ejes-zona .sala-eje-meta { color: var(--txt); font-weight: 600; font-size: 1em; }
+.sala-meses { position: relative; display: grid; grid-template-rows: var(--regla) minmax(0, 1fr); cursor: ew-resize; touch-action: none; }
+.sala-meses-regla { display: grid; grid-template-columns: repeat(12, 1fr); background: var(--panel); color: var(--gris); }
+.sala-meses-regla span { display: grid; place-items: center; }
+.sala-meses-regla [data-hoy] { color: var(--txt); font-weight: 700; }
+.sala-meses-zona { position: relative; display: grid; grid-template-columns: repeat(12, 1fr); }
+.sala-raya { position: absolute; left: 0; right: 0; height: 1px; background: #2f3237; }
+.sala-mes { position: relative; border-right: 1px solid #26282c; }
+.sala-mes:hover { background: rgb(255 255 255 / .035); }
+.sala-barra-mes { position: absolute; left: 3px; right: 4px; bottom: 0; min-height: 3px; border-radius: 4px 4px 0 0; background: var(--c); clip-path: inset(100% 0 0); transition: clip-path .5s cubic-bezier(.16, 1, .3, 1) calc(var(--i) * 18ms), height .4s var(--corte); }
+[data-activa] .sala-barra-mes { clip-path: inset(0); }
+.sala-mes[data-sel] .sala-barra-mes { clip-path: inset(-4px); outline: 3px solid var(--txt); outline-offset: -1px; }
+.sala-mes span { position: absolute; left: 0; right: 0; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sala-barra-mes span { top: .45em; color: var(--negro); }
+.sala-mes-fuera { padding-bottom: .3em; color: var(--gris); }
+.sala-mes[data-sel] .sala-mes-fuera { background: var(--hondo); color: var(--txt); margin-bottom: 4px; }
+.sala-meta { position: absolute; left: 0; right: -1px; height: 0; border-top: 2px dashed var(--txt); margin-bottom: -1px; }
+/* aquí el mango del cabezal es una etiqueta con el mes, y la línea pasa por detrás de los clips */
+.sala-meses .sala-cabezal { top: calc(var(--regla) * -1); transition: transform .26s cubic-bezier(.16, 1, .3, 1); pointer-events: none; }
+.sala-meses .sala-cabezal button { width: auto; min-width: 2.6em; height: calc(var(--regla) - .2em); margin: 0; padding: 0 .55em .22em; transform: translateX(-50%); display: grid; place-items: center; background: var(--rojo); color: var(--negro); font-weight: 700; white-space: nowrap; clip-path: polygon(0 0, 100% 0, 100% 78%, calc(50% + .5em) 78%, 50% 100%, calc(50% - .5em) 78%, 0 78%); }
+.sala-meses .sala-cabezal button:is(:hover, :focus-visible) { transform: translateX(-50%); }
+.sala-meses .sala-cabezal button::before { content: none; }
+.sala .sala-meses .sala-cabezal button:focus-visible::after { content: none; }
+.sala-meses .sala-cabezal button:focus-visible { background: #ff8a80; text-decoration: underline 2px; text-underline-offset: 2px; }
+
+.sala-total span + span { display: none; }
+@media (max-width: 1080px) { .sala-total span { display: none; } .sala-total span + span { display: inline; } }
+@media (prefers-reduced-motion: reduce) { .sala *, .sala *::before { transition-delay: 0s !important; } }
+[data-animations="false"] .sala * { transition-delay: 0s !important; }

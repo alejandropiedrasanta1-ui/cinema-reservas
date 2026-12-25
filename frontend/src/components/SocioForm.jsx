@@ -1,3 +1,4 @@
+import { shrinkImage } from "@/lib/imageTools";
 import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { createSocio, updateSocio, uploadSocioPhoto } from "@/lib/api";
@@ -80,7 +81,7 @@ export default function SocioForm({ socio, onClose, onSaved }) {
       if (photoFile) {
         // el socio ya esta guardado: si falla la foto, avisar pero NO dejar el formulario
         // abierto (al reintentar se creaba un socio duplicado)
-        try { await uploadSocioPhoto(saved.id, photoFile); }
+        try { await uploadSocioPhoto(saved.id, await shrinkImage(photoFile, { max: 512 })); }
         catch (perr) { toast({ title: "Socio guardado, pero la foto no se subió", description: apiMsg(perr), variant: "destructive" }); }
       }
       if (isEdit) toast({ title: "Socio actualizado" });

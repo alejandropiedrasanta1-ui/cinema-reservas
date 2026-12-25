@@ -162,10 +162,19 @@ export function SecuritySection({ children }) {
           <p className="text-[10px] text-slate-400 mb-3">
             {es
               ? security.passwordEnabled
-                ? "La app está protegida. Se pide la contraseña una vez por sesión del navegador."
-                : "Al activarla, la app pedirá la contraseña al abrirla (una vez por sesión)."
-              : "The app will ask for the password once per browser session."}
+                ? "Protegida"
+                : "Se pide al abrir"
+              : "Asked when opening"}
           </p>
+
+          {!security.passwordEnabled && (
+            <p className="mb-3 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-[11px] font-semibold text-amber-800" data-testid="security-network-warning">
+              <AlertTriangle size={14} className="shrink-0 mt-px" />
+              {es
+                ? "Sin contraseña, otra persona conectada a tu misma red Wi-Fi puede ver y cambiar tus reservas desde su navegador. Si compartes la red, actívala."
+                : "Without a password, anyone on your Wi-Fi network can see and change your reservations from their browser. Turn it on if you share the network."}
+            </p>
+          )}
 
           <div className="space-y-2.5">
             {security.passwordEnabled && (

@@ -220,8 +220,6 @@ export default function TeamSection({ reservation, onUpdated }) {
         socio_id: socio.id,
         name: socio.name,
         role: socio.role,
-        photo: socio.photo || null,
-        photo_content_type: socio.photo_content_type || null,
         payment: parseFloat(payment) || 0,
         payment_status: "Pendiente",
       };
@@ -300,7 +298,6 @@ export default function TeamSection({ reservation, onUpdated }) {
             Fotógrafo / Equipo
             <Sparkles size={11} className="text-fuchsia-400" />
           </h2>
-          <p className="text-[10px] font-medium text-slate-400 mt-0.5">Asigna talento y controla pagos en tiempo real</p>
         </div>
         {partners.length > 0 && (
           <motion.div

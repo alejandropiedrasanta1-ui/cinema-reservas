@@ -69,7 +69,7 @@ def background(scale: int) -> QImage:
     p.setFont(f)
     p.setPen(QColor("#6f8b93"))
     p.drawText(QRectF(0, 352, 660, 20), Qt.AlignmentFlag.AlignCenter,
-               "Al abrirla por primera vez te pedira activar tu licencia (clave de Gumroad)")
+               "Tienes 3 dias de prueba gratis; despues te pide tu licencia")
     p.end()
     return im
 

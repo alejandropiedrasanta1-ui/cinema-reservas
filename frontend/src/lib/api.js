@@ -14,16 +14,31 @@ export const api = axios.create({ baseURL: BASE, timeout: 30000 });
 // y obligaba a pedir todo otra vez). Así nunca se ve un dato viejo después de guardar.
 // Peticiones iguales al mismo tiempo se unen en una.
 const CACHE_TTL_MS = 30000;
+const CACHE_KEEP_MS = 10 * 60000;   // lo vencido se guarda un rato más, solo para peekApi
 const CACHEABLE = /^\/(stats|reservations(\/[\w-]+)?|socios(\/[\w-]+)?|calendar|catalog|financials|metas(\/progress)?|settings|settings\/appearance|themes)(\?.*)?$/;
 const _cache = new Map();      // url -> { t, response }
 const _inflight = new Map();   // url -> Promise<response>
+// Consultas que varias partes piden a la vez al abrir: se unen en una, pero no se recuerdan
+const JOINABLE = /^\/security\/status$/;
+/** Lo último leído de «url» (aunque haya vencido) para pintar la página al instante mientras se
+ *  refresca en silencio. Al guardar un cambio se borra: nunca enseña un dato propio atrasado. */
+export const peekApi = (url) => {
+  const hit = _cache.get(url);
+  return hit && Date.now() - hit.t < CACHE_KEEP_MS ? hit.response.data : undefined;
+};
+const remember = (key, response) => {
+  const now = Date.now();
+  for (const [k, v] of _cache) if (now - v.t >= CACHE_KEEP_MS) _cache.delete(k);
+  _cache.set(key, { t: now, response });
+};
 export const clearApiCache = () => { _cache.clear(); _inflight.clear(); };
 
 // Qué lecturas en caché invalida cada escritura, según su ruta. null = ninguna (la escritura
 // no toca datos guardados en caché). Lo que no aparece aquí borra toda la caché (seguro).
 const DATA_KEYS = /^\/(stats|reservations|socios|calendar|financials|metas)\b/;
 const INVALIDATION_RULES = [
-  [/^\/(errors|notifications|reminders|security|license|github|updates|update-progress|push|oauth|whatsapp|telegram|ntfy|download)\b/, null],
+  [/^\/security\b/, /^\/security\b/],
+  [/^\/(errors|notifications|reminders|license|github|updates|update-progress|push|oauth|whatsapp|telegram|ntfy|download)\b/, null],
   [/^\/backup\/(create|cloud\/create)\b/, null],
   [/^\/settings\/database\/(test|compare)\b/, null],
   [/^\/(reservations|socios|metas)\b/, DATA_KEYS],
@@ -44,7 +59,15 @@ export const invalidateApiCache = (writeUrl) => {
   for (const k of [..._cache.keys()]) if (affected.test(k)) _cache.delete(k);
   for (const k of [..._inflight.keys()]) if (affected.test(k)) _inflight.delete(k);
 };
-const _baseAdapter = axios.getAdapter(api.defaults.adapter);
+// El servidor marca sus respuestas mientras no pueda escribir en el disco (ver AvisoDatos)
+const avisarGuardado = (headers) => {
+  const h = headers?.["x-guardado-fallo"] ?? headers?.get?.("x-guardado-fallo") ?? "";
+  if (typeof window === "undefined" || (window.__cpGuardadoFallo || "") === h) return;
+  window.__cpGuardadoFallo = h;
+  try { window.dispatchEvent(new CustomEvent("cp:guardado-fallo")); } catch { /* nada */ }
+};
+const _adapter = axios.getAdapter(api.defaults.adapter);
+const _baseAdapter = (config) => _adapter(config).then((res) => { avisarGuardado(res.headers); return res; });
 api.defaults.adapter = (config) => {
   const method = (config.method || "get").toLowerCase();
   const url = apiPath(config.url);
@@ -52,16 +75,18 @@ api.defaults.adapter = (config) => {
     return _baseAdapter(config).then((res) => { invalidateApiCache(url); return res; });
   }
   const key = url + (config.params ? "?" + new URLSearchParams(config.params).toString() : "");
-  if (!CACHEABLE.test(url) || config.noCache) return _baseAdapter(config);
-  const hit = _cache.get(key);
+  const cacheable = CACHEABLE.test(url) && !config.noCache;
+  if (!cacheable && !JOINABLE.test(url)) return _baseAdapter(config);
+  const hit = cacheable ? _cache.get(key) : null;
   if (hit && Date.now() - hit.t < CACHE_TTL_MS) {
     return Promise.resolve({ ...hit.response, config, request: hit.response.request });
   }
   if (_inflight.has(key)) return _inflight.get(key).then((r) => ({ ...r, config }));
   const p = _baseAdapter(config).then((res) => {
-    if (res.status >= 200 && res.status < 300) _cache.set(key, { t: Date.now(), response: res });
+    // si mientras tanto se guardó un cambio, esta lectura ya es vieja: se entrega pero no se recuerda
+    if (cacheable && _inflight.get(key) === p && res.status >= 200 && res.status < 300) remember(key, res);
     return res;
-  }).finally(() => _inflight.delete(key));
+  }).finally(() => { if (_inflight.get(key) === p) _inflight.delete(key); });
   _inflight.set(key, p);
   return p;
 };
@@ -91,7 +116,9 @@ api.interceptors.response.use(
     const st0 = error?.response?.status;
     // 500 vacío = el proxy de desarrollo no encuentra el servidor (un error real del servidor trae mensaje)
     const emptyBody = error?.response && (error.response.data === "" || error.response.data == null);
-    const unreachable = (!error?.response && error?.code !== "ERR_CANCELED") || st0 === 502 || st0 === 503 || st0 === 504 || (st0 === 500 && emptyBody);
+    // un 502 de GitHub, de las actualizaciones o de tu nube solo dice que no hay internet: el servidor de la app está bien
+    const needsInternet = /^\/(github|updates|themes\/sync|storage)\b/.test(apiPath(error?.config?.url));
+    const unreachable = (!error?.response && error?.code !== "ERR_CANCELED") || (!needsInternet && (st0 === 502 || st0 === 503 || st0 === 504)) || (st0 === 500 && emptyBody);
     if (unreachable && typeof window !== "undefined") {
       window.__cpServerDown = Date.now();
       try { window.dispatchEvent(new CustomEvent("cp:server-down")); } catch { /* nada */ }
@@ -162,6 +189,9 @@ export const receiptSrc = (img) =>
 
 // Socios
 export const getSocios = () => api.get("/socios").then(r => r.data);
+// Para el Panel, que solo usa el nombre: sin las fotos
+export const SOCIOS_SIN_FOTO = "/socios?sin_foto=1";
+export const getSociosLite = () => api.get(SOCIOS_SIN_FOTO).then(r => r.data);
 export const getSocio = (id) => api.get(`/socios/${id}`).then(r => r.data);
 export const createSocio = (data) => api.post("/socios", data).then(r => r.data);
 export const updateSocio = (id, data) => api.put(`/socios/${id}`, data).then(r => r.data);
@@ -234,6 +264,10 @@ export const setDataLocation    = (dir, mode) => api.post("/storage/location", {
 export const openDataFolder     = () => api.post("/storage/open-folder").then(r => r.data);
 
 // Licencia activa (Ajustes > Licencia)
+/** Prueba gratis: { prueba, termino, segundos, … }. Sin caché: el tiempo corre. */
+export const getPrueba      = () => api.get("/prueba", { noCache: true }).then(r => r.data);
+/** Activa la clave con el servidor de licencias: { ok, message }. */
+export const activateLicense = (key) => api.post("/license/activate", { key }, { timeout: 30000 }).then(r => r.data);
 export const getLicense     = () => api.get("/license").then(r => r.data);
 export const resetPasswordWithLicense = (license_key) => api.post("/security/reset-with-license", { license_key }).then(r => r.data);
 export const recheckLicense = () => api.post("/license/recheck", null, { timeout: 30000 }).then(r => r.data);

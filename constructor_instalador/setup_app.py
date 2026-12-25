@@ -39,21 +39,117 @@ UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\CinemaRese
 SERVER_MODULES = ("app", "actualizador", "license_core", "notificador", "ssl_bootstrap", "sync_comprobantes")
 
 STEPS = [
-    "Preparar (en tu usuario, sin admin)",
-    "Programa Cinema Reservas",
-    "Python y librerías (motor)",
+    "Revisar tu equipo",
+    "Preparar el programa",
+    "Preparar los componentes",
     "Probar la versión nueva",
-    "Guardar tus datos e instalar",
-    "Accesos directos y desinstalador",
+    "Guardar tus datos y cambiar",
+    "Crear los accesos",
 ]
 W, H = 900, 640
 TEAL, BRONZE = "#14808a", "#a97a4c"
 
 
-def install_dir() -> Path:
+def _registrada() -> Path | None:
+    """Carpeta que apuntó en Windows la última instalación."""
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, UNINSTALL_KEY) as k:
+            p = Path(str(winreg.QueryValueEx(k, "InstallLocation")[0]))
+            return p if p.is_absolute() else None
+    except (OSError, ValueError):
+        return None
+
+
+def donde_esta() -> tuple[Path | None, str]:
+    """(carpeta donde ya está instalada o con reservas de antes, aviso si su disco no está conectado)."""
+    if "--carpeta" in sys.argv[:-1]:              # la abre la propia app para actualizarse
+        p = Path(sys.argv[sys.argv.index("--carpeta") + 1])
+        if inst.es_nuestra(p):
+            return p, ""
     if os.environ.get("CP_INSTALL_DIR"):          # pruebas: sin accesos ni registro
+        p = Path(os.environ["CP_INSTALL_DIR"])
+        return (p if inst.es_nuestra(p) else None), ""
+    p, siempre = _registrada(), inst.carpeta_de_siempre()
+    if p and inst.es_nuestra(p):
+        return p, ""
+    if inst.es_nuestra(siempre):
+        return siempre, ""
+    if p and not Path(p.anchor).exists():
+        return None, "Tus reservas están en %s, y ese disco no está conectado." % p.anchor
+    return None, ""
+
+
+def install_dir() -> Path:
+    if os.environ.get("CP_INSTALL_DIR"):
         return Path(os.environ["CP_INSTALL_DIR"])
-    return Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "CinemaProductions"
+    return donde_esta()[0] or inst.carpeta_de_siempre()
+
+
+def discos() -> list[dict]:
+    """Los discos de esta computadora donde se puede instalar, para enseñarlos en la pantalla."""
+    import ctypes
+    k, out = ctypes.windll.kernel32, []
+    k.SetErrorMode(1)                             # un lector de tarjetas vacío no debe abrir «Inserte un disco»
+    hay = k.GetLogicalDrives()
+    for i in range(26):
+        raiz = "%s:\\" % chr(65 + i)
+        if not hay >> i & 1 or k.GetDriveTypeW(raiz) not in (2, 3):
+            continue
+        try:
+            uso = shutil.disk_usage(raiz)
+        except OSError:
+            continue
+        nombre = ctypes.create_unicode_buffer(261)
+        k.GetVolumeInformationW(raiz, nombre, 261, None, None, None, None, 0)
+        out.append({"letra": raiz[:2], "nombre": nombre.value, "freeMB": uso.free >> 20, "totalMB": uso.total >> 20})
+    return out
+
+
+RUTA_MAX = 100          # más larga, algún archivo de dentro pasaría de los 260 caracteres de Windows
+
+
+def destino_para(elegida: Path, actual: Path | None) -> tuple[Path | None, str, str]:
+    """(carpeta final, motivo si no sirve, aviso). Siempre una carpeta solo para la app: si la elegida tiene
+    otras cosas (o es un disco entero), se usa «Cinema Reservas» dentro. Así desinstalar no toca nada ajeno."""
+    import ctypes
+    if not elegida.is_absolute() or str(elegida).startswith("\\\\"):
+        return None, "En una carpeta de red no funciona bien.", ""
+    tipo = ctypes.windll.kernel32.GetDriveTypeW(elegida.anchor)      # 2 extraíble, 3 fijo, 4 red, 5 CD
+    if tipo not in (2, 3, 6):
+        return None, "En un disco de red no funciona bien." if tipo == 4 else "Ese disco no se puede usar.", ""
+    if actual and elegida != actual and elegida.is_relative_to(actual):
+        return None, "Esa carpeta está dentro de la que ya usas.", ""
+    try:
+        if inst.es_nuestra(elegida) or (elegida != Path(elegida.anchor) and elegida.is_dir() and not any(elegida.iterdir())):
+            p = elegida
+        else:
+            p = elegida / inst.NOMBRE
+            if p.exists() and not inst.es_nuestra(p) and any(p.iterdir()):
+                return None, "Ahí ya hay una carpeta «%s» con otras cosas." % inst.NOMBRE, ""
+    except OSError:
+        return None, "Windows no deja abrir esa carpeta.", ""
+    if len(str(p)) > RUTA_MAX:
+        return None, "Esa ruta es demasiado larga.", ""
+    if actual and p != actual and inst.es_nuestra(p) and (p / "app" / "cinema_data.json").exists():
+        return None, "Ahí ya hay otra Cinema Reservas con sus reservas.", ""
+    # ¿se puede escribir ahí sin ser administrador? Se prueba de verdad y no se deja rastro
+    base = p
+    while not base.exists():
+        base = base.parent
+    prueba = base / ("cr_prueba_%d" % os.getpid())
+    try:
+        prueba.mkdir()
+        (prueba / "a.txt").write_text("a", encoding="ascii")
+    except OSError:
+        return None, "Ahí Windows pide permisos de administrador.", ""
+    finally:
+        shutil.rmtree(prueba, ignore_errors=True)
+    nube = [os.environ.get(v) for v in ("OneDrive", "OneDriveConsumer", "OneDriveCommercial")]
+    if any(n and p.is_relative_to(n) for n in nube):
+        return p, "", "OneDrive puede bloquearla mientras sube archivos. Mejor fuera de OneDrive."
+    if tipo == 2:
+        return p, "", "Conecta siempre este disco antes de abrirla."
+    return p, "", ""
 
 
 def _version() -> str:
@@ -63,12 +159,21 @@ def _version() -> str:
         return "1.0.0"
 
 
-def _news() -> list[str]:
-    """Novedades de esta versión (las escribe build.ps1 desde NOVEDADES.md)."""
+def _news() -> list[dict]:
+    """Novedades de esta versión, {t: título, d: detalle} (las escribe build.ps1 desde NOVEDADES.md)."""
     try:
-        return json.loads(res_path("payload/novedades.json").read_text(encoding="utf-8"))[:4]
+        return json.loads(res_path("payload/novedades.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return []
+
+
+def _cuenta(t: Path) -> dict:
+    """Cuántas reservas y socios quedaron en su sitio: se enseñan al terminar."""
+    try:
+        d = json.loads((inst.carpeta_datos(t / "app") / "cinema_data.json").read_text(encoding="utf-8"))
+        return {"reservas": len(d.get("reservations") or []), "socios": len(d.get("socios") or [])}
+    except (OSError, ValueError, AttributeError):
+        return {}
 
 
 RELEASES_URL = "https://github.com/alejandropiedrasanta1-ui/cinema-reservas"
@@ -120,6 +225,38 @@ def desktop_shortcut_exists() -> bool:
     return (desktop_dir() / "Cinema Reservas.lnk").exists()
 
 
+def _claro(e: Exception) -> str:
+    """El fallo en palabras sencillas. El detalle técnico queda en el registro."""
+    n = getattr(e, "winerror", None)
+    if isinstance(e, zipfile.BadZipFile):
+        return "El instalador llegó dañado o incompleto. Descárgalo otra vez."
+    if n == 112 or getattr(e, "errno", None) == 28:
+        return "El disco se llenó mientras se instalaba. Libera espacio y vuelve a intentarlo."
+    if n in (225, 226):
+        return "Tu antivirus bloqueó un archivo de Cinema Reservas. Permítelo en el antivirus y vuelve a intentarlo."
+    if isinstance(e, PermissionError) or n in (5, 32, 33):
+        return ("Windows no dejó cambiar un archivo: otro programa o el antivirus lo está usando. "
+                "Cierra Cinema Reservas, espera un momento y vuelve a intentarlo.")
+    if isinstance(e, OSError):
+        return "Windows dio un error al copiar los archivos (%s)." % (e.strerror or e)
+    return str(e)
+
+
+def tamano_ventana() -> tuple[int, int]:
+    """Tamaño de la ventana sin pasarse de la pantalla: en portátiles pequeños o con la escala de
+    Windows al 125-150 % los botones quedaban debajo de la barra de tareas."""
+    try:
+        import ctypes
+        from ctypes import wintypes
+        r = wintypes.RECT()
+        ctypes.windll.user32.SystemParametersInfoW(0x30, 0, ctypes.byref(r), 0)      # zona sin la barra de tareas
+        escala = max(96, ctypes.windll.user32.GetDpiForSystem()) / 96
+        ancho = max(480, min(1080, int((r.right - r.left) / escala) - 16, int((int((r.bottom - r.top) / escala) - 16) * 1080 / 640)))
+        return ancho, round(ancho * 640 / 1080)             # la pantalla se dibuja a 1080 × 640 y se ajusta sin deformarse
+    except Exception:
+        return 1080, 640
+
+
 def close_splash() -> None:
     """Cierra la imagen que PyInstaller muestra al abrir el instalador (--splash)."""
     try:
@@ -153,6 +290,8 @@ class InstallJob:
         self.target = target
         self.step, self.progress, self.log, self.finished_ok = step, progress, log, finished_ok
         self.options = {"desktop": True, **(options or {})}
+        actual = donde_esta()[0]                         # si se eligió otra carpeta, lo de antes se muda
+        self.mudar = actual if actual and actual != target else None
         self._base = 0.0
 
     # progreso interno: cada paso ocupa un tramo
@@ -163,8 +302,10 @@ class InstallJob:
         t, pay, prep = self.target, res_path("payload"), self.target / "_nuevo"
         self.registro: list[str] = []
         antes = installed_version(t)
-        cambio, turno = inst.Cambio(t), inst.Turno(t)
-        if not turno.tomar():
+        vieja, estrena = self.mudar, not t.exists()
+        cambio, turno, turno_viejo = inst.Cambio(t), inst.Turno(t), inst.Turno(vieja or t)
+        if not turno.tomar() or (vieja and not turno_viejo.tomar()):
+            turno.soltar()
             self._log("Ya hay otra instalación en marcha.")
             self.finished_ok(False, "Cinema Reservas ya se está instalando en otra ventana.")
             return
@@ -176,7 +317,7 @@ class InstallJob:
             if cambio.recuperar():
                 self._log("Se recuperó una instalación anterior que quedó a medias.")
             shutil.rmtree(prep, ignore_errors=True)
-            need, free = space_needed_mb(), free_space_mb(t)
+            need, free = space_needed_mb() + (inst.tamano_datos(vieja) >> 20 if vieja else 0), free_space_mb(t)
             if free and free < need:
                 raise RuntimeError("No hay espacio suficiente en el disco: se necesitan %d MB y quedan "
                                    "%d MB libres. Libera espacio y vuelve a intentarlo." % (need, free))
@@ -200,7 +341,7 @@ class InstallJob:
             self._log("Probando la versión nueva antes de cambiar nada…")
             py = prep / "python" / "python.exe"
             if error := inst.probar(py, prep / "app"):
-                raise RuntimeError("La versión nueva no pasó la prueba:\n" + error)
+                raise RuntimeError("La versión nueva no pasó la prueba en este equipo.\n" + error)
             self.progress(68)
             self._log("Prueba correcta. Dejándola lista para abrir rápido…")
             # -s/-p: las rutas quedan como en su carpeta definitiva
@@ -212,6 +353,12 @@ class InstallJob:
             self.step(4)
             if not inst.cerrar_app(t, self._log):
                 raise RuntimeError("No se pudo cerrar Cinema Reservas. Ciérrala y vuelve a intentarlo.")
+            if vieja:
+                self._log("Moviendo tus datos desde %s…" % vieja)
+                if not inst.cerrar_app(vieja, self._log):
+                    raise RuntimeError("No se pudo cerrar Cinema Reservas. Ciérrala y vuelve a intentarlo.")
+                n = inst.mudar_datos(vieja, t, programa, lambda f: self.progress(80 + 6 * f))
+                self._log("%d archivos tuyos copiados y comprobados." % n)
             if copia := inst.copia_de_datos(t / "app"):
                 self._log("Copia de tus datos: " + copia)
             self._log("Cambiando a la versión %s…" % _version())
@@ -257,6 +404,9 @@ class InstallJob:
                     self._register(t)
                 except OSError as e:
                     self._log("Aviso: no se pudieron crear todos los accesos (%s)" % e)
+            if vieja:                                    # lo último: todo lo nuevo ya está en su sitio y comprobado
+                quedo = inst.vaciar(vieja)
+                self._log("Se quitó la carpeta anterior." if not quedo else "Aviso: en %s quedó sin borrar: %s" % (vieja, ", ".join(quedo)))
             self.progress(100)
             self._log("Listo.")
             turno.soltar()                               # antes de abrir la app recién instalada
@@ -266,9 +416,18 @@ class InstallJob:
             if antes:
                 inst.anotar_fallo(t / "app", str(e)[:400], self.registro)
             turno.soltar()
-            self.finished_ok(False, str(e))
+            if vieja and not antes:                      # la mudanza no terminó: la de antes sigue entera, no dejar una copia a medias
+                shutil.rmtree(prep, ignore_errors=True)
+                inst.vaciar(t)
+            self.finished_ok(False, _claro(e))
         finally:
+            turno_viejo.soltar()
             shutil.rmtree(prep, ignore_errors=True)
+            if estrena:
+                try:
+                    t.rmdir()                            # solo si quedó vacía: no se llegó a instalar nada
+                except OSError:
+                    pass
             self._guardar_registro()
 
     def _log(self, texto: str) -> None:
@@ -276,10 +435,11 @@ class InstallJob:
         self.log(texto)
 
     def _guardar_registro(self) -> None:
-        """Para soporte: %TEMP%\\CinemaReservas-instalador.log"""
+        """Para soporte: instalador.log en la carpeta de la app (o en los temporales, si no se instaló)."""
         try:
-            (Path(tempfile.gettempdir()) / "CinemaReservas-instalador.log").write_text(
-                "\n".join(self.registro), encoding="utf-8")
+            p = self.target / "instalador.log" if installed_version(self.target) \
+                else Path(tempfile.gettempdir()) / "CinemaReservas-instalador.log"
+            p.write_text("\n".join(self.registro), encoding="utf-8")
         except OSError:
             pass
 
@@ -313,18 +473,11 @@ class InstallJob:
             shutil.rmtree(grp, ignore_errors=True)
             gone.append("grupo del menu Inicio anterior")
         if gone:
-            self.log("Se limpio la instalacion anterior: " + ", ".join(gone))
+            self._log("Se limpió la instalación anterior: " + ", ".join(gone))
 
     def _shortcuts(self, t: Path):
         exe, ico = t / EXE_NAME, t / "icono.ico"
-        desk = Path(os.environ.get("USERPROFILE", "")) / "Desktop"
-        try:
-            import ctypes
-            buf = ctypes.create_unicode_buffer(260)
-            ctypes.windll.shell32.SHGetFolderPathW(0, 0x0000, 0, 0, buf)  # DESKTOPDIRECTORY
-            desk = Path(buf.value)
-        except Exception:
-            pass
+        desk = desktop_dir()
         start = Path(os.environ.get("APPDATA", "")) / "Microsoft/Windows/Start Menu/Programs/Cinema Reservas"
         start.mkdir(parents=True, exist_ok=True)
         links = [(start / "Cinema Reservas.lnk", "", "Abrir Cinema Reservas"),
@@ -341,7 +494,7 @@ class InstallJob:
                       % tuple(_q(v) for v in (p, exe, args, t, ico, desc)))
         r = _run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ";".join(ps)])
         if r.returncode != 0:
-            self.log("Aviso: no se pudieron crear todos los accesos (%s)" % r.stderr.strip()[:200])
+            self._log("Aviso: no se pudieron crear todos los accesos (%s)" % r.stderr.strip()[:200])
 
     def _register(self, t: Path):
         with winreg.CreateKey(winreg.HKEY_CURRENT_USER, UNINSTALL_KEY) as k:
@@ -353,7 +506,10 @@ class InstallJob:
             s("InstallLocation", str(t))
             s("DisplayIcon", str(t / "icono.ico"))
             s("UninstallString", '"%s" --uninstall' % (t / EXE_NAME))
-            s("QuietUninstallString", '"%s" --uninstall' % (t / EXE_NAME))
+            try:                        # no hay desinstalación silenciosa: no anunciarla
+                winreg.DeleteValue(k, "QuietUninstallString")
+            except OSError:
+                pass
             s("Comments", "Gestor de reservas de eventos")
             s("URLInfoAbout", RELEASES_URL)
             s("URLUpdateInfo", RELEASES_URL + "/releases/latest")
@@ -391,12 +547,52 @@ class SetupApi:
     def __init__(self):
         self._win = None
         self._busy = False
+        self._actual, self._aviso = donde_esta()
         self._target = install_dir()
 
+    def _carpeta(self) -> dict:
+        """Lo que cambia en la pantalla según la carpeta elegida."""
+        mueve = bool(self._actual and self._actual != self._target)
+        return {"path": str(self._target), "actual": str(self._actual or ""), "mueve": mueve, "aviso": self._aviso, "motivo": "",
+                "installed": installed_version(self._target) or installed_version(self._actual or self._target),
+                "needMB": space_needed_mb() + (inst.tamano_datos(self._actual) >> 20 if mueve else 0),
+                "freeMB": free_space_mb(self._target)}
+
+    def elegir_carpeta(self):
+        """Abre la ventana de Windows para elegir carpeta o disco."""
+        if self._busy:
+            return None
+        import webview
+        tipo = getattr(getattr(webview, "FileDialog", None), "FOLDER", None)
+        desde = self._target
+        while not desde.exists():
+            desde = desde.parent
+        r = self._win.w.create_file_dialog(webview.FOLDER_DIALOG if tipo is None else tipo, directory=str(desde))
+        if not r:
+            return None
+        return self.fijar_carpeta(r if isinstance(r, str) else r[0])
+
+    def elegir_disco(self, letra):
+        raiz = str(letra)[:2].upper() + "\\"
+        if self._busy:
+            return None
+        for p in (self._actual, inst.carpeta_de_siempre()):       # en su propio disco se queda donde siempre
+            if p and p.anchor.upper() == raiz:
+                self._target, self._aviso = p, ""
+                return self._carpeta()
+        return self.fijar_carpeta(raiz)
+
+    def fijar_carpeta(self, ruta):
+        if self._busy:
+            return None
+        p, motivo, aviso = destino_para(Path(str(ruta)), self._actual)
+        if motivo:
+            return {**self._carpeta(), "path": str(ruta), "motivo": motivo}
+        self._target, self._aviso = p, aviso
+        return self._carpeta()
+
     def init(self):
-        return {"view": "setup", "version": _version(), "path": str(self._target), "steps": STEPS,
-                "installed": installed_version(self._target),
-                "needMB": space_needed_mb(), "freeMB": free_space_mb(self._target),
+        return {"view": "setup", "version": _version(), "steps": STEPS, "discos": discos(), **self._carpeta(),
                 # --auto: lo abre la propia app al actualizarse; empieza sin pedir clic
                 "news": _news(),
                 "autoStart": "--auto" in sys.argv, "desktopExists": desktop_shortcut_exists()}
@@ -411,8 +607,10 @@ class SetupApi:
         def done(ok: bool, err: str):
             self._busy = False
             keep = bool(not ok and installed_version(self._target))     # la versión anterior sigue sana
+            if ok:
+                self._actual = self._target
             w.push(phase="done" if ok else "error", error=(err or "")[:400],
-                   autoOpen=bool(ok and opts.get("open")), keep=keep)
+                   autoOpen=bool(ok and opts.get("open")), keep=keep, cuenta=_cuenta(self._target) if ok else {})
             if ok and opts.get("open"):
                 threading.Timer(1.6, self.open_app).start()   # "Abrir al terminar"
 
@@ -430,9 +628,25 @@ class SetupApi:
         return True
 
     def open_app(self):
-        subprocess.Popen([str(self._target / EXE_NAME)], cwd=str(self._target), env=_app_env(),
-                         creationflags=NO_WINDOW | 0x00000008)
+        aqui = self._target if (self._target / EXE_NAME).exists() else self._actual or self._target      # una mudanza que falló: la de antes
+        try:
+            subprocess.Popen([str(aqui / EXE_NAME)], cwd=str(aqui), env=_app_env(),
+                             creationflags=NO_WINDOW | 0x00000008)
+        except OSError:          # el antivirus puede retener el .exe recién creado: decirlo en vez de esperar para siempre
+            self._win.push(phase="done", autoOpen=False, error="Windows no dejó abrir Cinema Reservas todavía. "
+                           "Espera un momento y vuelve a pulsar, o ábrela desde el menú Inicio.")
+            return
         self._win.close()
+
+    def ver_carpeta(self):
+        try:
+            os.startfile(self._target)
+        except OSError:
+            pass
+
+    def copy(self, text):
+        """Portapapeles con acentos (si la página no puede copiar por su cuenta)."""
+        subprocess.run(["clip"], input=str(text).encode("utf-16"), creationflags=NO_WINDOW)
 
     def minimize(self):
         self._win.minimize()
@@ -445,13 +659,19 @@ class SetupApi:
 def run_web() -> None:
     import webui
     api = SetupApi()
-    api._win = webui.Window(api, "setup", 920, 640, "Instalar Cinema Reservas")
+    # página propia del instalador (ui_setup): no la comparte con el lanzador
+    webui._page_url = lambda view: res_path("ui_setup/index.html").resolve().as_uri() + "#pw=1&view=" + view
+    api._win = webui.Window(api, "setup", *tamano_ventana(), "Instalar Cinema Reservas", fondo="#6b3bd1" if api._actual else "#ffffff")
     api._win.can_close = lambda: not api._busy
     api._win.w.events.shown += lambda *_: close_splash()    # la ventana ya se ve: quitar la imagen
     # carpeta propia: WebView2 no deja usar la de la app mientras esta sigue abierta
     carpeta = Path(tempfile.gettempdir()) / "CinemaReservasInstalador"
     webui.start(carpeta)
-    shutil.rmtree(carpeta, ignore_errors=True)
+    for _ in range(20):                                     # Edge tarda un momento en soltar sus archivos
+        shutil.rmtree(carpeta, ignore_errors=True)
+        if not carpeta.exists():
+            break
+        time.sleep(0.25)
 
 
 # ─────────────────────────────── UI ────────────────────────────────
@@ -555,9 +775,8 @@ class SetupWindow(Frameless):
         self.fill.setGeometry(0, 0, 0, 20)
         self.fill.setStyleSheet("background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 %s,stop:1 %s);"
                                 "border-radius:10px;" % (TEAL, "#4de3f2"))
-        self.info = self._lbl("Se instala en tu usuario (AppData\\Local\\CinemaProductions) con Python y todas las "
-                              "librerias incluidas. No pide permisos de administrador y tus datos se "
-                              "conservan al actualizar.", 11, QFont.Weight.Normal, "#a9b9be", (rx, 410, rw, 74), wrap=True)
+        self.info = self._lbl("Todo incluido: no necesita internet ni permisos de administrador. "
+                              "Al actualizar, tus datos se conservan.", 11, QFont.Weight.Normal, "#a9b9be", (rx, 410, rw, 74), wrap=True)
         self.info.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
         self.btn = GradientButton("INSTALAR", TEAL, BRONZE, self, 74)
         self.btn.setGeometry(rx, 494, rw, 74)
@@ -568,6 +787,11 @@ class SetupWindow(Frameless):
         self.det_btn.setStyleSheet("QPushButton{background:transparent;color:#8fa4ab;border:none;text-align:left;"
                                    "font-size:13px;}QPushButton:hover{color:#fff;}")
         self.det_btn.clicked.connect(self._toggle_details)
+        self.dir_btn = QPushButton("Cambiar carpeta", self)
+        self.dir_btn.setGeometry(rx + 150, 580, 160, 28)
+        self.dir_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.dir_btn.setStyleSheet(self.det_btn.styleSheet())
+        self.dir_btn.clicked.connect(self._elegir_carpeta)
         self.details = QPlainTextEdit(self)
         self.details.setReadOnly(True)
         self.details.setGeometry(rx, 296, rw, 270)
@@ -583,6 +807,18 @@ class SetupWindow(Frameless):
         self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, on)
         self.show()
         self._pinbtn.set_pinned(on)
+
+    def _elegir_carpeta(self):
+        from PySide6.QtWidgets import QFileDialog
+        if self.worker is not None or self.done:
+            return
+        r = QFileDialog.getExistingDirectory(self, "¿Dónde quieres instalar Cinema Reservas?", self.target.anchor)
+        if not r:
+            return
+        p, motivo, aviso = destino_para(Path(r), donde_esta()[0])
+        if p:
+            self.target = p
+        self.info.setText(motivo or "Se instala en %s. %s" % (self.target, aviso))
 
     def _toggle_details(self):
         vis = not self.details.isVisible()
@@ -617,9 +853,10 @@ class SetupWindow(Frameless):
             return
         if self.worker is not None:
             return
+        self.dir_btn.hide()
         self.btn.setEnabled(False)
         self.btn.setText("INSTALANDO...")
-        self.title.setText("Preparando la instalacion...")
+        self.title.setText("Preparando la instalación…")
         self.worker = Installer(self.target)
         self.worker.step.connect(self._on_step)
         self.worker.progress.connect(lambda v: setattr(self, "pct", v))
@@ -629,7 +866,7 @@ class SetupWindow(Frameless):
 
     def _on_step(self, i: int):
         self.cur_step = i
-        self.title.setText(STEPS[i].split(" (")[0] + "...")
+        self.title.setText(STEPS[i] + "…")
         self._paint_steps()
 
     def _on_done(self, ok: bool, err: str):
@@ -638,17 +875,16 @@ class SetupWindow(Frameless):
             self.done = True
             self.pct = 100
             self._paint_steps()
-            self.title.setText("¡Instalacion completa!")
-            self.info.setText("Cinema Reservas ya esta en tu escritorio y en el menu Inicio. "
-                              "Al abrirlo por primera vez te pedira activar tu licencia "
-                              "(la clave llega por correo al comprar en cinemaproductions.shop).")
+            self.title.setText("Cinema Reservas está lista")
+            self.info.setText("La tienes en el escritorio y en el menú Inicio. Tienes 3 días de prueba "
+                              "gratis. Si ya compraste, escribe tu clave en Ajustes › Licencia.")
             self.btn.setText("ABRIR CINEMA RESERVAS")
             self.btn.setEnabled(True)
             if "--auto" in sys.argv:              # actualizacion automatica: reabrir la app
                 QTimer.singleShot(1500, self._on_button)
         else:
             self.title.setText("No se pudo instalar")
-            self.info.setText("%s\n\nRevisa «Ver detalles» y vuelve a intentarlo." % err[:300])
+            self.info.setText(err.split("\n")[0][:170])       # caben 3-4 líneas; el resto está en «Ver detalles»
             self.info.setStyleSheet("color:#ff8f8f;background:transparent;")
             self.btn.setText("REINTENTAR")
             self.btn.setEnabled(True)

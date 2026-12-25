@@ -1,3 +1,4 @@
+import Ayuda from "@/components/motion/Ayuda";
 import React, { useEffect, useState, useCallback } from "react";
 import { motion } from "framer-motion";
 import {
@@ -97,7 +98,7 @@ export default function IncidentsPanel() {
             <Github size={16} className="text-slate-600" />
             <div>
               <p className="text-sm font-bold text-slate-700">Reportar errores a GitHub automáticamente</p>
-              <p className="text-xs text-slate-500">Crea una incidencia en tu repo para poder repararlo.</p>
+              <Ayuda>Crea una incidencia en tu repo para poder repararlo.</Ayuda>
             </div>
           </div>
           <button onClick={toggleAuto} data-testid="incidents-toggle-autoreport"
@@ -110,7 +111,7 @@ export default function IncidentsPanel() {
         {items.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-8 text-slate-400" data-testid="incidents-empty">
             <Inbox size={32} className="mb-2 opacity-60" />
-            <p className="text-sm">Sin incidencias. Todo funciona correctamente.</p>
+            <p className="text-sm">Todo bien</p>
           </div>
         ) : (
           <div className="space-y-2" data-testid="incidents-list">

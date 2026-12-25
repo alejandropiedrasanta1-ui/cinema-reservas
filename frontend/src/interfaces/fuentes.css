@@ -1,0 +1,39 @@
+/* Letras de las interfaces (libres, licencia SIL OFL). Van con la app: se ven igual sin internet y solo
+   se cargan las de la interfaz que esté puesta. */
+@font-face { font-family: "Anybody Variable"; font-weight: 100 900; font-stretch: 50% 150%; font-display: block; src: url("./fuentes/anybody-latin-wdth-normal.woff2") format("woff2"); }
+@font-face { font-family: "Saira Variable"; font-weight: 100 900; font-stretch: 50% 125%; font-display: block; src: url("./fuentes/saira-latin-wdth-normal.woff2") format("woff2"); }
+@font-face { font-family: "Literata Variable"; font-weight: 200 900; font-display: block; src: url("./fuentes/literata-latin-opsz-normal.woff2") format("woff2"); }
+@font-face { font-family: "Onest Variable"; font-weight: 100 900; font-display: block; src: url("./fuentes/onest-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Barlow Semi Condensed"; font-weight: 400; font-display: block; src: url("./fuentes/barlow-semi-condensed-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Barlow Semi Condensed"; font-weight: 500; font-display: block; src: url("./fuentes/barlow-semi-condensed-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Barlow Semi Condensed"; font-weight: 600; font-display: block; src: url("./fuentes/barlow-semi-condensed-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Barlow Semi Condensed"; font-weight: 700; font-display: block; src: url("./fuentes/barlow-semi-condensed-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "M PLUS Rounded 1c"; font-weight: 500; font-display: block; src: url("./fuentes/m-plus-rounded-1c-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "M PLUS Rounded 1c"; font-weight: 700; font-display: block; src: url("./fuentes/m-plus-rounded-1c-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "M PLUS Rounded 1c"; font-weight: 800; font-display: block; src: url("./fuentes/m-plus-rounded-1c-latin-800-normal.woff2") format("woff2"); }
+@font-face { font-family: "M PLUS Rounded 1c"; font-weight: 900; font-display: block; src: url("./fuentes/m-plus-rounded-1c-latin-900-normal.woff2") format("woff2"); }
+
+/* Marco: la interfaz ocupa toda la ventana; si hay un aviso de datos arriba, le deja su sitio */
+/* El tamaño del texto (Apariencia) agranda o achica toda la app con zoom: se descuenta para llenar justo la ventana */
+html[data-fs="compact"] { --if-zoom: .88; } html[data-fs="large"] { --if-zoom: 1.1; }
+#root:has(.if-main) { max-width: calc(100vw / var(--if-zoom, 1)); }
+.if-main { height: calc(100dvh / var(--if-zoom, 1)); display: flex; flex-direction: column; position: relative; z-index: 10; }
+.App:has(.if-main), [data-interfaz]:has(> .if-main) { min-height: 0; }      /* si no, con texto grande la página se puede desplazar un poco */
+.if-raiz { flex: 1; min-height: 0; position: relative; overflow: hidden; }
+.if-raiz :focus-visible, .if-barra :focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
+.if-barra { position: sticky; top: 0; z-index: 40; display: flex; align-items: center; gap: 4px; padding: 10px 22px; background: var(--b-fondo); color: var(--b-tinta); border-bottom: 1px solid var(--b-linea); font-family: var(--b-letra); font-size: 16px; font-weight: 600; }
+.if-barra nav { display: flex; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.if-barra a { padding: 8px 14px; border-radius: var(--b-radio); color: var(--b-suave); white-space: nowrap; }
+.if-barra a:hover { color: var(--b-tinta); }
+.if-barra a[aria-current="page"] { background: var(--b-activo); color: var(--b-activo-tinta); }
+.if-barra .if-raya { width: 1px; align-self: stretch; margin: 6px 10px; background: var(--b-linea); }
+
+/* Logo o nombre, y menú «Más» (se colocan en la cabecera de cada interfaz) */
+.if-marca { display: inline-flex; align-items: center; margin-right: 14px; white-space: nowrap; font-weight: 700; }
+.if-marca img { height: 34px; width: auto; max-width: 130px; object-fit: contain; }
+.if-mas { position: relative; display: inline-flex; }
+.if-mas-caja { position: absolute; right: 0; top: calc(100% + 8px); z-index: 60; min-width: 230px; padding: 8px; border-radius: var(--mas-radio, 10px); background: var(--mas-fondo, #fff); color: var(--mas-tinta, #111); box-shadow: 0 18px 50px -12px rgb(0 0 0 / .45); font-size: 16px; font-weight: 600; }
+.if-mas-caja a { display: flex; align-items: center; gap: 11px; padding: 10px 12px; border-radius: calc(var(--mas-radio, 10px) * .7); color: inherit; white-space: nowrap; }
+.if-mas-caja a:hover, .if-mas-caja a:focus-visible { background: var(--mas-toque, rgb(0 0 0 / .08)); }
+.if-roto { height: 100%; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 30px; text-align: center; background: #fff; color: #111; font-size: 17px; }
+.if-roto button { padding: 12px 20px; border-radius: 10px; background: #111; color: #fff; font-weight: 700; }

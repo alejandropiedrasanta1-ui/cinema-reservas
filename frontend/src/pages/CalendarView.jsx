@@ -1,7 +1,7 @@
-import { useEffect, useState, useCallback, useMemo, memo } from "react";
+import { useEffect, useState, useCallback, useMemo, useRef, memo } from "react";
 import { createPortal } from "react-dom";
-import { useNavigate } from "react-router-dom";
-import { getCalendarEvents } from "@/lib/api";
+import { useNavigate, useNavigationType, useSearchParams } from "react-router-dom";
+import { getCalendarEvents, peekApi } from "@/lib/api";
 import {
   ChevronLeft, ChevronRight, Plus, Search, CalendarDays, CalendarCheck,
   LayoutGrid, List, MapPin, Wallet, Sparkles, CalendarClock, ArrowRight,
@@ -9,10 +9,11 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useSettings } from "@/context/SettingsContext";
-import ReservationForm from "@/components/ReservationForm";
+import ReservationForm from "@/components/ReservationFormLazy";
 import Reservations from "@/pages/Reservations";
 import { getEventConfig, getEventTypeName } from "@/lib/eventConfig";
 import PageHeader from "@/components/PageHeader";
+import DayPanel from "@/components/DayPanel";
 
 const YEAR_RANGE = 10;
 // Nombre, color e icono salen de Ajustes › Tipos de evento (antes: lista fija de fábrica)
@@ -46,7 +47,7 @@ function CountUp({ value }) {
   return <>{typeof value === "number" ? n : value}</>;
 }
 
-const MonthGrid = memo(function MonthGrid({ year, month, eventsByDate, nextEventId, daysToNext, es, onChipEnter, onChipLeave, onNewEvent, onOpenEvent }) {
+const MonthGrid = memo(function MonthGrid({ year, month, eventsByDate, nextEventId, daysToNext, es, onChipEnter, onChipLeave, onDay, onOpenEvent }) {
   const firstDay = new Date(year, month, 1).getDay();
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const cells = [...Array(firstDay).fill(null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)];
@@ -85,14 +86,14 @@ const MonthGrid = memo(function MonthGrid({ year, month, eventsByDate, nextEvent
               !day ? "bg-transparent border-transparent" :
               past ? "bg-slate-50/40 border-white/30" :
               hasEvents ? "border-white/60" :
-              "bg-white/25 border-white/40 hover:bg-white/55 hover:border-white/80 hover:shadow-md"
+              "cal-free border-white/40 hover:border-white/80 hover:shadow-md"
             } ${day ? "cursor-pointer" : ""}`}
-            style={{ animationDelay: `${Math.min(i, 41) * 12}ms`, ...(left ? { "--cw": "#8b5cf6", "--cw-delay": `${(daysToNext - left) * 0.18}s` } : {}), ...(hasEvents && !past ? {
-              background: `linear-gradient(135deg, ${primaryColor.fg}14, ${primaryColor.fg}05 60%, rgba(255,255,255,0.4))`,
+            style={{ animationDelay: `${Math.min(i, 41) * 5}ms`, ...(left ? { "--cw": "#8b5cf6", "--cw-delay": `${(daysToNext - left) * 0.18}s` } : {}), ...(hasEvents && !past ? {
+              background: `linear-gradient(135deg, ${primaryColor.fg}14, ${primaryColor.fg}05 60%, rgb(var(--panel) / 0.4))`,
             } : hasEvents && past ? {
               background: `linear-gradient(135deg, ${primaryColor.fg}0a, rgba(248,250,252,0.4))`,
             } : {}) }}
-            onClick={() => { if (day && dayEvents.length === 0) onNewEvent(); }}
+            onClick={() => { if (day) onDay(`${year}-${pad2(month + 1)}-${pad2(day)}`, dayEvents.length > 0); }}
             data-testid={day ? `calendar-day-${day}` : undefined}
           >
             {/* Borde de color si tiene eventos (quieto; antes latía sin parar en cada celda) */}
@@ -217,13 +218,25 @@ const MonthGrid = memo(function MonthGrid({ year, month, eventsByDate, nextEvent
   );
 });
 
+// Mes que se estaba mirando: al volver de una reserva se sigue en él (antes regresaba al mes actual)
+let lastMonth = null;
+
 export default function CalendarView() {
-  const [events, setEvents] = useState([]);
-  const [currentDate, setCurrentDate] = useState(new Date());
-  const [showForm, setShowForm] = useState(false);
+  const wentBack = useNavigationType() === "POP";
+  const [events, setEvents] = useState(() => peekApi("/calendar") ?? []);
+  const [currentDate, setCurrentDate] = useState(() => (wentBack && lastMonth) || new Date());
+  useEffect(() => { lastMonth = currentDate; }, [currentDate]);
+  const [formDate, setFormDate] = useState(null);    // null = cerrado · "" = sin fecha · "AAAA-MM-DD"
+  const [dayOpen, setDayOpen] = useState("");         // día cuyos eventos se están viendo
   const [direction, setDirection] = useState(1);
   const [showSearch, setShowSearch] = useState(false);
-  const [viewMode, setViewMode] = useState("month"); // month | agenda
+  // month | list. Va en la dirección: al abrir una reserva y volver se conserva la lista
+  const [params, setParams] = useSearchParams();
+  const viewMode = params.get("vista") === "lista" ? "list" : "month";
+  const setViewMode = (next) => {
+    const v = typeof next === "function" ? next(viewMode) : next;
+    setParams(v === "list" ? { vista: "lista" } : {}, { replace: true });
+  };
   const [hover, setHover] = useState(null); // { ev, rect }
   const navigate = useNavigate();
   const { tr, language, formatCurrency, formatMoney } = useSettings();
@@ -242,6 +255,7 @@ export default function CalendarView() {
       const arr = m.get(e.event_date);
       if (arr) arr.push(e); else m.set(e.event_date, [e]);
     }
+    for (const arr of m.values()) arr.sort((a, b) => (a.event_time || "99").localeCompare(b.event_time || "99"));
     return m;
   }, [events]);
 
@@ -267,9 +281,13 @@ export default function CalendarView() {
 
   const fmtDate = (d) => { if (!d) return "-"; const [y,m,dd] = d.split("-"); return `${dd}/${m}/${y}`; };
 
-  // Auto-jump to next event month on first load if none picked yet
+  // Al abrir, si el próximo evento es hoy o mañana se muestra su mes. Solo una vez: antes se repetía
+  // en cada cambio y, con un evento cerca, no dejaba pasar a otro mes.
+  const jumped = useRef(!!(wentBack && lastMonth));
   useEffect(() => {
-    if (nextEvent && daysToNext !== null && daysToNext <= 1) {
+    if (jumped.current || !nextEvent) return;
+    jumped.current = true;
+    if (daysToNext !== null && daysToNext <= 1) {
       const [ny, nm] = nextEvent.event_date.split("-").map(Number);
       // Only auto-focus if we're not already in that month
       if (ny !== year || nm - 1 !== month) {
@@ -284,7 +302,14 @@ export default function CalendarView() {
     setHover({ ev, rect: { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom, width: rect.width, height: rect.height } });
   }, []);
   const onChipLeave = useCallback(() => setHover(null), []);
-  const openNewEvent = useCallback(() => setShowForm(true), []);
+  // Día vacío: reserva nueva con esa fecha. Día con eventos: se ven todos (y se puede añadir otro)
+  const openDay = useCallback((date, hasEvents) => { setHover(null); if (hasEvents) setDayOpen(date); else setFormDate(date); }, []);
+  // «Nueva reserva» desde el menú lateral
+  useEffect(() => {
+    if (params.get("nueva") !== "1") return;
+    setFormDate("");
+    setParams((p) => { p.delete("nueva"); return p; }, { replace: true });
+  }, [params, setParams]);
   const openEvent = useCallback((id) => navigate(`/reservaciones/${id}`), [navigate]);
 
   return (
@@ -293,7 +318,9 @@ export default function CalendarView() {
       <PageHeader
         icon={viewMode === "list" ? CalendarCheck : CalendarDays}
         title={viewMode === "list" ? tr.nav.reservations : tr.nav.calendar}
-        subtitle={`${tr.months[month]} ${year} · ${monthEvents.length} ${es ? (monthEvents.length === 1 ? "evento" : "eventos") : (monthEvents.length === 1 ? "event" : "events")}`}
+        subtitle={viewMode === "list"
+          ? `${events.length} ${es ? (events.length === 1 ? "reserva en total" : "reservas en total") : (events.length === 1 ? "reservation" : "reservations")}`
+          : `${tr.months[month]} ${year} · ${monthEvents.length} ${es ? (monthEvents.length === 1 ? "evento" : "eventos") : (monthEvents.length === 1 ? "event" : "events")}`}
         gradient="linear-gradient(135deg,#f97316,#ec4899,#8b5cf6)"
         right={(
           <>
@@ -310,7 +337,7 @@ export default function CalendarView() {
               className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-full text-xs font-bold transition-all ${viewMode === "list" ? "btn-primary text-white shadow-sm" : "glass text-slate-600 hover:bg-white/50"}`}>
               <Search size={14} /> {es ? "Buscar" : "Search"}
             </motion.button>
-            <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }} onClick={() => setShowForm(true)} data-testid="new-event-btn"
+            <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }} onClick={() => setFormDate("")} data-testid="new-event-btn"
               className="flex items-center gap-2 px-5 py-2.5 rounded-full btn-primary text-white text-sm font-bold">
               <Plus size={16} /> {tr.common.newReservation}
             </motion.button>
@@ -390,7 +417,7 @@ export default function CalendarView() {
             <div
               className="absolute inset-0"
               style={{
-                background: `linear-gradient(120deg, ${c.fg}18 0%, ${c.fg}08 45%, rgba(255,255,255,0.6) 100%)`,
+                background: `linear-gradient(120deg, ${c.fg}18 0%, ${c.fg}08 45%, rgb(var(--panel) / 0.6) 100%)`,
               }}
             />
             {/* Ondas (quietas, a su opacidad media) */}
@@ -544,7 +571,7 @@ export default function CalendarView() {
             </p>
           </div>
           <motion.button whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.96 }}
-            onClick={() => setShowForm(true)}
+            onClick={() => setFormDate("")}
             className="flex items-center gap-1.5 px-4 py-2.5 rounded-full btn-primary text-white text-xs font-black">
             <Plus size={14} /> {tr.common.newReservation}
           </motion.button>
@@ -605,7 +632,7 @@ export default function CalendarView() {
           {/* Day cells: cuadrícula memorizada, cambio de mes instantáneo (fundido de 150 ms) */}
           <MonthGrid year={year} month={month} eventsByDate={eventsByDate}
             nextEventId={nextEvent ? nextEvent.id : null} daysToNext={daysToNext} es={es}
-            onChipEnter={onChipEnter} onChipLeave={onChipLeave} onNewEvent={openNewEvent} onOpenEvent={openEvent} />
+            onChipEnter={onChipEnter} onChipLeave={onChipLeave} onDay={openDay} onOpenEvent={openEvent} />
         </motion.div>
       )}
 
@@ -677,7 +704,11 @@ export default function CalendarView() {
       document.body
       )}
 
-      {showForm && <ReservationForm onClose={() => setShowForm(false)} onSaved={() => { setShowForm(false); reload(); }} />}
+      {dayOpen && (
+        <DayPanel date={dayOpen} events={eventsByDate.get(dayOpen) || NO_EVENTS} es={es} formatMoney={formatMoney}
+          onOpen={openEvent} onNew={() => { setFormDate(dayOpen); setDayOpen(""); }} onClose={() => setDayOpen("")} />
+      )}
+      {formDate !== null && <ReservationForm initialDate={formDate} onClose={() => setFormDate(null)} onSaved={() => { setFormDate(null); reload(); }} />}
     </div>
   );
 }

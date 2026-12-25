@@ -27,6 +27,33 @@ HOME = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) el
 _prespawned = {"proc": None}
 
 
+def _temporales() -> None:
+    """Los archivos temporales de la app (y de su ventana y su servidor) también quedan en su carpeta."""
+    if not getattr(sys, "frozen", False) or "--uninstall" in sys.argv:
+        return
+    t = HOME / "temp"
+    try:
+        t.mkdir(exist_ok=True)
+    except OSError:
+        return
+    antes = Path(os.environ.get("TEMP") or t)
+    os.environ["TEMP"] = os.environ["TMP"] = str(t)
+
+    def limpiar() -> None:                            # restos de un cierre brusco, y lo que antes de la 1.21.9 se dejaba fuera
+        import shutil
+        fuera = [antes / n for n in ("CinemaReservasUpdate", "CinemaReservasInstalador", "CinemaReservas-instalador.log")]
+        for p, edad in [*((p, 2 * 86400) for p in t.iterdir()), *((p, 3600) for p in fuera if antes != t)]:
+            try:
+                if time.time() - p.stat().st_mtime > edad:
+                    shutil.rmtree(p, ignore_errors=True) if p.is_dir() else p.unlink()
+            except OSError:
+                pass
+    threading.Thread(target=limpiar, daemon=True).start()
+
+
+_temporales()
+
+
 def _server_script(app_dir: Path):
     """app.pyc (compilado, versiones nuevas) o app.py (instalaciones anteriores)."""
     for name in ("app.pyc", "app.py"):
@@ -212,7 +239,13 @@ def do_uninstall(wipe: bool) -> bool:
              Path(os.environ.get("USERPROFILE", "")) / "Desktop" / "Cinema Reservas.lnk",
              start, HOME / "python", HOME / Path(sys.executable).name, HOME / "_lanzador",
              HOME / "icono.ico", HOME / "version.txt"]
-    paths += [HOME] if wipe else [HOME / "app" / "build", HOME / "ventana.json"]
+    paths += [HOME / n for n in ("temp", "_descargas", "_nuevo", "_anterior", "instalador.log")]
+    if not wipe:
+        paths += [HOME / "app" / "build", HOME / "ventana.json"]
+    elif HOME == inst.carpeta_de_siempre().resolve():
+        paths += [HOME]
+    else:                         # carpeta elegida por el cliente: solo lo nuestro, nunca lo que él guarde ahí
+        paths += [HOME / n for n in inst.PROPIOS]
     q = ps_quote
     me, parent, exe = os.getpid(), os.getppid(), str(Path(sys.executable).resolve())
     home = str(HOME) + "\\"
@@ -235,7 +268,8 @@ def do_uninstall(wipe: bool) -> bool:
           "ForEach-Object { Stop-Process -Id $_.ProcessId -Force -EA 0 };"
           "Start-Sleep -Milliseconds 800;$paths=@(%s);"
           "for($i=0;$i -lt 10;$i++){ $left=@($paths | ? { Test-Path -LiteralPath $_ }); if(-not $left){break};"
-          " $left | ForEach-Object { Remove-Item -LiteralPath $_ -Recurse -Force -EA 0 }; Start-Sleep 1 }"
+          " $left | ForEach-Object { Remove-Item -LiteralPath $_ -Recurse -Force -EA 0 }; Start-Sleep 1 };"
+          "if((Test-Path -LiteralPath $h) -and -not (Get-ChildItem -LiteralPath $h -Force)){Remove-Item -LiteralPath $h -Force -EA 0}"
           % (me, parent, q(exe), parent, q(home), ",".join(q(p) for p in paths)))
     cmd = ["powershell", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", ps]
     # consola oculta (PowerShell no arranca con DETACHED_PROCESS) en su propio grupo
@@ -376,7 +410,7 @@ def main() -> int:
         try:
             if arg == "--uninstall":
                 return run_web("uninstall")
-            return run_web("splash" if st.valid else "license", st.reason if st.key else "")
+            return run_web("splash" if st.valid else "license", lic.screen_reason(st))
         except Exception:
             import traceback
             traceback.print_exc()          # sin WebView2 / error: interfaz Qt de respaldo

@@ -1,6 +1,6 @@
 // Herramientas de imagen en el navegador (sin servidor):
 //  - shrinkImage: achica una foto antes de subirla (menos espacio en la base y en la nube).
-//  - removeBackground: quita el fondo (modelo de IA que corre en el propio navegador).
+//  - removeBackground: quita el fondo (IA en este equipo, ver quitarFondo.worker.js).
 
 const loadImg = (src) => new Promise((ok, fail) => {
   const im = new Image();
@@ -10,7 +10,7 @@ const loadImg = (src) => new Promise((ok, fail) => {
 });
 
 /** Devuelve un File más liviano (máx. `max` px de lado). PNG si se pide conservar transparencia. */
-export async function shrinkImage(file, { max = 640, keepAlpha = false, quality = 0.86 } = {}) {
+export async function shrinkImage(file, { max = 640, keepAlpha = false, quality = 0.86, alphaType = "image/png" } = {}) {
   if (!file || !file.type?.startsWith("image/")) throw new Error("Elige una imagen (JPG, PNG o WEBP).");
   if (file.type === "image/gif") return file;
   const url = URL.createObjectURL(file);
@@ -23,11 +23,11 @@ export async function shrinkImage(file, { max = 640, keepAlpha = false, quality 
     const ctx = c.getContext("2d");
     if (!keepAlpha) { ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, w, h); }
     ctx.drawImage(im, 0, 0, w, h);
-    const type = keepAlpha ? "image/png" : "image/jpeg";
+    const type = keepAlpha ? alphaType : "image/jpeg";
     const blob = await new Promise((ok) => c.toBlob(ok, type, quality));
     if (!blob) return file;
-    const name = (file.name || "imagen").replace(/\.\w+$/, "") + (keepAlpha ? ".png" : ".jpg");
-    return new File([blob], name, { type });
+    const name = (file.name || "imagen").replace(/\.\w+$/, "") + (blob.type === "image/webp" ? ".webp" : keepAlpha ? ".png" : ".jpg");
+    return new File([blob], name, { type: blob.type || type });   // sin WebP (Mac) el navegador entrega PNG
   } finally {
     URL.revokeObjectURL(url);
   }
@@ -64,17 +64,61 @@ export async function trimTransparent(file, pad = 8) {
   }
 }
 
-/**
- * Quita el fondo de una imagen con IA en el navegador (gratis, sin enviar la foto a ningún
- * servidor). La primera vez descarga el modelo (~40 MB) y luego queda en caché.
- * onProgress(0..100) opcional.
- */
-export async function removeBackground(file, onProgress) {
-  const mod = await import(/* @vite-ignore */ "https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm");
-  const fn = mod.removeBackground || mod.default;
-  const blob = await fn(file, {
-    output: { format: "image/png" },
-    progress: (key, cur, total) => { if (onProgress && total) onProgress(Math.round((cur / total) * 100)); },
+// Proceso de la IA: se reutiliza entre fotos y se cierra solo al rato (el modelo ocupa
+// cientos de MB de memoria).
+const REPOSO_IA_MS = 90_000;
+let ia = null, iaSoloCpu = false, iaCierre = 0, iaId = 0, iaTurno = Promise.resolve();
+
+function cerrarIA() {
+  clearTimeout(iaCierre);
+  ia?.terminate();
+  ia = null;
+}
+
+function pedirIA(imagen, onProgress) {
+  clearTimeout(iaCierre);
+  ia ||= new Worker(new URL("./quitarFondo.worker.js", import.meta.url), { type: "module" });
+  const proceso = ia, id = ++iaId;
+  return new Promise((ok, fail) => {
+    proceso.onmessage = ({ data }) => {
+      if (data.id !== id) return;
+      if (data.progreso != null) onProgress?.(data.progreso);
+      else if (data.resultado) ok(data.resultado);
+      else fail(Object.assign(new Error(data.error), { fallaGpu: data.fallaGpu }));
+    };
+    proceso.onerror = (e) => fail(new Error(e.message || "No se pudo abrir la IA."));
+    proceso.postMessage({ id, imagen, soloCpu: iaSoloCpu });
   });
-  return new File([blob], (file.name || "imagen").replace(/\.\w+$/, "") + "-sin-fondo.png", { type: "image/png" });
+}
+
+/**
+ * Quita el fondo de una imagen con IA en este equipo (gratis, sin enviar la foto a ningún
+ * servidor). Usa la tarjeta gráfica si se puede y, si falla, el procesador. La primera vez
+ * descarga el modelo (~100 MB) y luego queda en caché. onProgress(0..100): avance de la descarga.
+ */
+export function removeBackground(file, onProgress) {
+  // un GIF perdería la animación y un SVG ya viene recortado: se usan tal cual
+  if (/gif|svg/i.test(file.type)) return Promise.reject(new Error("Este tipo de imagen se usa tal cual."));
+  const trabajo = async () => {
+    try {
+      // 1600 px bastan (la IA mira la foto a 1024): una de 12 MP tardaba y ocupaba mucho más
+      const imagen = await shrinkImage(file, { max: 1600, keepAlpha: file.type !== "image/jpeg", quality: 0.92 });
+      let blob;
+      try {
+        blob = await pedirIA(imagen, onProgress);
+      } catch (e) {
+        cerrarIA();
+        if (!e.fallaGpu) throw e;
+        iaSoloCpu = true;                 // esta gráfica no puede: el resto de la sesión, con el procesador
+        blob = await pedirIA(imagen, onProgress);
+      }
+      return new File([blob], (file.name || "imagen").replace(/\.\w+$/, "") + "-sin-fondo.png", { type: "image/png" });
+    } finally {
+      clearTimeout(iaCierre);
+      iaCierre = setTimeout(cerrarIA, REPOSO_IA_MS);
+    }
+  };
+  const turno = iaTurno.then(trabajo);    // de una en una
+  iaTurno = turno.catch(() => {});
+  return turno;
 }

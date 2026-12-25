@@ -155,7 +155,7 @@ function StreakCard({ streak, formatCurrency }) {
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.2, ease: "easeOut", delay: 0.1 }}
             className="hidden sm:flex shrink-0 w-14 h-14 rounded-2xl items-center justify-center shadow-lg"
-            style={{ background: `linear-gradient(135deg, ${badge.glow.replace("0.55","0.9").replace("0.6","0.9")}, rgba(255,255,255,0.4))` }}
+            style={{ background: `linear-gradient(135deg, ${badge.glow.replace("0.55","0.9").replace("0.6","0.9")}, rgb(var(--panel) / 0.4))` }}
           >
             <Award size={26} className="text-white" fill="rgba(255,255,255,0.3)" strokeWidth={2.2} />
           </motion.div>
@@ -478,7 +478,7 @@ function MonthCard({ month, data, type, index, formatCurrency, onSave, celebrate
               <button onClick={() => setEditing(true)} data-testid={`meta-edit-${month}`}
                       className="group inline-flex items-center gap-1 text-sm font-black text-slate-700 hover:text-indigo-600 transition-colors"
                       style={{ fontFamily: "Cabinet Grotesk, sans-serif" }}>
-                {data.goal > 0 ? formatCurrency(data.goal) : "— establecer —"}
+                {data.goal > 0 ? formatCurrency(data.goal) : "Poner meta"}
                 <Edit3 size={9} className="opacity-40 group-hover:opacity-100 transition-opacity" />
               </button>
             )}
@@ -632,7 +632,7 @@ function GoalDreamImage({ year, type }) {
     setIdx(images.length - 1);
     setWorking(null);
     toast({ title: removed ? "Imagen lista, sin fondo" : "Imagen agregada",
-            description: removed ? undefined : "No se pudo quitar el fondo (¿sin internet?). Se usó tal cual." });
+            description: removed || SIN_RECORTE.test(file.type) ? undefined : "No se pudo quitar el fondo (¿sin internet?). Se usó tal cual." });
   };
 
   return (
@@ -701,7 +701,7 @@ function GoalDreamImage({ year, type }) {
                 <ImagePlus size={32} strokeWidth={1.5} />
               </div>
               <p className="text-[10px] font-bold uppercase tracking-widest mt-2">Imagen de tu meta</p>
-              <p className="text-[10px] mt-1 text-center px-3">Arrastra una foto aquí: el fondo se quita solo</p>
+              <p className="text-[10px] mt-1 text-center px-3">Arrastra una foto</p>
             </motion.div>
           )}
         </AnimatePresence>
@@ -710,8 +710,8 @@ function GoalDreamImage({ year, type }) {
             {working != null ? (
               <>
                 <Loader2 size={28} className="animate-spin" />
-                <p className="text-[11px] font-black mt-2">Quitando el fondo…</p>
-                {working > 0 && <p className="text-[10px] font-bold text-slate-500">{working}%</p>}
+                <p className="text-[11px] font-black mt-2">{descargandoIA(working) ? "Preparando la IA…" : "Quitando el fondo…"}</p>
+                {descargandoIA(working) && <p className="text-[10px] font-bold text-slate-500">{working}% · solo la primera vez</p>}
               </>
             ) : (
               <>
@@ -735,6 +735,11 @@ function GoalDreamImage({ year, type }) {
   );
 }
 
+// estos se usan tal cual a propósito (ver removeBackground): no es un fallo
+const SIN_RECORTE = /gif|svg/i;
+// 1..99 = se está descargando el modelo; 100 (o 0, si ya estaba) = trabajando en la foto
+const descargandoIA = (p) => p > 0 && p < 100;
+
 // Helper: id compacto sin dependencias
 function cryptoId() {
   return Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
@@ -753,13 +758,13 @@ function newImage(src) {
   };
 }
 
-// Imagen de meta lista para usar: se le quita el fondo (IA en el navegador), se recorta al
+// Imagen de meta lista para usar: se le quita el fondo (IA en este equipo), se recorta al
 // objeto y se achica. Sin internet o si falla, se usa la imagen tal cual.
 async function prepareGoalImage(file, onProgress) {
   try {
     const cut = await removeBackground(file, onProgress);
     const trimmed = await trimTransparent(cut);
-    const small = await shrinkImage(trimmed, { max: 900, keepAlpha: true });
+    const small = await shrinkImage(trimmed, { max: 900, keepAlpha: true, quality: 0.9, alphaType: "image/webp" });
     return { src: await fileToDataUrl(small), removed: true };
   } catch {
     return { src: await fileToDataUrl(file), removed: false };
@@ -846,12 +851,13 @@ function fileToDataUrl(file) {
  * Trabaja sobre un BORRADOR; los cambios se aplican al pulsar "Guardar".
  * ============================================================ */
 function GoalImageModal({ open, onClose, state, onChange, activeIdx, setActiveIdx }) {
+  const { toast } = useToast();
   const fileInputRef = useRef(null);
   const dragRef = useRef(null);
   const [draft, setDraft] = useState(state);
   const [selectedIdx, setSelectedIdx] = useState(activeIdx);
   const [dirty, setDirty] = useState(false);
-  const [processing, setProcessing] = useState(false);
+  const [processing, setProcessing] = useState(null);     // null | descarga de la IA 0..100
 
   // Al abrir: clonar el estado actual como borrador
   useEffect(() => {
@@ -878,13 +884,20 @@ function GoalImageModal({ open, onClose, state, onChange, activeIdx, setActiveId
 
   const handleFiles = async (files) => {
     const arr = Array.from(files || []);
-    if (!arr.length) return;
+    if (!arr.length || processing != null) return;
     const newOnes = [];
+    let conFondo = 0;
     for (const f of arr) {
       if (!f.type.startsWith("image/")) continue;
-      try { setProcessing(true); newOnes.push(newImage((await prepareGoalImage(f)).src)); } catch { /* skip */ }
+      try {
+        setProcessing(0);
+        const { src, removed } = await prepareGoalImage(f, setProcessing);
+        if (!removed && !SIN_RECORTE.test(f.type)) conFondo += 1;
+        newOnes.push(newImage(src));
+      } catch { /* skip */ }
     }
-    setProcessing(false);
+    setProcessing(null);
+    if (conFondo) toast({ title: "Imagen agregada con su fondo", description: "No se pudo quitar el fondo (¿sin internet?). Se usó tal cual." });
     if (!newOnes.length) return;
     setSelectedIdx(draft.images.length);
     setDraft((prev) => ({ ...prev, images: [...prev.images, ...newOnes] }));
@@ -1157,7 +1170,7 @@ function GoalImageModal({ open, onClose, state, onChange, activeIdx, setActiveId
                   boxShadow: "0 6px 18px -6px rgba(99,102,241,0.55), inset 0 1px 0 rgba(255,255,255,0.35)",
                 }}
                 data-testid="goal-modal-upload">
-                {processing ? <><Loader2 size={11} className="animate-spin" /> Quitando fondo…</> : <><Upload size={11} strokeWidth={2.6} /> Subir</>}
+                {processing != null ? <><Loader2 size={11} className="animate-spin" /> {descargandoIA(processing) ? `Preparando la IA ${processing}%` : "Quitando fondo…"}</> : <><Upload size={11} strokeWidth={2.6} /> Subir</>}
               </button>
               <input ref={fileInputRef} type="file" accept="image/*" multiple className="hidden" onChange={onPick} data-testid="goal-modal-file-input" />
             </div>
@@ -1198,7 +1211,7 @@ function GoalImageModal({ open, onClose, state, onChange, activeIdx, setActiveId
             <button onClick={onClose}
               className="text-sm font-semibold text-slate-600 hover:text-slate-900 px-4 py-2 rounded-full transition-all"
               style={{
-                background: "linear-gradient(135deg, rgba(255,255,255,0.7), rgba(255,255,255,0.4))",
+                background: "linear-gradient(135deg, rgb(var(--panel) / 0.7), rgb(var(--panel) / 0.4))",
                 border: "1px solid rgba(226,232,240,0.9)",
                 boxShadow: "0 4px 14px -6px rgba(15,23,42,0.12), inset 0 1px 0 rgba(255,255,255,0.7)",
               }}
@@ -1258,7 +1271,7 @@ function GlassSlider({ value, min, max, step, onValueChange, testId }) {
       <SliderPrimitive.Thumb
         className="block h-5 w-5 rounded-full focus:outline-hidden transition-transform hover:scale-110 active:scale-95"
         style={{
-          background: "linear-gradient(135deg, rgba(255,255,255,0.98), rgba(255,255,255,0.72))",
+          background: "linear-gradient(135deg, rgb(var(--panel) / 0.98), rgb(var(--panel) / 0.72))",
           border: "1.5px solid rgba(99,102,241,0.85)",
           boxShadow: "0 4px 12px rgba(99,102,241,0.4), inset 0 1px 0 rgba(255,255,255,0.9)",
         }}
@@ -1386,7 +1399,7 @@ function ToggleChip({ active, onClick, children, testId, accent }) {
       };
   const idleStyle = {
     ...baseStyle,
-    background: "linear-gradient(135deg, rgba(255,255,255,0.65), rgba(255,255,255,0.35))",
+    background: "linear-gradient(135deg, rgb(var(--panel) / 0.65), rgb(var(--panel) / 0.35))",
     boxShadow: "0 4px 14px -6px rgba(15,23,42,0.15), inset 0 1px 0 rgba(255,255,255,0.7)",
     border: "1px solid rgba(226,232,240,0.9)",
   };
@@ -1444,10 +1457,13 @@ export default function Metas() {
   const es = language !== "en";
   const { toast } = useToast();
 
+  const lastLoad = useRef(0);      // al pasar rápido de año o tipo, solo cuenta la última respuesta
   const load = useCallback(async ({ silent = false } = {}) => {
+    const n = ++lastLoad.current;
     if (!silent) setLoading(true);
     try {
       const p = await getMetasProgress(year, type);
+      if (n !== lastLoad.current) return;
 
       // Siembra: cualquier meta YA cumplida al cargar, la marcamos como
       // "no debe celebrarse". Cubre tanto sesiones nuevas como recargas.
@@ -1529,7 +1545,7 @@ export default function Metas() {
   const handleSaveMonth = async (month, amount) => {
     try {
       await upsertMeta({ year, month, type, amount });
-      toast({ title: `Meta de ${MONTHS_ES[month - 1]} guardada ✓` });
+      toast({ title: amount > 0 ? `Meta de ${MONTHS_ES[month - 1]} guardada ✓` : `${MONTHS_ES[month - 1]} vuelve a la meta automática` });
       triggerSidebarSweep(typeCfg.accent === "emerald" ? "emerald" : typeCfg.accent === "purple" ? "purple" : "amber");
       await load({ silent: true });
     } catch (err) { toast({ title: "Error al guardar", description: apiMsg(err), variant: "destructive" }); }
@@ -1675,7 +1691,7 @@ export default function Metas() {
           transition={{ delay: 0.1, duration: 0.25 }}
           className="relative overflow-hidden rounded-3xl p-6 mb-6 shadow-xl"
           style={{
-            background: "linear-gradient(135deg, rgba(255,255,255,0.9), rgba(255,255,255,0.6))",
+            background: "linear-gradient(135deg, rgb(var(--panel) / 0.9), rgb(var(--panel) / 0.6))",
             border: "1px solid rgba(255,255,255,0.6)",
           }}
           data-testid="annual-gastos-card"
@@ -1705,9 +1721,9 @@ export default function Metas() {
         className="relative overflow-visible rounded-[28px] p-6 sm:p-7 mb-6 shadow-2xl"
         style={{
           background: `
-            radial-gradient(circle at 15% 15%, rgba(255,255,255,0.95), rgba(255,255,255,0.7) 40%, rgba(255,255,255,0.55) 100%)
+            radial-gradient(circle at 15% 15%, rgb(var(--panel) / 0.95), rgb(var(--panel) / 0.7) 40%, rgb(var(--panel) / 0.55) 100%)
           `,
-          border: "1px solid rgba(255,255,255,0.7)",
+          border: "1px solid rgb(var(--panel) / 0.7)",
         }}
         data-testid="annual-goal-card"
       >
