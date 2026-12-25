@@ -73,6 +73,10 @@ export function Section({ icon: Icon, title, desc, children, badge, isNew, keywo
     return matchesSearch(query, `${title} ${desc} ${keywords} ${extractText(children)}`);
   }, [searching, query, title, desc, keywords, children]);
 
+  // «Nuevo» se quita solo la primera vez que se abre
+  const [vista, setVista] = useState(() => { try { return !!localStorage.getItem(`cp_vista_${slug}`); } catch { return true; } });
+  useEffect(() => { if (isNew && open && !vista) { setVista(true); try { localStorage.setItem(`cp_vista_${slug}`, "1"); } catch { /* sin almacenamiento */ } } }, [isNew, open, vista, slug]);
+
   const pestanas = useContext(SeccionesContext), apunta = pestanas?.registra;
   useEffect(() => apunta?.({ id: slug, titulo: title, Icono: Icon }), [apunta, slug, title, Icon]);
 
@@ -92,10 +96,11 @@ export function Section({ icon: Icon, title, desc, children, badge, isNew, keywo
     <motion.div
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.25, ease: "easeOut" }}
-      whileHover={{ y: -1 }}
+      transition={{ duration: 0.25, ease: "easeOut", layout: { duration: 0.38, ease: [0.23, 1, 0.32, 1] } }}
+      layout="position"
       style={{ perspective: 1200 }}
-      className="relative"
+      className="sec-pieza relative"
+      data-abierta={isOpen || undefined}
       data-testid={`section-${slug}`}
     >
       <div
@@ -138,7 +143,7 @@ export function Section({ icon: Icon, title, desc, children, badge, isNew, keywo
               />
               <motion.div
                 whileHover={{ scale: 1.04 }}
-                className="relative w-11 h-11 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center shadow-lg"
+                className="sec-icono relative w-11 h-11 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center shadow-lg"
                 style={{
                   background: `linear-gradient(135deg, ${palette.accent}, ${palette.text})`,
                   boxShadow: `0 10px 25px -8px ${palette.accent}70`,
@@ -157,7 +162,7 @@ export function Section({ icon: Icon, title, desc, children, badge, isNew, keywo
                 >
                   {title}
                 </motion.h2>
-                {isNew && (
+                {isNew && !vista && (
                   <span
                     className="text-[9px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider text-white shadow-xs"
                     style={{ background: `linear-gradient(135deg, ${palette.accent}, ${palette.text})` }}
@@ -166,7 +171,7 @@ export function Section({ icon: Icon, title, desc, children, badge, isNew, keywo
                   </span>
                 )}
                 {/* en el celular el distintivo va junto al título (a la derecha no cabe) */}
-                {badge && <div className="sm:hidden" onClick={e => e.stopPropagation()}>{badge}</div>}
+                {badge && <div className={isOpen ? "sm:hidden" : ""} onClick={e => e.stopPropagation()}>{badge}</div>}
               </div>
               {ver && desc && <p className="sec-ink text-xs md:text-sm font-semibold mt-1 opacity-80">{desc}</p>}
             </div>
@@ -174,7 +179,7 @@ export function Section({ icon: Icon, title, desc, children, badge, isNew, keywo
 
           {/* Badge + chevron */}
           <div className="flex items-center gap-3 shrink-0" style={{ transform: "translateZ(20px)" }}>
-            {badge && <div className="hidden sm:block" onClick={e => e.stopPropagation()}>{badge}</div>}
+            {badge && isOpen && <div className="hidden sm:block" onClick={e => e.stopPropagation()}>{badge}</div>}
             {isOpen && (desc || ayudas > 0) && <BotonAyuda ver={ver} onClick={() => setVer(v => !v)} />}
             <motion.div
               animate={{ rotate: isOpen ? 180 : 0 }}

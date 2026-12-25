@@ -3,6 +3,14 @@
 Lo que ve el cliente en el instalador, en la pantalla Actualizaciones y en el release de GitHub.
 Una sección `## versión` y una línea `- **Título.** Detalle` por novedad.
 
+## 1.23.0
+
+- **La IA ya viene dentro.** Quitar el fondo de una foto funciona sin internet desde el primer día, en Windows y en Mac. No hay que bajar nada.
+- **Cinco interfaces, completas.** Sala, Bandas, Lente, Frase y Maqueta visten también la lista, la ficha, los ajustes y tus datos.
+- **El mes entero, a la vista.** El calendario cabe en la ventana y el Panel enseña tus días en una tira.
+- **Tu año es una subida.** En Metas, cada mes te acerca a la bandera.
+- **Ajustes en mosaico.** Todas las opciones de un vistazo.
+
 ## 1.22.1
 
 - **Mac: se actualiza y vuelve sola.** Antes seguía abierta la versión anterior. Solo por esta vez, al terminar ciérrala y ábrela tú.

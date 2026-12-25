@@ -1,4 +1,4 @@
-/* Generado por plugins/gen_dark.mjs al compilar: no editar a mano. 125 reglas. */
+/* Generado por plugins/gen_dark.mjs al compilar: no editar a mano. 124 reglas. */
 [data-piel] .bg-slate-100:not(.keep-light, .keep-light *, .absolute.rounded-full) { background-color: var(--p-carta2) !important; }
 [data-piel] .bg-slate-100\/70:not(.keep-light, .keep-light *, .absolute.rounded-full) { background-color: var(--p-carta2) !important; }
 [data-piel] .bg-slate-100\/80:not(.keep-light, .keep-light *, .absolute.rounded-full) { background-color: var(--p-carta2) !important; }
@@ -82,7 +82,6 @@
 [data-piel] .group:hover .group-hover\:border-slate-300 { border-color: var(--p-linea) !important; }
 [data-piel] .group:hover .group-hover\:border-white\/80 { border-color: var(--p-linea) !important; }
 [data-piel] .group:hover .group-hover\:border-white\/90 { border-color: var(--p-linea) !important; }
-[data-piel] .group:hover .group-hover\:text-slate-400 { color: var(--p-suave) !important; }
 [data-piel] .hover\:bg-slate-100:hover:not(.keep-light, .keep-light *, .absolute.rounded-full) { background-color: var(--p-carta2) !important; }
 [data-piel] .hover\:bg-slate-200:hover:not(.keep-light, .keep-light *, .absolute.rounded-full) { background-color: color-mix(in oklab, var(--p-tinta) 18%, var(--p-carta)) !important; }
 [data-piel] .hover\:bg-slate-200\/70:hover:not(.keep-light, .keep-light *, .absolute.rounded-full) { background-color: color-mix(in oklab, var(--p-tinta) 18%, var(--p-carta)) !important; }

@@ -10,6 +10,13 @@ Requiere: `py -m pip install PySide6 pyinstaller pywebview` y
 - `webui.py` la muestra con Edge WebView2; `web_launcher.py` es el flujo común con macOS.
 - Sin WebView2 se usan las ventanas Qt de respaldo (`ui_common.py`, `license_ui.py`).
 
+## La IA que quita el fondo (Windows y Mac)
+- Viaja dentro del instalador: carpeta `ia\` (119 MB: modelo ISNet, Apache 2.0, y ONNX Runtime Web, MIT). El cliente no baja nada.
+- `ia\preparar_ia.py <carpeta>` la prepara: baja los originales con su huella y deja el modelo a la mitad. `build.ps1` y
+  `build_mac.sh` lo llaman solos la primera vez y la guardan en `_ia\` (no se sube al repositorio).
+- `app.py` la sirve en `/api/ia/…`; la usa `frontend/src/lib/quitarFondo.worker.js`. Cuenta para el «motor»: si cambia, los
+  clientes reciben el instalador completo; si no, la actualización ligera sigue pesando unos 7 MB.
+
 ## Licencia (cinemaproductions.shop, sin Gumroad)
 - Venta: https://cinemaproductions.shop/reservas/ (Recurrente, $29). Al pagar, el servidor crea la clave
   `CR-XXXX-XXXX-XXXX-XXXX` y la manda por correo (web: `E:\RECURSOS PREMIUN\WEB CINEMA PRODUCTIONS\web\reservas\pagos\`).

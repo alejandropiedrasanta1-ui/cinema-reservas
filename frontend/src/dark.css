@@ -180,7 +180,7 @@
 [data-dark="true"] .group:hover .group-hover\:border-white\/90 { border-color: rgb(148 163 184 / .17) !important; }
 [data-dark="true"] .group:hover .group-hover\:text-amber-700 { color: var(--color-amber-300) !important; }
 [data-dark="true"] .group:hover .group-hover\:text-emerald-500 { color: var(--color-emerald-400) !important; }
-[data-dark="true"] .group:hover .group-hover\:text-slate-400 { color: #8592a9 !important; }
+[data-dark="true"] .group:hover .group-hover\:text-indigo-600 { color: var(--color-indigo-400) !important; }
 [data-dark="true"] .hover\:bg-amber-100:hover { background-color: color-mix(in oklab, var(--color-amber-500) 22%, transparent) !important; }
 [data-dark="true"] .hover\:bg-amber-50:hover { background-color: color-mix(in oklab, var(--color-amber-500) 15%, transparent) !important; }
 [data-dark="true"] .hover\:bg-amber-50\/60:hover { background-color: color-mix(in oklab, var(--color-amber-500) 12%, transparent) !important; }

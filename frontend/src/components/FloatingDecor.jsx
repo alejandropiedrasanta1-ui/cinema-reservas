@@ -1,4 +1,5 @@
 import { memo } from "react";
+import { useLocation } from "react-router-dom";
 import { useSettings } from "@/context/SettingsContext";
 
 /**
@@ -288,7 +289,7 @@ const RENDERERS = {
 const BEAMS = [{ l: "18%", rot: -16, w: 220, o: 0.10 }, { l: "72%", rot: 14, w: 280, o: 0.08 }];
 
 function FloatingDecor() {
-  const { cinematic = "normal", cinematicPattern = "cinema" } = useSettings();
+  const { cinematic = "normal", cinematicPattern = "cinema", sidebarStyle, sidebarDesign, sidebarCompact } = useSettings(), { pathname } = useLocation();
 
   if (cinematic === "off") return null;
 
@@ -298,7 +299,10 @@ function FloatingDecor() {
 
   // Build objects: assign shape to each layout slot, trim for "subtle"
   const objects = BASE_LAYOUT.map((slot, i) => ({ ...slot, type: shapes[i % shapes.length] }));
-  const visible = cinematic === "subtle" ? objects.slice(0, 4) : objects;
+  // «Intenso» llena el fondo. En los demás, detrás de las tarjetas los dibujos se veían como manchas:
+  // van nítidos en los dos huecos del menú (arriba y abajo) y se mueven al cambiar de página.
+  const visible = cinematic === "intense" ? objects : [];
+  const orilla = cinematic !== "intense" && sidebarStyle === "island" && !sidebarCompact && (!sidebarDesign || sidebarDesign === "clasico" || sidebarDesign === "classic");
 
   return (
     <div
@@ -343,6 +347,12 @@ function FloatingDecor() {
           </div>
         );
       })}
+
+      {orilla && [shapes[0], shapes[2]].map((q, i) => (
+        <div key={i} className="decor-orilla" data-abajo={i === 1 || undefined} style={{ opacity: cinematic === "subtle" ? 0.3 : 0.55 }}>
+          <div key={pathname} data-cual={q}>{RENDERERS[q]}</div>
+        </div>
+      ))}
 
       {/* Film grain / vignette overlay */}
       <div className="absolute inset-0" style={{

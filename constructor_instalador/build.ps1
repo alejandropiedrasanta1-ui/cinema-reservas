@@ -1,6 +1,7 @@
 ﻿# Genera CinemaReservas-Setup.exe (instalador todo incluido).
 # Interfaz: web (ui_web\index.html + Tailwind) en Edge WebView2 via pywebview;
 # si el PC no tiene WebView2 se usa la interfaz PySide6 de respaldo.
+# Todo va dentro (Python, librerias, pantallas y la IA): el cliente no baja nada mas.
 # Deja en INSTALADOR:
 #   CinemaReservas-X-Setup.exe        instalador completo (clientes nuevos y cambios de motor)
 #   CinemaReservas-X-app-MOTOR.zip    actualización ligera (~2 MB) para quien ya tiene ese motor
@@ -14,6 +15,7 @@ param(
     [string]$Out = (Resolve-Path "$PSScriptRoot\..\..\INSTALADOR").Path
 )
 $ErrorActionPreference = "Stop"
+$ProgressPreference = "SilentlyContinue"      # la barra de Expand-Archive frena y, sin ventana, se queda colgada
 # Python para compilar: el primero que tenga PyInstaller + PySide6 + pywebview
 # (el "py" por defecto puede ser una version nueva sin esas librerias).
 $pyArgs = $null
@@ -39,6 +41,24 @@ $ver = (Get-Content "$sys\version.txt" -Raw).Trim()
 
 if (Test-Path $work) { Get-ChildItem $work -Force | Remove-Item -Recurse -Force }     # si algo esta en uso, se detiene: no mezclar compilaciones
 New-Item -ItemType Directory -Force $pay, "$work\rt", "$work\app" | Out-Null
+
+# Comprimir con Python: Compress-Archive tarda minutos con miles de archivos
+Set-Content "$work\comprimir.py" @'
+import sys, zipfile
+from pathlib import Path
+de, a = Path(sys.argv[1]), Path(sys.argv[2])
+a.unlink(missing_ok=True)
+with zipfile.ZipFile(a, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+    for f in sorted(de.rglob("*")):
+        if f.is_file():
+            z.write(f, f.relative_to(de).as_posix())
+        elif not any(f.iterdir()):
+            z.write(f, f.relative_to(de).as_posix() + "/")
+'@ -Encoding UTF8
+function New-Zip([string]$de, [string]$a) {
+    py "$work\comprimir.py" $de $a
+    if ($LASTEXITCODE) { throw "No se pudo comprimir $de" }
+}
 
 # ── 0) estilos de la interfaz web (Tailwind v4) ──
 # Node portatil de modo_desarrollo\_node (si no hay Node instalado en el sistema)
@@ -74,7 +94,7 @@ py -m pip install --target "$work\rt\Lib\site-packages" --platform win_amd64 --p
 if ($LASTEXITCODE) { throw "pip fallo instalando las dependencias" }
 # marca para modo_desarrollo\servidor_dev.ps1: este runtime tiene exactamente estas librerias
 Set-Content "$work\rt.requisitos" (Get-FileHash "$sys\requirements.txt" -Algorithm SHA256).Hash
-Compress-Archive "$work\rt\*" "$pay\runtime.zip" -CompressionLevel Optimal
+New-Zip "$work\rt" "$pay\runtime.zip"
 
 # ── 2) app: servidor + frontend (sin datos, tests ni mapas) ──
 Write-Host "[2/4] Programa"
@@ -109,6 +129,16 @@ Copy-Item "$sys\themes" "$work\app\themes" -Recurse
 Copy-Item "$sys\build" "$work\app\build" -Recurse
 Get-ChildItem "$work\app\build" -Recurse -Filter *.map | Remove-Item -Force
 
+# IA que quita el fondo de las imagenes: modelo y motor viajan dentro (ia\preparar_ia.py). Se prepara una vez.
+$ia = "$here\_ia"; $iaPy = "$here\ia\_venv\Scripts\python.exe"
+if (-not (Test-Path "$ia\ia.json")) {
+    Write-Host "      preparando la IA (solo la primera vez)"
+    if (-not (Test-Path $iaPy)) { py -m venv "$here\ia\_venv"; & $iaPy -m pip install -q --disable-pip-version-check onnx==1.24.0 numpy==2.5.5; if ($LASTEXITCODE) { throw "pip fallo con onnx" } }
+    & $iaPy "$here\ia\preparar_ia.py" $ia
+    if ($LASTEXITCODE) { throw "No se pudo preparar la IA" }
+}
+New-Zip $ia "$pay\ia.zip"
+
 # Motor = todo lo que NO viaja en la actualizacion ligera (Python, librerias y lanzador). Si algo
 # de esto cambia, cambia el identificador y los clientes reciben el instalador completo.
 $idMotor = @'
@@ -123,7 +153,7 @@ for f in ("launcher.py", "launcher_qt.py", "puerto.py", "web_launcher.py", "webu
 for f in ("requirements.txt", "license_core.py"):
     suma(f, (srv / f).read_bytes().replace(b"\r\n", b"\n"))
 suma("icono", (srv / "icono.ico").read_bytes()); suma("logo", (srv / "build/logo.png").read_bytes())
-suma("python", embed.read_bytes())
+suma("python", embed.read_bytes()); suma("ia", (here / "_ia/ia.json").read_bytes())
 for p in ("pyinstaller", "PySide6", "pywebview"): suma(p, m.version(p).encode())
 print(h.hexdigest()[:10])
 '@
@@ -132,7 +162,7 @@ $motor = (py "$work\motor.py" $here $sys $EmbedZip | Select-Object -Last 1).Trim
 if ($motor -notmatch '^[0-9a-f]{10}$') { throw "No se pudo calcular el identificador del motor" }
 Set-Content "$work\app\motor.txt" $motor -Encoding ASCII -NoNewline
 Write-Host "      motor $motor"
-Compress-Archive "$work\app\*" "$pay\app.zip" -CompressionLevel Optimal
+New-Zip "$work\app" "$pay\app.zip"
 
 # Novedades de esta version (NOVEDADES.md: "## X.Y.Z" y una linea "- " por cada una)
 # El instalador muestra título y detalle: [{t, d}]
@@ -203,7 +233,7 @@ Invoke-Empaquetar "CinemaProductions" (@("--onedir", "--contents-directory", "_l
     "--icon", "$here\icono.ico", "--version-file", "$work\ver_launcher.txt", "--paths", "$sys",
     "--add-data", "$here\icono.ico;.") + $web + $ex + @("$here\launcher.py")) "$work\pi_launcher"
 if ($LASTEXITCODE) { throw "PyInstaller (launcher) fallo" }
-Compress-Archive "$work\dist\CinemaProductions\*" "$pay\launcher.zip" -CompressionLevel Optimal
+New-Zip "$work\dist\CinemaProductions" "$pay\launcher.zip"
 
 # ── 4) instalador ──
 # --splash: imagen que aparece AL INSTANTE mientras el instalador se prepara (antes: 5 s sin nada)
@@ -216,7 +246,7 @@ Invoke-Empaquetar "CinemaReservas-Setup" (@("--onefile", "--windowed", "--icon",
     "--add-data", "$here\ui_setup;ui_setup") + $web + $exSetup + @("$here\setup_app.py")) "$work\pi_setup"
 if ($LASTEXITCODE) { throw "PyInstaller (setup) fallo" }
 $mb = (Get-Item "$work\dist\CinemaReservas-Setup.exe").Length / 1MB
-if ($mb -gt 150) { throw ("El instalador pesa {0:N0} MB: se colo algo que sobra. Revisa _build\dist\CinemaProductions\_lanzador" -f $mb) }
+if ($mb -gt 290) { throw ("El instalador pesa {0:N0} MB: se colo algo que sobra. Revisa _build\dist\CinemaProductions\_lanzador" -f $mb) }
 $exe = "CinemaReservas-$ver-Setup.exe"
 Get-ChildItem $Out -Filter "CinemaReservas*Setup.exe" | Remove-Item -Force
 Copy-Item "$work\dist\CinemaReservas-Setup.exe" "$Out\$exe" -Force

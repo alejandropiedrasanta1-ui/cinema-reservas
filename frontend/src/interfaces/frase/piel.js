@@ -1,0 +1,5 @@
+// Colores, letra y formas para las páginas que no dibuja la interfaz (lista, ficha, ajustes…): base/piel.css
+export default {
+  e1: "#ffb59a", e2: "#ffc4dc", e3: "#ffe070", e4: "#a9e6b4", e1Tinta: "#10233f", eFondo: "#bcd3ff", eSobre: "#10233f", ePapel: "#ffffff", eTinta: "#10233f", eTrazo: "0px", eCurva: "cubic-bezier(.3, 1.3, .5, 1)", eMarco: "#51658a", eOk: "#8fdca0", eSol: "#ffe070",
+  fondo: "#dfeaf6", carta: "#ffffff", carta2: "#eef4fb", tinta: "#10233f", suave: "#4d6187", linea: "#d3deed", acento: "#10233f", acentoTinta: "#ffffff", marca: "#ffe070", radio: "24px", radioBoton: "14px", borde: "0px solid", sombra: "0 18px 50px -28px rgb(24 60 120 / .4)", letra: "'Onest Variable', system-ui, sans-serif", titular: "'Literata Variable', Georgia, serif",
+  oscuro: { fondo: "#13203a", carta: "#1b2b4b", carta2: "#273a61", tinta: "#e8f0fb", suave: "#a3b5d6", linea: "#34497a", acento: "#e8f0fb", acentoTinta: "#10233f", marca: "#f2d264", sombra: "none", eFondo: "#2b4684", eSobre: "#e8f0fb", eMarco: "#8ea6d8" } };

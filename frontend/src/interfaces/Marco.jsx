@@ -4,6 +4,7 @@ import "./fuentes.css";
 import "./base/base.css";
 import "./base/piel.css";
 import "./base/piel.gen.css";
+import "./hojas.css";
 import { Component, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { MoreHorizontal, Search } from "lucide-react";
@@ -47,11 +48,11 @@ export const esVistaPropia = ({ pathname, search }, id) => {
   return PROPIAS.includes(pathname) && p.get("vista") !== "lista";
 };
 
-/** Colores, letra y formas de una interfaz total: los usan también Ajustes, Datos, Apariencia, las ventanas y los avisos (piel.css). */
+/** Colores, letra y formas de una interfaz: los toman las páginas de siempre, las ventanas y los avisos (piel.css). */
 function usePiel(id) {
   const { darkMode } = useSettings(), i = getInterfaz(id);
   useLayoutEffect(() => {
-    if (!i.total) return undefined;
+    if (!i.piel) return undefined;
     const raiz = document.documentElement, v = { ...i.piel, ...(darkMode ? i.piel.oscuro : {}) }, puestas = [];
     for (const [k, x] of Object.entries(v)) if (typeof x === "string") { const n = `--p-${k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`; raiz.style.setProperty(n, x); puestas.push(n); }
     raiz.dataset.piel = i.id;
@@ -109,14 +110,37 @@ function Barra({ id }) {
   );
 }
 
+// Las pestañas de Ajustes en las interfaces que no dibujan esa página
+function Pestanas({ lista, activa, elegir }) {
+  return (
+    <nav className="if-pestanas" aria-label="Ajustes">
+      {lista.map(({ id, titulo, Icono }) => <button key={id} type="button" aria-current={id === activa ? "true" : undefined} data-testid={`pestana-${id}`} onClick={() => elegir(id)}><Icono size={18} aria-hidden="true" /><span>{titulo}</span></button>)}
+    </nav>
+  );
+}
+
+// Lista, ficha, ajustes, datos… vestidas con la piel de la interfaz, que las hace entrar a su manera (hojas.css)
+function Hoja({ id, children }) {
+  const vista = vistaTotal(useLocation()), [lista, activa, elegir, contexto] = useSecciones(vista), hoja = useRef(null);
+  // al pasar a otra página se repite la entrada, sin volver a montarla: la anterior sigue a la vista hasta que la nueva está lista
+  useLayoutEffect(() => { const h = hoja.current; h.toggleAttribute("data-repite", true); void h.offsetWidth; h.toggleAttribute("data-repite", false); }, [vista]);
+  return (
+    <div className="if-hoja" ref={hoja} data-hoja={id} data-vista={vista}>
+      {vista === "ajustes" && <Pestanas lista={lista} activa={activa} elegir={elegir} />}
+      <SeccionesContext.Provider value={vista === "ajustes" ? contexto : null}><div className="if-clasica" data-pagina={vista}>{children}</div></SeccionesContext.Provider>
+    </div>
+  );
+}
+
 export default function Marco({ id, propia, children }) {
+  usePiel(getInterfaz(id).total ? null : id);      // las totales la ponen ellas mismas (Escenario)
   return (
     <div className="min-h-screen" data-interfaz={id} style={{ position: "relative", zIndex: 1 }}>
       <GithubUpdateNotifier />
       <UpdateFailureDialog />
       <UpdateProgressToast />
       {!propia && <Barra id={id} />}
-      <main className={propia ? "if-main" : "relative z-10"}>{children}</main>
+      <main className={propia ? "if-main" : "relative z-10"}>{propia ? children : <Hoja id={id}>{children}</Hoja>}</main>
     </div>
   );
 }
@@ -142,7 +166,7 @@ function Escenario({ id }) {
   const { darkMode, animations } = useSettings(), interfaz = getInterfaz(id), total = !!interfaz.total;
   const [params, setParams] = useSearchParams();
   const [form, setForm] = useState(null);            // formulario: null = cerrado; { fecha } nueva; { r, luego } editar todo
-  usePiel(id);
+  usePiel(total ? id : null);
   const ir = useCallback(async (v) => { if (await puedeSalir()) navigate(RUTAS[v] || v); }, [navigate]);
   const abrir = useCallback(async (rid) => { if (await puedeSalir()) navigate(`/reservaciones/${rid}`); }, [navigate]);
   const nueva = useCallback((f = "") => setForm({ fecha: typeof f === "string" ? f : "" }), []);
@@ -164,7 +188,7 @@ function Escenario({ id }) {
   const [secciones, activa, elegir, contexto] = useSecciones(vista), Pagina = PAGINAS[vista];
   const pagina = Pagina && <PageErrorBoundary key={vista}><Suspense fallback={null}><SeccionesContext.Provider value={vista === "ajustes" ? contexto : null}><div className="if-clasica" data-pagina={vista}><Pagina /></div></SeccionesContext.Provider></Suspense></PageErrorBoundary>;
   return (
-    <div className="if-raiz" style={{ background: fondo }}>
+    <div className={total ? "if-raiz if-total" : "if-raiz"} style={{ background: fondo }}>
       <Suspense fallback={null}><Pantalla estudio={estudio} vista={vista} id={vista === "ficha" ? decodeURIComponent(pathname.split("/")[2] || "") : ""} ir={ir} abrir={abrir} nueva={nueva} pagina={pagina} secciones={{ lista: secciones, activa, elegir }} /></Suspense>
       {form && <ReservationForm initialDate={form.fecha} reservation={form.r} onClose={() => setForm(null)} onSaved={() => { const { luego } = form; setForm(null); datos.recargar(); luego?.(); }} />}
     </div>

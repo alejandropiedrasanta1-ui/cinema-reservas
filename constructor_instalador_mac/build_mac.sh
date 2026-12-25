@@ -30,6 +30,11 @@ for n in ("app", "actualizador", "notificador", "sync_comprobantes"):
                        invalidation_mode=py_compile.PycInvalidationMode.UNCHECKED_HASH)
 print("servidor compilado a .pyc")
 PYEOF
+# IA que quita el fondo de las imagenes: modelo y motor viajan dentro del .app (una sola preparacion)
+if [ ! -f "$UI/_ia/ia.json" ]; then
+  "$PY" -m venv "$UI/ia/_venv" && "$UI/ia/_venv/bin/python" -m pip install -q onnx==1.24.0 numpy==2.5.5
+  "$UI/ia/_venv/bin/python" "$UI/ia/preparar_ia.py" "$UI/_ia"
+fi
 echo "[1/4] Empaquetando app + servidor + Python (PyInstaller)…"
 "$PY" -m PyInstaller --noconfirm --windowed --name CinemaReservas \
   --icon icon.icns --osx-bundle-identifier com.cinemaproductions.reservas \
@@ -40,7 +45,7 @@ echo "[1/4] Empaquetando app + servidor + Python (PyInstaller)…"
   --add-data "$UI/ui_setup:ui_setup" \
   --collect-submodules uvicorn --collect-submodules mongomock_motor --collect-submodules motor \
   --collect-submodules pymongo --collect-submodules dns --collect-data certifi --collect-data tzdata \
-  --add-data "$SRV/build:build" --add-data "$SRV/themes:themes" --add-data "$SRV/version.txt:." \
+  --add-data "$UI/_ia:ia" --add-data "$SRV/build:build" --add-data "$SRV/themes:themes" --add-data "$SRV/version.txt:." \
   --add-data "_app_src/app.pyc:app_src" --add-data "_app_src/actualizador.pyc:app_src" --add-data "_app_src/notificador.pyc:app_src" \
   --add-data "_app_src/sync_comprobantes.pyc:app_src" --add-data "$SRV/comprobantes_ui.js:." \
   --add-data "$SRV/version.json:." --add-data "$UI/icono.ico:." --add-data "$SRV/build/logo.png:." \
@@ -100,9 +105,13 @@ for i in $(seq 1 60); do
   if curl -sk --max-time 3 https://localhost:8001/api/ | grep -q "Cinema Productions API"; then OK=1; break; fi
   sleep 1
 done
+# la IA tiene que salir entera del propio .app (sin internet)
+IA_BYTES=$(curl -sk --max-time 60 https://localhost:8001/api/ia/isnet.onnx | wc -c | tr -d ' ')
 kill $PID 2>/dev/null || true; pkill -f "CinemaReservas.*--server" 2>/dev/null || true
 if [ "$OK" != "1" ]; then echo "FALLO la prueba del servidor:"; tail -30 /tmp/cr_smoke.log; exit 1; fi
 echo "   servidor OK"
+[ "$IA_BYTES" = "$(wc -c < "$UI/_ia/isnet.onnx" | tr -d ' ')" ] || { echo "FALTA la IA en el .app ($IA_BYTES bytes)"; exit 1; }
+echo "   IA incluida OK"
 # sin licencia y con la prueba ya usada NO debe arrancar (ni con el atajo de desarrollo)
 if [ -n "${GITHUB_ACTIONS:-}" ]; then
   python3 -c "import sys; sys.path.insert(0, '../app_servidor'); import license_core as l; l.deactivate_local(force=True); s = l.check_local(); sys.exit(0 if s.trial_over else 1)"

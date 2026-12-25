@@ -2,7 +2,7 @@ import { EscenaIdioma, EscenaMoneda, EscenaRecordatorios } from "@/components/mo
 import Ayuda from "@/components/motion/Ayuda";
 import { confirmar } from "@/lib/confirmar";
 import React, { useEffect, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, LayoutGroup } from "framer-motion";
 import { Link } from "react-router-dom";
 import {
   Download, Globe, DollarSign,
@@ -744,7 +744,8 @@ export default function Settings() {
 
 
       <SectionSearchContext.Provider value={searchQuery}>
-      <motion.div variants={container} initial="hidden" animate="show" className="space-y-5">
+      <LayoutGroup>
+      <motion.div variants={container} initial="hidden" animate="show" className="sec-mosaico">
 
         {/* Tipos de evento y paquetes (lo que ofreces) */}
         <OfferSettingsSection />
@@ -1454,6 +1455,7 @@ export default function Settings() {
         <IncidentsPanel />
 
       </motion.div>
+      </LayoutGroup>
       </SectionSearchContext.Provider>
      </div>
     </div>

@@ -203,7 +203,7 @@ export default function NextEventReminderPopup({
                   whileTap={{ scale: 0.97 }}
                   onClick={() => { close(); onView?.(event); }}
                   data-testid="reminder-popup-view"
-                  className="flex-1 flex items-center justify-center gap-2 rounded-2xl px-4 py-3.5 font-black text-sm text-orange-700 uppercase tracking-wider shadow-lg"
+                  className="flex-1 flex items-center justify-center gap-2 rounded-2xl px-4 py-3.5 font-black text-sm shadow-lg"
                   style={{
                     background: "linear-gradient(135deg,#fff,#fed7aa)", color: "#c2410c",
                     boxShadow: "0 12px 30px -8px rgba(0,0,0,0.35)",
@@ -218,7 +218,7 @@ export default function NextEventReminderPopup({
                   whileTap={{ scale: 0.97 }}
                   onClick={close}
                   data-testid="reminder-popup-dismiss"
-                  className="px-5 py-3.5 rounded-2xl font-black text-sm text-white/95 uppercase tracking-wider"
+                  className="px-5 py-3.5 rounded-2xl font-black text-sm text-white"
                   style={{ background: "rgba(255,255,255,0.14)", border: "1px solid rgba(255,255,255,0.24)" }}
                 >
                   {es ? "Entendido" : "Got it"}

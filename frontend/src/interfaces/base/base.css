@@ -10,9 +10,9 @@
 .if-pagina { height: 100%; overflow: auto; overscroll-behavior: contain; }
 /* la app pone su letra a los títulos y su fondo a los campos en oscuro: dentro de una interfaz total mandan los de ella.
    Fondo de un campo: --campo (transparente si no se pone); su texto: --campo-tinta (el que hereda) */
-[data-piel] .if-raiz > * :is(h1, h2, h3, h4):not(.if-clasica *) { font-family: inherit; letter-spacing: normal; }
-[data-piel] .if-raiz > * :is(input, textarea, select):not(.if-clasica *) { background-color: var(--campo, transparent) !important; color: var(--campo-tinta, inherit) !important; }
-[data-piel] .if-raiz > * :is(input, textarea):not(.if-clasica *)::placeholder { color: inherit !important; opacity: .62; }
+[data-piel] .if-total > * :is(h1, h2, h3, h4):not(.if-clasica *) { font-family: inherit; letter-spacing: normal; }
+[data-piel] .if-total > * :is(input, textarea, select):not(.if-clasica *) { background-color: var(--campo, transparent) !important; color: var(--campo-tinta, inherit) !important; }
+[data-piel] .if-total > * :is(input, textarea):not(.if-clasica *)::placeholder { color: inherit !important; opacity: .62; }
 /* una cifra que se edita dentro de una columna angosta sale por encima, sin apretarse: poner .b-angosta en la columna */
 .b-angosta { position: relative; } .b-angosta:has(.b-cifra-edita) { z-index: 6; } .b-angosta .b-cifra-edita { position: absolute; bottom: 6px; left: 50%; translate: -50% 0; padding: 6px; background: var(--p-carta); color: var(--p-tinta); border-radius: 8px; box-shadow: 0 10px 26px rgb(0 0 0 / .35); } .b-angosta:first-child .b-cifra-edita { left: 0; translate: 0 0; } .b-angosta:last-child .b-cifra-edita { left: auto; right: 0; translate: 0 0; }
 

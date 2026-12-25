@@ -2,7 +2,7 @@
 <!-- Pantalla del instalador (Windows y Mac), hermana de la de Cinema Comprobantes. Página propia, sin compilación.
      Se explica con movimiento y casi sin texto:
        1. ¿Dónde?      un tanque por disco, lleno hasta donde está ocupado; el ícono salta al que se señala
-       2. La carpeta   ahí caen el programa, la agenda, las interfaces y las reservas; debajo, su ruta
+       2. La carpeta   ahí caen el programa, la agenda, las interfaces, las reservas y la IA; debajo, su ruta
        3. Instalando   el botón se vuelve una mancha que cruza la ventana y todo llueve dentro de la carpeta
        4. Listo.       la app sale de la carpeta, ya funcionando
      Todo se dibuja en un lienzo de 1080 × 640 que se ajusta a la ventana; encima van botones de verdad,
@@ -100,7 +100,7 @@ function saltar(dt) {
 function llover() {
   for (let i = lluvia.length - 1; i >= 0; i--) if (t - lluvia[i].t0 > .62) { golpe = t; lluvia.splice(i, 1); }
   if (quieto.matches || t - te < .75 || avance > 96 || t - ultima < .17) return;
-  ultima = t; const k = caidas++, datos = paso >= 4; lluvia.push({ t0: t, n: k, x: ((k * 73) % 150) - 75, giro: ((k * 47) % 60) - 30, tipo: datos ? [1, 3, 8, 3][k % 4] : [4, 1, 5, 2, 6, 8, 7, 3][k % 8] });
+  ultima = t; const k = caidas++, datos = paso >= 4; lluvia.push({ t0: t, n: k, x: ((k * 73) % 150) - 75, giro: ((k * 47) % 60) - 30, tipo: datos ? [1, 3, 8, 3][k % 4] : [4, 1, 5, 2, 9, 6, 8, 7, 3][k % 9] });
 }
 
 /* ══ lo que se puede hacer ════════════════════════════════════════ */
@@ -168,23 +168,31 @@ function laCarpeta(cx, cy, k, abre, aplasta, dentro, tapa, conIcono) {
   con(() => { x.transform(k * (1 + aplasta * .7), 0, 0, k * (1 - aplasta), cx, cy); const f = tapa === TINTA ? "#463b78" : TENUES[color];
     rec(f, 1, [-150, -224, 124, 80], 20); rec(f, 1, [-150, -198, 300, 198], 22); dentro?.(); col(tapa); hoja(300, 300 + 34 * abre, 168 - 40 * abre, 24); x.fill(); if (conIcono) foto("logo.png", -33, -118 + 26 * abre, 66, 66 - 8 * abre); });
 }
-// 0 el programa · 1 un día de la agenda · 2 una interfaz · 3 una reserva · 4 a 7 piezas · 8 un cobro
+// 0 el programa · 1 un día de la agenda · 2 una interfaz · 3 una reserva · 4 a 7 piezas · 8 un cobro · 9 la IA quitando un fondo
 function cosa(que, X, Y, giro, k, n) {
   con(() => { x.translate(X, Y); x.scale(k, k); x.rotate(giro * Math.PI / 180); const otro = COLORES[(color + 1 + n % 2) % 3];
     if (que === 0) { for (let i = 4; i; i--) rec(TINTA, .03, [-46 - i * 2, -41 - i * 2, 92 + i * 4, 92 + i * 4], 26 + i * 2); foto("logo.png", -50, -50, 100, 100); }
     else if (que === 1) { const d = String(1 + (n * 11 + 6) % 28); rec(otro, 1, [-42, -56, 84, 112], 16); texto(GRANDE, d, 46, -ancho(GRANDE, d, 46) / 2, 1, BLANCO); rec(BLANCO, .3, [-28, 32, 56, 8], 4); rec(MANGO, 1, [-28, 32, 18 + (n * 13) % 38, 8], 4); }
     else if (que === 2) { rec(BLANCO, 1, [-78, -47, 156, 94], 11); foto(VISTAS[n % 5] + ".webp", -73, -42, 146, 84, 7); }
     else if (que === 3) { const c = COLORES[(color + 1 + (n + 1) % 2) % 3]; rec(BLANCO, 1, [-46, -62, 92, 124], 12); rec(c, 1, [-46, -62, 92, 38], 12); rec(c, 1, [-46, -40, 92, 16], 0); con(() => { x.translate(0, -43); x.scale(.86, .86); col(BLANCO); x.beginPath(); x.moveTo(0, 11); x.bezierCurveTo(-19, -2, -12, -15, 0, -6); x.bezierCurveTo(12, -15, 19, -2, 0, 11); x.fill(); }); rec(TINTA, .85, [-33, -10, 48, 9], 4.5); rec(TINTA, .16, [-33, 7, 66, 7], 3.5); rec(TINTA, .16, [-33, 21, 40, 7], 3.5); rec(TINTA, .12, [-33, 40, 66, 9], 4.5); rec(MANGO, 1, [-33, 40, 24 + (n * 17) % 42, 9], 4.5); }
+    else if (que === 9) laFoto(otro, quieto.matches ? 0 : Math.sin(t * 2.1 + n));
     else if (que === 4) rec(otro, 1, [-24, -24, 48, 48], 13); else if (que === 5) redondo(BLANCO, 1, 0, 0, 23); else if (que === 6) rec(TINTA, 1, [-30, -13, 60, 26], 13);
     else if (que === 7) { x.rotate(Math.PI / 2); col(otro); hoja(56, 14, 46, 6); x.fill(); }
     else { redondo(MANGO, 1, 0, 0, 34); redondo(TINTA, .12, 0, 0, 27); texto(GRANDE, "Q", 34, -ancho(GRANDE, "Q", 34) / 2, 12, TINTA); } });
 }
+// Una foto: a la izquierda de la luz, con su fondo; a la derecha ya solo queda la persona
+function laFoto(c, v) {
+  const X = -47, Y = -58, w = 94, h = 116, luz = v * w * .46; rec(BLANCO, 1, [X - 7, Y - 7, w + 14, h + 14], 15);
+  con(() => { caja(X, Y, w, h, 9); x.clip(); rec("#e9e6f5", 1, [X, Y, w, h], 0); col("#c9c3e4"); for (let i = 0; i < 8; i++) for (let j = 0; j < 10; j++) if ((i + j) % 2) x.fillRect(X + i * 12, Y + j * 12, 12, 12);
+    con(() => { x.beginPath(); x.rect(X, Y, w / 2 + luz, h); x.clip(); rec(c, 1, [X, Y, w, h], 0); redondo(BLANCO, .22, X + 18, Y + 24, 26); redondo(BLANCO, .16, X + 74, Y + 60, 34); rec(TINTA, .14, [X, Y + 82, w, 40], 0); });
+    redondo(TINTA, 1, 0, 58, 38, 44); redondo("#ffb99a", 1, 0, -10, 20, 23); col(TINTA); x.beginPath(); x.ellipse(0, -18, 23, 20, 0, Math.PI, 0); x.fill(); rec(MANGO, 1, [luz - 2, Y, 4, h], 2); });
+}
 // Lo que asoma de la carpeta: cada cosa cae a su tiempo y se queda ahí
-const ASOMA = [[-96, -190, -14, 0], [-34, -214, -5, 1], [98, -188, 15, 3], [38, -226, 6, 2]];
+const ASOMA = [[-112, -186, -16, 0], [-58, -218, -8, 1], [114, -186, 16, 3], [52, -236, 7, 2], [4, -202, -2, 9]];
 function abanico(s, techo) {
   ASOMA.forEach(([X, Y, g, que], i) => { const u = quieto.matches ? 1 : lim((s - .25 - i * .24) / .44); if (u <= 0) return; const d = Math.max(0, s - .69 - i * .24), bota = quieto.matches ? 0 : 16 * Math.exp(-7 * d) * Math.sin(22 * d); cosa(que, X, mez(techo, Y, u * u) - bota, mez(g * 4 + 20, g, sal(u)), 1, i); });
 }
-const aplasta = (s) => (quieto.matches ? 0 : [0, 1, 2, 3].reduce((a, i) => { const d = s - .69 - i * .24; return d > 0 ? a + .07 * Math.exp(-9 * d) * Math.cos(24 * d) : a; }, 0));
+const aplasta = (s) => (quieto.matches ? 0 : [0, 1, 2, 3, 4].reduce((a, i) => { const d = s - .69 - i * .24; return d > 0 ? a + .07 * Math.exp(-9 * d) * Math.cos(24 * d) : a; }, 0));
 
 /* ══ dibujo: las escenas ══════════════════════════════════════════ */
 const CY = 214, CA = 378, KX = W / 2, KY = 428, KK = 1.24, LX = 838, LY = 586, LK = 1.2;
@@ -230,7 +238,7 @@ function pintaInstalando() {
   const m = mezR(boton, [0, 0, Math.max(avance / 100 * W, 12), A], u), r = mez(boton[3] / 2, 0, u); sube(CIFRAS, n, px, M - 15, 410, BLANCO, en); manto = { r: m, rad: r, tinta: TINTA, fondo: MANGO }; rec(MANGO, 1, m, r);
   con(() => { caja(...m, r); x.clip(); sube(CIFRAS, n, px, M - 15, 410, TINTA, en); });
   const d = t - golpe, reb = quieto.matches || d < 0 ? 0 : .045 * Math.exp(-9 * d) * Math.cos(22 * d);
-  laCarpeta(mez(KX, LX, u), mez(KY, LY, u), mez(KK, LK, u), 1, reb, () => { for (const c of lluvia) { const q = lim((t - c.t0) / .62); cosa(c.tipo, c.x * (1 - .35 * q), mez(-LY / LK - 90, -150, q * q), c.giro * (1 - q) * 3, c.tipo < 4 ? .82 : 1, c.n); } abanico(9, 0); }, BLANCO, true);
+  laCarpeta(mez(KX, LX, u), mez(KY, LY, u), mez(KK, LK, u), 1, reb, () => { for (const c of lluvia) { const q = lim((t - c.t0) / .62); cosa(c.tipo, c.x * (1 - .35 * q), mez(-LY / LK - 90, -150, q * q), c.giro * (1 - q) * 3, c.tipo < 4 || c.tipo === 9 ? .82 : 1, c.n); } abanico(9, 0); }, BLANCO, true);
 }
 function pintaListo() {
   const s = t - te - .45, asi = Math.max(0, s), g = quieto.matches ? 1 : 1 - Math.exp(-5 * asi) * Math.cos(8.5 * asi), salta = quieto.matches ? 0 : .09 * Math.exp(-7 * asi) * Math.sin(20 * asi); rec(MANGO, 1, [0, 0, W, A], 0);
@@ -293,7 +301,7 @@ window.ui = { set(p) {
 // datos de ejemplo para ver el diseño en un navegador normal
 const RUTA = "C:\\Users\\Cliente\\AppData\\Local\\CinemaProductions";
 const DEMO = {
-  init: () => ({ version: "1.21.9", path: RUTA, actual: H.get("installed") ? RUTA : "", mueve: false, aviso: "", motivo: "", installed: H.get("installed") || "", needMB: 449, freeMB: 360800, desktopExists: true, autoStart: false,
+  init: () => ({ version: "1.23.0", path: RUTA, actual: H.get("installed") ? RUTA : "", mueve: false, aviso: "", motivo: "", installed: H.get("installed") || "", needMB: 590, freeMB: 360800, desktopExists: true, autoStart: false,
     discos: [["C:", "Windows", 360800, 953000], ["D:", "Eventos", 562000, 953000], ["E:", "Proyectos", 85700, 477000], ["F:", "Respaldo", H.has("lleno") ? 300 : 58300, 122000], ["G:", "", 58300, 90000], ["H:", "", 58300, 90000]].slice(0, +(H.get("discos") || 4)).map(([letra, nombre, freeMB, totalMB]) => ({ letra, nombre, freeMB, totalMB })) }),
   elegir_disco: async (l) => { const d = S.discos.find((q) => q.letra === l), path = l === "C:" ? RUTA : l + "\\Cinema Reservas"; return { path, freeMB: d.freeMB, mueve: !!S.actual && S.actual !== path, aviso: "", motivo: "" }; },
   elegir_carpeta: async () => H.has("mal") ? { path: "C:\\Program Files", motivo: "Ahí Windows pide permisos de administrador." } : { path: "D:\\Trabajo 2026\\Cinema Reservas", freeMB: 562000, mueve: !!S.actual, motivo: "", aviso: H.has("aviso") ? "Conecta siempre este disco antes de abrirla." : "" },

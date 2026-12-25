@@ -820,7 +820,7 @@ export default function ReservationForm({ reservation, initialDate = "", onClose
                       className={`relative px-4 py-1.5 rounded-full text-[11px] font-black uppercase tracking-wider transition-colors ${active ? "text-white" : "text-slate-500 hover:text-slate-800"}`}>
                       {active && (
                         <motion.span layoutId="rf-status-pill" layoutDependency={s.key} className="absolute inset-0 rounded-full"
-                          style={{ background: s.key === "Pagado" ? "#10b981" : "var(--t-from,#8b5cf6)" }}
+                          style={{ background: s.key === "Pagado" ? "#047857" : "var(--t-from,#8b5cf6)" }}
                           transition={{ type: "spring", stiffness: 500, damping: 34 }} />
                       )}
                       <span className="relative z-10">{s.label}</span>

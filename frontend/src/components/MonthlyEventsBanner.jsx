@@ -62,19 +62,41 @@ function useRotation(count, ms) {
 }
 
 // Ticker of upcoming events (rotates every 3s). Owns its index so each tick only re-renders this line.
-const MonthTicker = memo(function MonthTicker({ monthEvents, onViewAll }) {
-  const [tickerIdx] = useRotation(monthEvents.length, 3000);
+// Encima, el mes en una tira: un palito por día y una barra por evento, llena hasta lo cobrado. Al señalar
+// una barra, la línea de abajo muestra ese evento.
+const MonthTicker = memo(function MonthTicker({ monthEvents, onEventClick }) {
+  const [vuelta] = useRotation(monthEvents.length, 3000), [fijo, setFijo] = useState(null);
+  const tickerIdx = fijo !== null && monthEvents[fijo] ? fijo : vuelta;
   const tickerEvent = monthEvents[tickerIdx];
   const tickerCfg = tickerEvent ? getEventConfig(tickerEvent.event_type) : null;
   const TickerIcon = tickerCfg?.icon;
+  const dias = useMemo(() => {
+    const [y, m] = (monthEvents[0]?.event_date || "").split("-").map(Number);
+    if (!y) return [];
+    return Array.from({ length: new Date(y, m, 0).getDate() }, (_, k) => ({ d: k + 1, suyos: monthEvents.map((e, i) => [e, i]).filter(([e]) => +e.event_date.slice(8) === k + 1) }));
+  }, [monthEvents]);
   if (!tickerEvent) return null;
+  const hoy = localDate(), esteMes = tickerEvent.event_date?.slice(0, 7) === hoy.slice(0, 7);
 
   return (
+    <div>
+    <div className="tira-mes" data-testid="tira-mes" onPointerLeave={() => setFijo(null)}>
+      {dias.map(({ d, suyos }) => (
+        <span key={d} data-hoy={(esteMes && d === +hoy.slice(8)) || undefined} style={{ "--r": `${d * 16}ms` }}>
+          {suyos.length ? suyos.slice(0, 3).map(([e, i]) => {
+            const parte = e.total_amount > 0 ? Math.min(1, (e.advance_paid || 0) / e.total_amount) : 0;
+            return <button key={e.id} type="button" data-va={i === tickerIdx || undefined} style={{ "--c": getEventConfig(e.event_type).fg, "--p": parte }} aria-label={`${d}: ${e.client_name || getEventTypeName(e.event_type)}`}
+              onPointerEnter={() => setFijo(i)} onFocus={() => setFijo(i)} onBlur={() => setFijo(null)} onClick={() => onEventClick?.(e.id)}><i /></button>;
+          }) : <i className="tira-nada" />}
+          {(suyos.length > 0 || (esteMes && d === +hoy.slice(8))) && <small>{d}</small>}
+        </span>
+      ))}
+    </div>
     <div className="mt-6 relative h-14">
       <AnimatePresence mode="wait">
         <motion.button
           key={tickerEvent.id}
-          onClick={onViewAll}
+          onClick={() => onEventClick?.(tickerEvent.id)}
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0, transition: { duration: 0.25 } }}
           exit={{ opacity: 0, y: -12, transition: { duration: 0.15 } }}
@@ -95,8 +117,7 @@ const MonthTicker = memo(function MonthTicker({ monthEvents, onViewAll }) {
           )}
           <div className="flex-1 min-w-0">
             <p className="text-white font-black text-sm truncate" style={{ fontFamily: "Cabinet Grotesk, sans-serif" }}>
-              {getEventTypeName(tickerEvent.event_type) || "Evento"}
-              {tickerEvent.client_name ? ` · ${tickerEvent.client_name}` : ""}
+              {[tickerEvent.client_name, getEventTypeName(tickerEvent.event_type)].filter(Boolean).join(", ") || "Evento"}
             </p>
             <p className="text-white/60 text-xs font-semibold">
               {(() => {
@@ -109,6 +130,7 @@ const MonthTicker = memo(function MonthTicker({ monthEvents, onViewAll }) {
           <ArrowRight size={16} className="text-white/70 shrink-0" />
         </motion.button>
       </AnimatePresence>
+    </div>
     </div>
   );
 });
@@ -226,7 +248,7 @@ export default function MonthlyEventsBanner({
                 className="font-black text-white"
                 style={{
                   fontFamily: "Cabinet Grotesk, sans-serif",
-                  fontSize: "clamp(6rem, 14vw, 11rem)",
+                  fontSize: "clamp(5rem, 10vw, 8.5rem)",
                   lineHeight: 1.05,
                   letterSpacing: "-0.02em",
                   textShadow: "0 4px 40px rgba(236,72,153,0.4)",
@@ -280,7 +302,7 @@ export default function MonthlyEventsBanner({
           </div>
 
           {/* Ticker of upcoming events */}
-          <MonthTicker monthEvents={monthEvents} onViewAll={onViewAll} />
+          <MonthTicker monthEvents={monthEvents} onEventClick={onEventClick} />
         </div>
 
         {/* RIGHT — Clean "Próximos eventos" with hover/click reveal + CTA */}

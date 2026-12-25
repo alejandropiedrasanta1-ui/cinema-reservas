@@ -7,6 +7,7 @@ anterior queda como estaba. Ver instalacion.py.
 Payload (junto al exe, en _MEIPASS/payload):
   runtime.zip  -> Python embebido + dependencias ya instaladas
   app.zip      -> servidor + frontend (carpeta SISTEMA sin datos)
+  ia.zip       -> la IA que quita el fondo de las imágenes (modelo y motor): no se baja nada después
   launcher.zip -> CinemaProductions.exe + _lanzador\\ (activacion de licencia + arranque)
   version.txt, icono.ico
 """
@@ -192,13 +193,23 @@ def installed_version(t: Path) -> str:
 def space_needed_mb() -> int:
     """MB que ocupara lo instalado (tamaño descomprimido de los paquetes + margen)."""
     total = 0
-    for name in ("app.zip", "runtime.zip", "launcher.zip"):
+    for name in ("app.zip", "runtime.zip", "launcher.zip", "ia.zip"):
         try:
             with zipfile.ZipFile(res_path("payload/" + name)) as z:
                 total += sum(i.file_size for i in z.infolist())
         except Exception:
             pass
     return int(total / 1024 / 1024) + 150      # + precompilado y margen (se prepara aparte, junto a lo instalado)
+
+
+def ia_al_dia(t: Path) -> bool:
+    """¿Ya está instalada esta misma IA, entera? Entonces no se vuelve a escribir (son 120 MB)."""
+    try:
+        with zipfile.ZipFile(res_path("payload/ia.zip")) as z:
+            return (t / "ia" / "ia.json").read_bytes() == z.read("ia.json") and \
+                all((t / "ia" / i.filename).stat().st_size == i.file_size for i in z.infolist() if not i.is_dir())
+    except (OSError, KeyError, zipfile.BadZipFile):
+        return False
 
 
 def free_space_mb(t: Path) -> int:
@@ -332,9 +343,14 @@ class InstallJob:
             self.step(2)
             self._base = 15
             self._log("Preparando Python y las librerías (FastAPI, uvicorn…)")
-            inst.extraer(pay / "runtime.zip", prep / "python", lambda f: self._set(f, 30))
-            self._base = 45
-            lanzador = inst.extraer(pay / "launcher.zip", prep, lambda f: self._set(f, 15))
+            inst.extraer(pay / "runtime.zip", prep / "python", lambda f: self._set(f, 24))
+            self._base = 39
+            lanzador = inst.extraer(pay / "launcher.zip", prep, lambda f: self._set(f, 11))
+            self._base = 50
+            ia = not ia_al_dia(t)
+            if ia:
+                self._log("Preparando la IA que quita el fondo de las imágenes…")
+                inst.extraer(pay / "ia.zip", prep / "ia", lambda f: self._set(f, 10))
 
             # 4 ─ probar antes de reemplazar nada
             self.step(3)
@@ -367,6 +383,8 @@ class InstallJob:
                 shutil.copy2(pay / "icono.ico", prep / "icono.ico")
             try:
                 cambio.poner(prep / "python", "python")
+                if ia:
+                    cambio.poner(prep / "ia", "ia")
                 for n in programa:                       # los datos del cliente no se tocan
                     if n not in inst.DATOS or not (t / "app" / n).exists():
                         cambio.poner(prep / "app" / n, "app/" + n)

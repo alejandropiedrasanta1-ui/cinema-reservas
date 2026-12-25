@@ -5,7 +5,7 @@ import { getCalendarEvents, peekApi } from "@/lib/api";
 import {
   ChevronLeft, ChevronRight, Plus, Search, CalendarDays, CalendarCheck,
   LayoutGrid, List, MapPin, Wallet, Sparkles, CalendarClock, ArrowRight,
-  PartyPopper, Bell, Zap, Flame,
+  Flame,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useSettings } from "@/context/SettingsContext";
@@ -61,7 +61,7 @@ const MonthGrid = memo(function MonthGrid({ year, month, eventsByDate, nextEvent
 
   return (
     <motion.div key={`grid-${month}-${year}`} initial={{ opacity: 0, x: lado.current * 22 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
-      className="grid grid-cols-7 gap-1 sm:gap-1.5 p-1.5 sm:p-3" data-testid="calendar-grid">
+      className="cal-mes grid grid-cols-7 gap-1 sm:gap-1.5 p-1.5 sm:p-3" style={{ "--filas": Math.ceil(cells.length / 7) }} data-testid="calendar-grid">
       {cells.map((day, i) => {
         const dayEvents = day ? (eventsByDate.get(`${year}-${pad2(month + 1)}-${pad2(day)}`) || NO_EVENTS) : NO_EVENTS;
         const visible = dayEvents.slice(0, 3);
@@ -82,7 +82,7 @@ const MonthGrid = memo(function MonthGrid({ year, month, eventsByDate, nextEvent
         return (
           <div
             key={i}
-            className={`cal-cell-in ${left ? "cal-countdown" : ""} relative min-h-[60px] sm:min-h-[112px] p-1 sm:p-2 rounded-xl sm:rounded-2xl border group/cell overflow-hidden transition-[transform,translate,scale,rotate,background-color,border-color,box-shadow] duration-200 ${
+            className={`cal-cell-in ${left ? "cal-countdown" : ""} cal-dia relative min-h-[60px] p-1 sm:p-2 rounded-xl sm:rounded-2xl border group/cell overflow-hidden transition-[transform,translate,scale,rotate,background-color,border-color,box-shadow] duration-200 ${
               liftable ? "hover:translate-y-[-3px] hover:scale-[1.035]" : ""
             } ${
               !day ? "bg-transparent border-transparent" :
@@ -244,7 +244,8 @@ export default function CalendarView() {
   const { tr, language, formatCurrency, formatMoney } = useSettings();
   const es = language === "es";
 
-  useEffect(() => { getCalendarEvents().then(setEvents).catch(console.error); }, []);
+  const [cargado, setCargado] = useState(false);
+  useEffect(() => { getCalendarEvents().then((l) => { setEvents(l); setCargado(true); }).catch(console.error); }, []);
 
   const year = currentDate.getFullYear();
   const month = currentDate.getMonth();
@@ -322,7 +323,7 @@ export default function CalendarView() {
         title={viewMode === "list" ? tr.nav.reservations : tr.nav.calendar}
         subtitle={viewMode === "list"
           ? `${events.length} ${es ? (events.length === 1 ? "reserva en total" : "reservas en total") : (events.length === 1 ? "reservation" : "reservations")}`
-          : `${tr.months[month]} ${year} · ${monthEvents.length} ${es ? (monthEvents.length === 1 ? "evento" : "eventos") : (monthEvents.length === 1 ? "event" : "events")}`}
+          : `${monthEvents.length} ${es ? (monthEvents.length === 1 ? "evento" : "eventos") : (monthEvents.length === 1 ? "event" : "events")}${monthRevenue ? `, ${formatCurrency(monthRevenue)}` : ""}`}
         gradient="linear-gradient(135deg,#f97316,#ec4899,#8b5cf6)"
         right={(
           <>
@@ -348,224 +349,46 @@ export default function CalendarView() {
         )}
       />
 
-      {/* Notificación GLOBAL sticky si el evento es hoy o mañana */}
-      <AnimatePresence>
-        {viewMode !== "list" && nextEvent && daysToNext !== null && daysToNext <= 1 && (() => {
-          const c = getColor(nextEvent.event_type);
-          const cfgG = getEventConfig(nextEvent.event_type);
-          const GIcon = cfgG.icon;
-          const isToday = daysToNext === 0;
-          return (
-            <motion.div
-              initial={{ opacity: 0, y: -8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8, transition: { duration: 0.12 } }}
-              transition={{ duration: 0.2, ease: "easeOut" }}
-              className="mb-4 rounded-2xl overflow-hidden shadow-lg cursor-pointer relative"
-              onClick={() => navigate(`/reservaciones/${nextEvent.id}`)}
-              data-testid="urgent-event-notification"
-              style={{
-                background: isToday
-                  ? "linear-gradient(90deg,#ef4444,#f97316)"
-                  : "linear-gradient(90deg,#f97316,#f59e0b)",
-              }}
-            >
-              <div className="relative flex items-center gap-3 px-5 py-3 text-white">
-                {/* campana: aviso real → solo un parpadeo suave de opacidad si es HOY */}
-                <div className="w-10 h-10 rounded-xl bg-white/25 flex items-center justify-center shrink-0">
-                  <Bell size={18} strokeWidth={2.5} className={isToday ? "animate-pulse" : ""} />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-[10px] font-black uppercase tracking-widest text-white/90 leading-none mb-1">
-                    {isToday ? (es ? "¡Atención! Evento HOY" : "Heads up! Event TODAY") : (es ? "¡Prepárate! Evento mañana" : "Get ready! Event tomorrow")}
-                  </p>
-                  <p className="text-sm font-black truncate leading-tight">
-                    {getEventTypeName(nextEvent.event_type)} · {nextEvent.client_name}
-                    {nextEvent.event_time ? ` · ${nextEvent.event_time}` : ""}
-                  </p>
-                </div>
-                <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/25 text-[11px] font-black shrink-0">
-                  <GIcon size={12} strokeWidth={2.4} />
-                  {nextEvent.venue || fmtDate(nextEvent.event_date)}
-                </div>
-                <ArrowRight size={16} className="shrink-0 opacity-90" />
-              </div>
-            </motion.div>
-          );
-        })()}
-      </AnimatePresence>
-
-      {/* Próximo evento — Banner destacado */}
+      {/* Próximo evento, en un renglón: así el mes entero cabe en la ventana. Hoy o mañana se enciende */}
       {viewMode !== "list" && nextEvent && (() => {
-        const c = getColor(nextEvent.event_type);
-        const cfgN = getEventConfig(nextEvent.event_type);
-        const NIcon = cfgN.icon;
-        const isToday = daysToNext === 0;
-        const isSoon = daysToNext !== null && daysToNext <= 1;
-        const isThisWeek = daysToNext !== null && daysToNext <= 7;
-        const jumpToNext = () => {
-          const [ny, nm] = nextEvent.event_date.split("-").map(Number);
-          goTo(ny, nm - 1, 0);
-        };
+        const c = getColor(nextEvent.event_type), NIcon = getEventConfig(nextEvent.event_type).icon;
+        const isToday = daysToNext === 0, isSoon = daysToNext !== null && daysToNext <= 1;
+        const [ny, nm, nd] = nextEvent.event_date.split("-").map(Number);
+        const cuando = new Date(ny, nm - 1, nd).toLocaleDateString(es ? "es-GT" : "en-US", { weekday: "short", day: "numeric", month: "short" }).replace(/[.,]/g, "");
         return (
-          <motion.div
-            initial={{ opacity: 0, y: -8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.22, ease: "easeOut" }}
-            className="relative mb-6 rounded-[28px] overflow-hidden cursor-pointer group"
-            onClick={() => navigate(`/reservaciones/${nextEvent.id}`)}
-            data-testid="next-event-banner"
-          >
-            {/* Fondo con gradiente sutil del color del evento */}
-            <div
-              className="absolute inset-0"
-              style={{
-                background: `linear-gradient(120deg, ${c.fg}18 0%, ${c.fg}08 45%, rgb(var(--panel) / 0.6) 100%)`,
-              }}
-            />
-            {/* Ondas (quietas, a su opacidad media) */}
-            <div
-              className="absolute -top-20 -right-20 w-64 h-64 rounded-full pointer-events-none"
-              style={{ background: `radial-gradient(circle, ${c.fg}30, transparent 70%)`, opacity: 0.7 }}
-            />
-            <div
-              className="absolute -bottom-24 -left-16 w-72 h-72 rounded-full pointer-events-none"
-              style={{ background: `radial-gradient(circle, ${c.fg}22, transparent 70%)`, opacity: 0.55, transform: "scale(1.05)" }}
-            />
-
-            <div className="relative glass rounded-[28px] border-white/60 shadow-lg group-hover:shadow-2xl transition-shadow duration-500 px-6 py-5 sm:px-8 sm:py-6">
-              <div className="flex flex-col xl:flex-row items-start xl:items-center gap-5 xl:gap-8">
-                {/* Icono + Estado */}
-                <div className="flex items-center gap-4 shrink-0">
-                  <div
-                    className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-3xl flex items-center justify-center shadow-xl shrink-0"
-                    style={{ background: `linear-gradient(135deg, ${c.fg}, ${c.fg}dd)` }}
-                  >
-                    <NIcon size={30} className="text-white" strokeWidth={2} />
-                    {isSoon && (
-                      <div className="absolute -top-1 -right-1 w-6 h-6 rounded-full bg-red-500 flex items-center justify-center shadow-md ring-2 ring-white">
-                        <Bell size={11} className="text-white" strokeWidth={2.6} />
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="min-w-0">
-                    <motion.p
-                      className="text-[11px] font-black uppercase tracking-[0.18em] mb-1 flex items-center gap-1.5"
-                      style={{ color: tinta(c.fg) }}
-                    >
-                      <PartyPopper size={12} strokeWidth={2.4} />
-                      {es ? "Próximo evento" : "Next event"}
-                    </motion.p>
-                    <h2
-                      className="text-2xl sm:text-3xl font-black tracking-tight leading-tight text-slate-900"
-                      style={{ fontFamily: "Cabinet Grotesk, sans-serif" }}
-                    >
-                      {getEventTypeName(nextEvent.event_type) || "Evento"}
-                    </h2>
-                    <p className="text-sm text-slate-600 font-semibold mt-0.5 sm:truncate">
-                      {nextEvent.package_type ? `${nextEvent.package_type} · ` : ""}{nextEvent.client_name}
-                      {nextEvent.venue ? ` · ${nextEvent.venue}` : ""}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Contador de días */}
-                <div className="flex flex-wrap items-center gap-4 xl:ml-auto">
-                  <div className="flex flex-col items-center px-5 py-3 rounded-2xl bg-white/70 border border-white/80 shadow-xs">
-                    <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                      {es ? "Fecha" : "Date"}
-                    </span>
-                    <span className="text-base font-black text-slate-800 mt-0.5">
-                      {fmtDate(nextEvent.event_date)}
-                    </span>
-                    {nextEvent.event_time && (
-                      <span className="text-[11px] text-slate-500 font-bold mt-0.5">
-                        {nextEvent.event_time}
-                      </span>
-                    )}
-                  </div>
-
-                  <div
-                    className="relative flex flex-col items-center px-5 py-3 rounded-2xl shadow-md min-w-[110px] cal-countdown-box"
-                    style={{
-                      background: isToday
-                        ? "linear-gradient(135deg,#ef4444,#f97316)"
-                        : isSoon
-                          ? "linear-gradient(135deg,#f97316,#f59e0b)"
-                          : `linear-gradient(135deg, ${c.fg}, ${c.fg}cc)`,
-                    }}
-                  >
-                    <span className="relative text-[10px] font-black text-white/90 uppercase tracking-widest">
-                      {es ? "Faltan" : "In"}
-                    </span>
-                    <motion.span
-                      key={daysToNext}
-                      initial={{ y: 6, opacity: 0 }}
-                      animate={{ y: 0, opacity: 1 }}
-                      transition={{ duration: 0.2 }}
-                      className="relative text-3xl font-black text-white leading-none mt-0.5"
-                      style={{ fontFamily: "Cabinet Grotesk, sans-serif" }}
-                    >
-                      {isToday ? (es ? "¡Hoy!" : "Today!") : <CountUp value={daysToNext} />}
-                    </motion.span>
-                    {!isToday && (
-                      <span className="relative text-[11px] font-black text-white/95 mt-0.5">
-                        {daysToNext === 1 ? (es ? "día" : "day") : (es ? "días" : "days")}
-                      </span>
-                    )}
-                  </div>
-
-                  <motion.button
-                    whileHover={{ scale: 1.06, x: 2 }}
-                    whileTap={{ scale: 0.94 }}
-                    onClick={(e) => { e.stopPropagation(); jumpToNext(); }}
-                    className="hidden sm:flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-white/80 hover:bg-white text-slate-700 text-xs font-black shadow-xs hover:shadow-md transition-shadow"
-                    data-testid="jump-to-next-event-btn"
-                  >
-                    {es ? "Ver en calendario" : "View in calendar"} <ArrowRight size={13} />
-                  </motion.button>
-                </div>
-              </div>
-
-              {/* Barra de progreso del mes actual (sub-info) */}
-              <div className="mt-5 pt-4 border-t border-white/60 flex items-center gap-4 flex-wrap text-xs">
-                <div className="flex items-center gap-1.5 text-slate-600 font-bold">
-                  <Wallet size={13} className="text-slate-400" />
-                  {formatCurrency(monthRevenue)}
-                </div>
-                {isThisWeek && !isSoon && (
-                  <>
-                    <span className="text-slate-300">·</span>
-                    <div className="flex items-center gap-1.5 text-amber-600 font-black">
-                      <Zap size={13} strokeWidth={2.5} />
-                      {es ? "¡Esta semana!" : "This week!"}
-                    </div>
-                  </>
-                )}
-              </div>
+          <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22, ease: "easeOut" }}
+            className="cal-proximo glass" data-urgente={isSoon || undefined} data-testid="next-event-banner"
+            style={{ "--c": isSoon ? (isToday ? "#dc2626" : "#c2410c") : c.fg, "--ct": tinta(c.fg) }} onClick={() => navigate(`/reservaciones/${nextEvent.id}`)}>
+            <span className="cal-proximo-icono"><NIcon size={24} strokeWidth={2.1} /></span>
+            <div className="min-w-0 flex-1">
+              <h2 className="truncate" style={{ fontFamily: "Cabinet Grotesk, sans-serif" }}>{nextEvent.client_name || getEventTypeName(nextEvent.event_type)}</h2>
+              <p className="truncate">{[getEventTypeName(nextEvent.event_type), nextEvent.venue].filter(Boolean).join(", ")}</p>
             </div>
+            <button type="button" className="cal-proximo-dia" onClick={(e) => { e.stopPropagation(); goTo(ny, nm - 1, 0); }} data-testid="jump-to-next-event-btn" title={es ? "Ver en el calendario" : "View in calendar"}>
+              <b>{cuando}</b>{nextEvent.event_time && <span>{nextEvent.event_time}</span>}
+            </button>
+            <span className="cal-proximo-faltan" key={daysToNext}>
+              {isToday ? (es ? "Hoy" : "Today") : <><b style={{ fontFamily: "Cabinet Grotesk, sans-serif" }}><CountUp value={daysToNext} /></b>{daysToNext === 1 ? (es ? "día" : "day") : (es ? "días" : "days")}</>}
+            </span>
           </motion.div>
         );
       })()}
 
       {/* Banner vacío si no hay próximo evento */}
-      {viewMode !== "list" && !nextEvent && (
+      {viewMode !== "list" && !nextEvent && !cargado && <div className="cal-proximo glass" style={{ height: 78, "--c": "var(--t-from)" }} aria-hidden="true" />}
+      {viewMode !== "list" && !nextEvent && cargado && (
         <motion.div
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
-          className="mb-6 glass rounded-[28px] px-6 py-6 flex items-center gap-4 border-white/60"
+          className="mb-4 glass rounded-[22px] px-4 py-3 flex items-center gap-4 border-white/60"
           data-testid="next-event-banner-empty"
         >
           <div className="w-14 h-14 rounded-2xl btn-primary flex items-center justify-center shadow-md">
             <CalendarClock size={24} className="text-white" strokeWidth={2} />
           </div>
           <div className="flex-1">
-            <p className="text-[11px] font-black uppercase tracking-widest text-slate-400">
-              {es ? "Sin próximos eventos" : "No upcoming events"}
-            </p>
             <p className="text-lg font-black text-slate-800" style={{ fontFamily: "Cabinet Grotesk, sans-serif" }}>
-              {es ? "Crea tu primera reserva" : "Create your first reservation"}
+              {events.length ? (es ? "Sin próximos eventos" : "No upcoming events") : es ? "Crea tu primera reserva" : "Create your first reservation"}
             </p>
           </div>
           <motion.button whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.96 }}

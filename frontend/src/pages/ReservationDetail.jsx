@@ -53,8 +53,8 @@ export default function ReservationDetail() {
   const { toast } = useToast();
   const { tr, formatMoney } = useSettings();
   const dt = tr.detail;
-  // si ya se abrió hace poco, sale al instante y se refresca en silencio
-  const [cached] = useState(() => peekApi(`/reservations/${id}`) ?? null);
+  // si ya se abrió hace poco, o viene de una lista, sale al instante con lo que ya se sabe y se refresca en silencio
+  const [cached] = useState(() => peekApi(`/reservations/${id}`) ?? peekApi("/reservations")?.find((r) => r.id === id) ?? null);
   const [reservation, setReservation] = useState(cached);
   const [loading, setLoading] = useState(!cached);
   const [uploading, setUploading] = useState(false);
@@ -288,6 +288,7 @@ export default function ReservationDetail() {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.22, ease: easeOut }}
         className="relative overflow-hidden rounded-[32px] mb-6 rd-hero"
+        style={{ "--cobrado": paidPct / 100 }}
         data-testid="reservation-hero"
       >
         {/* Aurora backgrounds */}
@@ -553,7 +554,7 @@ export default function ReservationDetail() {
         </div>
 
         {/* ============= RIGHT ============= (en el teléfono va primero: lo que deben, sin bajar) */}
-        <div className="space-y-5 order-first lg:order-none">
+        <div className="rd-lado space-y-5 order-first lg:order-none">
           {/* Payment card with animated ring */}
           <motion.div
             initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.12, ease: easeOut }}

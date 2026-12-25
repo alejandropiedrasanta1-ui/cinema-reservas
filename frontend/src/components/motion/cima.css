@@ -1,0 +1,18 @@
+/* El año como una subida (Cima.jsx) */
+.cima { --c: cubic-bezier(.65, 0, .35, 1); margin-top: 18px; }
+.cima-cielo { position: relative; height: 118px; } .cima-cielo > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.cima polyline { fill: none; stroke-width: 4; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; stroke: var(--b); } .cima .cima-falta { stroke-dasharray: 2 9; opacity: .55; }
+.cima-sube { animation: cima-sube .9s .1s var(--c) both; } @keyframes cima-sube { from { clip-path: inset(-20% 100% 0 0); } to { clip-path: inset(-20% -2% 0 0); } }
+.cima-aqui { position: absolute; width: 18px; height: 18px; margin: -9px; border-radius: 50%; background: rgb(var(--panel)); border: 5px solid var(--b); transition: left .3s cubic-bezier(.23, 1, .32, 1), top .3s cubic-bezier(.23, 1, .32, 1); animation: cima-llega .4s .85s cubic-bezier(.3, 1.6, .5, 1) backwards; } @keyframes cima-llega { from { scale: 0; } }
+.cima-aqui b { position: absolute; bottom: 20px; right: -14px; white-space: nowrap; padding: 3px 9px; border-radius: 9px; background: var(--b); color: #fff; font-size: .82rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.cima-bandera { position: absolute; left: 97%; width: 30px; height: 44px; margin-top: -44px; animation: cima-planta .45s .7s cubic-bezier(.3, 1.6, .5, 1) backwards; transform-origin: 10% 100%; } @keyframes cima-planta { from { transform: translateY(-26px) rotate(18deg); opacity: 0; } }
+.cima-bandera svg { width: 100%; height: 100%; overflow: visible; } .cima-bandera path { fill: none; stroke: var(--color-slate-400); stroke-width: 3; stroke-linecap: round; } .cima-bandera .cima-tela { fill: var(--color-slate-300); stroke: none; transition: fill .3s; } .cima-bandera[data-llego] .cima-tela { fill: #f59e0b; animation: cima-ondea 1.1s 1.1s ease-in-out 3; transform-origin: 5px 10px; } @keyframes cima-ondea { 50% { transform: skewY(-9deg) scaleX(.92); } }
+.cima-meses { display: grid; grid-template-columns: repeat(12, 1fr); width: 96%; margin-top: 6px; } .cima-meses button { justify-self: end; width: 26px; margin-right: -13px; padding: 4px 0; border-radius: 8px; font-size: .8rem; font-weight: 700; color: var(--color-slate-500); } .cima-meses button[data-hoy] { color: var(--color-slate-900); } .cima-meses button[data-toca] { background: var(--b); color: #fff; }
+[data-dark="true"] .cima-meses button[data-hoy] { color: #f3f6fb; } [data-dark="true"] .cima-meses button:not([data-hoy], [data-toca]) { color: #9ba8bd; }
+[data-animations="false"] .cima * { animation: none; transition: none; } @media (prefers-reduced-motion: reduce) { .cima * { animation: none !important; transition: none !important; } }
+
+/* La IA quitando un fondo (RecorteIA.jsx) */
+.recorte { position: relative; width: 100%; height: 100%; overflow: hidden; border-radius: inherit; background: repeating-conic-gradient(rgb(148 163 184 / .35) 0 25%, transparent 0 50%) 50% / 18px 18px, rgb(var(--panel)); }
+.recorte img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: .3; } .recorte .recorte-va { opacity: 1; animation: recorte-va 1.5s cubic-bezier(.65, 0, .35, 1) infinite alternate; } @keyframes recorte-va { from { clip-path: inset(0 0 0 0); } to { clip-path: inset(0 0 100% 0); } }
+.recorte i { position: absolute; inset: 0; border-bottom: 3px solid var(--t-from); box-shadow: 0 10px 22px -4px var(--t-from); animation: recorte-luz 1.5s cubic-bezier(.65, 0, .35, 1) infinite alternate; } @keyframes recorte-luz { from { transform: none; } to { transform: translateY(-100%); } }
+[data-animations="false"] .recorte * { animation: none; } @media (prefers-reduced-motion: reduce) { .recorte * { animation: none !important; } }

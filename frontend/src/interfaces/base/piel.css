@@ -1,4 +1,4 @@
-/* La piel de una interfaz total: con <html data-piel="…"> puesto, las pantallas de siempre (Ajustes, Datos,
+/* La piel de una interfaz: con <html data-piel="…"> puesto, las pantallas de siempre (Ajustes, Datos,
    Apariencia, Actualizaciones), los formularios, las ventanas y los avisos toman sus colores, letra y formas.
    Colores: --p-fondo --p-carta --p-carta2 --p-tinta --p-suave --p-linea --p-acento --p-acento-tinta
    Formas:  --p-radio --p-radio-boton --p-borde (grosor y tipo) --p-sombra   Letras: --p-letra --p-titular */
@@ -13,7 +13,7 @@ html[data-piel] :is(body, #root) {
   --color-purple-50: var(--color-indigo-50); --color-purple-100: var(--color-indigo-100); --color-purple-500: var(--p-acento); --color-purple-600: var(--color-indigo-600); --color-purple-700: var(--color-indigo-700);
   background-color: var(--p-fondo) !important; color: var(--p-tinta);
 }
-[data-piel] body, [data-piel] :is(button, input, select, textarea) { font-family: "Twemoji Country Flags", var(--p-letra) !important; }
+[data-piel] body, [data-piel] :is(button, input, select, textarea):not(.if-raiz:not(.if-total) *) { font-family: "Twemoji Country Flags", var(--p-letra) !important; }
 [data-piel] :is([style*="Cabinet Grotesk"], h1, h2, h3, .momento > p, .proceso-num):not(.if-raiz > * *:not(.if-clasica *)) { font-family: "Twemoji Country Flags", var(--p-titular, var(--p-letra)) !important; }
 [data-piel] :is(.blob, .decor-haz, .sec-blobs, .pb-luz) { display: none !important; }
 
@@ -57,3 +57,10 @@ html[data-piel]:not([data-dark="true"]) .if-clasica .text-slate-300 { color: var
 [data-piel] .aviso-dibujo:is([data-tipo="cobro"], [data-tipo="bien"], [data-tipo="copia"]) { background: var(--p-e-ok, var(--p-e4)) !important; color: var(--p-e-tinta) !important; --gr-fondo: var(--p-e-ok, var(--p-e4)) !important; }
 /* lo que tapa la pantalla detrás de una ventana siempre oscurece, también en modo oscuro */
 [data-piel] .fixed.inset-0:is([class*="bg-slate-900/"], [class*="bg-slate-950/"], [class*="bg-black/"]) { background-color: rgb(0 0 0 / .55) !important; }
+/* con un acento claro (modo oscuro), lo que va encima cambia a la tinta del acento: la opción elegida, el icono de la página y los interruptores */
+[data-piel] button.text-white:has(> .btn-primary) { color: var(--p-acento-tinta) !important; }
+[data-piel] [data-testid="page-header"] [style*="--t-from"] > svg { color: var(--p-acento-tinta) !important; }
+[data-piel] .enciende [role="switch"][aria-checked="true"] { background: var(--p-acento-tinta) !important; } [data-piel] .enciende [role="switch"][aria-checked="true"] > span { background: var(--p-acento) !important; }
+/* en oscuro, los textos de acento (roles, enlaces) van casi a su color pleno: mezclados con la carta no se leían */
+html[data-piel][data-dark="true"] :is(body, #root) { --color-indigo-300: color-mix(in oklab, var(--p-acento) 90%, var(--p-carta)); --color-indigo-400: color-mix(in oklab, var(--p-acento) 94%, var(--p-carta)); }
+[data-piel] button.text-white:has(> [style*="--t-from"]) { color: var(--p-acento-tinta) !important; } [data-piel] button.text-white:has(> .bg-slate-900) { color: var(--p-carta) !important; }

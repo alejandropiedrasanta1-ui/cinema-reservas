@@ -79,7 +79,7 @@ NOMBRE = "Cinema Reservas"
 # todo lo que la app pone en su carpeta: es lo único que se mueve o se borra. Si alguien guarda ahí
 # otra cosa, no se toca
 DATOS_FUERA_DE_APP = ("ventana.json", "webview", "ssl", "herramientas")
-PROPIOS = ("app", "python", "_lanzador", EXE, "icono.ico", "version.txt", "instalador.log", "temp", "_descargas",
+PROPIOS = ("app", "python", "ia", "_lanzador", EXE, "icono.ico", "version.txt", "instalador.log", "temp", "_descargas",
            "_nuevo", "_anterior", *DATOS_FUERA_DE_APP)
 
 
@@ -256,7 +256,8 @@ def extraer(zip_: Path, destino: Path, avance=lambda f: None) -> list[str]:
     raiz = destino.resolve()
     with zipfile.ZipFile(zip_) as z:
         infos = z.infolist()
-        for i, info in enumerate(infos):
+        total, hecho, dicho = sum(i.file_size for i in infos) or 1, 0, 0        # por tamaño: la IA son 90 MB en un solo archivo
+        for info in infos:
             fuera = (raiz / info.filename).resolve()
             if not fuera.is_relative_to(raiz):
                 raise ValueError("el paquete trae una ruta no permitida")
@@ -265,9 +266,12 @@ def extraer(zip_: Path, destino: Path, avance=lambda f: None) -> list[str]:
                 continue
             fuera.parent.mkdir(parents=True, exist_ok=True)
             with z.open(info) as a, open(fuera, "wb") as b:
-                shutil.copyfileobj(a, b, 1 << 20)
-            if i % 40 == 0:
-                avance(i / (len(infos) or 1))
+                while trozo := a.read(1 << 20):
+                    b.write(trozo)
+                    hecho += len(trozo)
+                    if hecho - dicho > 2 << 20:
+                        dicho = hecho
+                        avance(hecho / total)
     avance(1)
     return sorted({i.filename.split("/", 1)[0] for i in infos})
 

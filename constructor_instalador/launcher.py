@@ -235,9 +235,10 @@ def do_uninstall(wipe: bool) -> bool:
             pass
     stop_server()
     start = Path(os.environ.get("APPDATA", "")) / "Microsoft/Windows/Start Menu/Programs/Cinema Reservas"
-    paths = [_desktop() / "Cinema Reservas.lnk",
-             Path(os.environ.get("USERPROFILE", "")) / "Desktop" / "Cinema Reservas.lnk",
-             start, HOME / "python", HOME / Path(sys.executable).name, HOME / "_lanzador",
+    prueba = bool(os.environ.get("CP_INSTALL_DIR"))     # instalación de prueba: no puso accesos ni registro, no los quita
+    paths = [] if prueba else [_desktop() / "Cinema Reservas.lnk",
+                               Path(os.environ.get("USERPROFILE", "")) / "Desktop" / "Cinema Reservas.lnk", start]
+    paths += [HOME / "python", HOME / "ia", HOME / Path(sys.executable).name, HOME / "_lanzador",
              HOME / "icono.ico", HOME / "version.txt"]
     paths += [HOME / n for n in ("temp", "_descargas", "_nuevo", "_anterior", "instalador.log")]
     if not wipe:
@@ -278,8 +279,8 @@ def do_uninstall(wipe: bool) -> bool:
         subprocess.Popen(cmd, creationflags=detached | 0x01000000)
     except OSError:
         subprocess.Popen(cmd, creationflags=detached)
-    for key in (UNINSTALL_KEY, r"Software\Classes\AppUserModelId\CinemaProductions.CinemaReservas",
-                r"Software\Classes\cinemareservas"):
+    for key in () if prueba else (UNINSTALL_KEY, r"Software\Classes\AppUserModelId\CinemaProductions.CinemaReservas",
+                                  r"Software\Classes\cinemareservas"):
         _delete_reg_tree(key)
     return True
 

@@ -1,0 +1,89 @@
+/* Sala, Bandas, Lente, Frase y Maqueta: las páginas que no dibujan ellas (lista, ficha, ajustes, datos, apariencia,
+   actualizaciones). La piel (base/piel.css) pone colores y letra; aquí van el marco, las pestañas y cómo entra cada una. */
+.if-hoja { padding: 26px clamp(16px, 2.6vw, 44px) 60px; min-height: calc(100vh - 60px); }
+[data-interfaz]:has(> main > .if-hoja) { background: var(--p-fondo); }
+.if-hoja .if-clasica > * { max-width: 80rem; }
+html[data-piel] .if-hoja .if-clasica input.bg-transparent.bg-transparent { background-color: transparent !important; }
+.if-hoja .if-clasica > * > :is(.px-4, .px-6) { padding-inline: 0; padding-top: 0; }
+.if-hoja[data-vista="ajustes"] { display: grid; grid-template-columns: minmax(200px, 270px) minmax(0, 62rem); justify-content: center; align-items: start; gap: clamp(18px, 2.4vw, 40px); }
+.if-barra a[aria-current="page"] { box-shadow: inset 0 -3px 0 var(--p-marca, transparent); }
+
+/* pestañas de Ajustes */
+.if-pestanas { position: sticky; top: 84px; display: grid; gap: 4px; max-height: calc(100vh - 110px); overflow-y: auto; scrollbar-width: none; }
+.if-pestanas button { display: flex; align-items: center; gap: 12px; padding: 11px 14px; text-align: left; font-weight: 600; color: var(--p-suave); border-radius: var(--p-radio-boton); transition: color .15s, background-color .2s, padding .3s cubic-bezier(.23, 1, .32, 1), scale .16s; }
+.if-pestanas button:hover { color: var(--p-tinta); }
+.if-pestanas svg { flex: none; transition: transform .35s cubic-bezier(.3, 1.6, .5, 1); } .if-pestanas button:is(:hover, [aria-current]) svg { transform: scale(1.18); }
+.if-pestanas button[aria-current] { background: var(--p-acento); color: var(--p-acento-tinta); }
+.if-hoja .sec-pestana { animation: hj-seccion .32s cubic-bezier(.23, 1, .32, 1) both; } @keyframes hj-seccion { from { opacity: 0; transform: translateY(14px); } }
+
+/* ── cómo entra la página ── */
+/* empieza cuando la página ya tiene algo que enseñar: si no, la cortina se abría sobre un hueco */
+.if-hoja:not(:has(> .if-clasica > * > *)), .if-hoja:not(:has(> .if-clasica > * > *))::after { animation: none !important; opacity: 0; }
+.if-hoja[data-repite], .if-hoja[data-repite]::after { animation: none !important; }
+.if-hoja:has(.cp-tarda.max-w-7xl), .if-hoja:has(.cp-tarda.max-w-7xl)::after { animation: none !important; }      /* la ficha mientras llega */
+/* aquí la entrada la hace la interfaz: el fundido de la clásica dejaba la cortina pasando sobre una hoja en blanco */
+.if-hoja .if-clasica > *, .if-hoja :is(.rd-hero, .rd-lado > *, [data-pagina="ficha"] .glass.rounded-3xl, [data-testid="page-header"], [data-testid="partner-debt-banner"], [data-testid="annual-goal-card"]) { opacity: 1 !important; transform: none !important; }
+.if-hoja { animation-duration: .46s; animation-timing-function: cubic-bezier(.3, .7, .2, 1); animation-fill-mode: backwards; }      /* «backwards»: al terminar no queda recorte en páginas largas. Por separado: sin nombre, el compilador convierte «animation» en «none» */
+
+/* Sala: el cabezal rojo la va descubriendo */
+.if-hoja[data-hoja="sala"] { margin: 8px; min-height: calc(100vh - 76px); border-radius: 4px; background: var(--p-hoja); position: relative; animation-name: hj-sala; } @keyframes hj-sala { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+.if-hoja[data-hoja="sala"]::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 100%; border-left: 3px solid var(--p-marca); pointer-events: none; animation: hj-cabezal .46s cubic-bezier(.3, .7, .2, 1) both; } @keyframes hj-cabezal { 0% { transform: none; opacity: 1; } 92% { opacity: 1; } 100% { transform: translateX(100%); opacity: 0; } }
+.if-hoja[data-hoja="sala"] { overflow: clip; }
+[data-hoja="sala"] .if-pestanas button[aria-current] { box-shadow: inset 4px 0 0 var(--p-marca); padding-left: 20px; }
+
+/* Bandas: franjas que se abren */
+.if-hoja[data-hoja="bandas"] { animation-name: hj-bandas; } @keyframes hj-bandas { from { clip-path: polygon(0 0, 0 0, 0 25%, 0 25%, 0 25%, 0 50%, 0 50%, 0 75%, 0 75%, 0 100%, 0 100%); transform: translateX(-3%); } to { clip-path: polygon(0 0, 100% 0, 100% 25%, 100% 25%, 100% 25%, 100% 50%, 100% 50%, 100% 75%, 100% 75%, 100% 100%, 0 100%); } }
+[data-hoja="bandas"] .if-pestanas { gap: 0; }
+[data-hoja="bandas"] .if-pestanas button { border-radius: 0; padding: 13px 16px; font-weight: 700; color: var(--k-t); background: linear-gradient(var(--k), var(--k)) 0 0 / 10px 100% no-repeat; color: var(--p-tinta); padding-left: 24px; transition: background-size .4s cubic-bezier(.7, 0, .16, 1), color .2s .1s, scale .16s; }
+[data-hoja="bandas"] .if-pestanas button:hover { background-size: 18px 100%; } [data-hoja="bandas"] .if-pestanas button[aria-current] { background-size: 100% 100%; background-color: transparent; color: var(--k-t); }
+:is([data-hoja="bandas"] .if-pestanas button, [data-hoja="bandas"] .sec-pestana) { --k: #e5432d; --k-t: #000; }
+[data-hoja="bandas"] .if-pestanas button:nth-child(6n + 2) { --k: #1f3fbf; --k-t: #fff; } [data-hoja="bandas"] .if-pestanas button:nth-child(6n + 3) { --k: #f2b01e; } [data-hoja="bandas"] .if-pestanas button:nth-child(6n + 4) { --k: #0e5c45; --k-t: #fff; } [data-hoja="bandas"] .if-pestanas button:nth-child(6n + 5) { --k: #ec6f97; } [data-hoja="bandas"] .if-pestanas button:nth-child(6n) { --k: #5b2a86; --k-t: #fff; }
+
+/* Lente: el diafragma se abre */
+.if-hoja[data-hoja="lente"] { animation-name: hj-lente; animation-duration: .5s; } @keyframes hj-lente { from { clip-path: circle(0 at 50% 42vh); } to { clip-path: circle(120vmax at 50% 42vh); } }
+[data-hoja="lente"] .if-pestanas { gap: 0; border-left: 1px solid var(--p-linea); }
+[data-hoja="lente"] .if-pestanas button { border-radius: 0; padding: 9px 14px 9px 20px; position: relative; font-stretch: 88%; } [data-hoja="lente"] .if-pestanas button::before { content: ""; position: absolute; left: 0; top: 50%; width: 9px; height: 1px; background: var(--p-suave); transition: width .3s cubic-bezier(.23, 1, .32, 1), background-color .2s, height .2s; } [data-hoja="lente"] .if-pestanas button:hover::before { width: 15px; }
+[data-hoja="lente"] .if-pestanas button[aria-current] { background: none; color: var(--p-tinta); } [data-hoja="lente"] .if-pestanas button[aria-current]::before { width: 18px; height: 3px; background: var(--p-marca); }
+
+/* Frase: una hoja que sube */
+.if-hoja[data-hoja="frase"] { animation-name: hj-frase; animation-timing-function: cubic-bezier(.23, 1, .32, 1); } @keyframes hj-frase { from { transform: translateY(60px) rotate(.6deg); opacity: 0; } }
+[data-hoja="frase"] .if-pestanas button { background: linear-gradient(var(--p-marca), var(--p-marca)) 0 82% / 0 42% no-repeat; border-radius: 6px; font-size: 1.06em; transition: background-size .45s cubic-bezier(.65, 0, .35, 1), color .15s, scale .16s; } [data-hoja="frase"] .if-pestanas button:hover { background-size: 28% 42%; }
+[data-hoja="frase"] .if-pestanas button[aria-current] { background-color: transparent; background-size: 100% 42%; color: var(--p-tinta); } [data-dark="true"] [data-hoja="frase"] .if-pestanas button[aria-current] { background-size: 100% 3px; background-position: 0 92%; }
+
+/* Maqueta: la losa cae y se asienta */
+.if-hoja[data-hoja="maqueta"] { animation: hj-maqueta .5s cubic-bezier(.3, 1.3, .5, 1) both; transform-origin: 50% 0; } @keyframes hj-maqueta { from { transform: perspective(1400px) translateY(-46px) rotateX(9deg); opacity: 0; } }
+[data-hoja="maqueta"] .if-pestanas { gap: 9px; padding-bottom: 8px; }
+[data-hoja="maqueta"] .if-pestanas button { background: var(--p-carta); color: var(--p-tinta); border-radius: 14px; box-shadow: 0 4px 0 color-mix(in oklab, var(--p-tinta) 24%, var(--p-fondo)); transition: translate .2s cubic-bezier(.3, 1.6, .5, 1), box-shadow .2s, background-color .2s, color .2s; }
+[data-hoja="maqueta"] .if-pestanas button:hover { translate: 0 -2px; box-shadow: 0 6px 0 color-mix(in oklab, var(--p-tinta) 24%, var(--p-fondo)); } [data-hoja="maqueta"] .if-pestanas button[aria-current] { translate: 0 3px; box-shadow: 0 1px 0 color-mix(in oklab, var(--p-tinta) 30%, var(--p-fondo)); background: var(--p-acento); color: var(--p-acento-tinta); }
+
+/* ── la ficha: cabecera y pago ── */
+.if-hoja .rd-hero { --h: var(--p-carta); --h-t: var(--p-tinta); background: var(--h); color: var(--h-t); border: 0; border-radius: var(--p-radio) !important; box-shadow: var(--p-sombra, none); }
+.if-hoja :is(.rd-hero-aurora, .rd-hero-grid, .rd-avatar > div) { display: none; }
+.if-hoja .rd-avatar { background: var(--p-acento); border-radius: min(var(--p-radio), 20px); box-shadow: none; } .if-hoja .rd-avatar-initials { color: var(--p-acento-tinta); text-shadow: none; font-family: inherit; }
+.if-hoja .rd-title { font-family: "Twemoji Country Flags", var(--p-titular, var(--p-letra)) !important; font-weight: 800; letter-spacing: -.01em; line-height: 1.12; background: none; -webkit-text-fill-color: currentColor; color: var(--h-t); width: fit-content; max-width: 100%; }
+.if-hoja .rd-hero :is(.text-slate-500, .text-slate-400) { color: color-mix(in oklab, var(--h-t) 78%, var(--h)) !important; }
+.if-hoja .rd-hero span.rounded-full.text-white { background: var(--h-t); color: var(--h) !important; box-shadow: none; }
+.if-hoja .rd-payment-card { background: var(--p-carta); border: var(--p-borde) var(--p-linea); box-shadow: var(--p-sombra, none); border-radius: var(--p-radio) !important; }
+.if-hoja .rd-info-tile { background: var(--p-carta2); border-color: transparent; box-shadow: none; border-radius: min(var(--p-radio), 14px); } .if-hoja .rd-info-tile:hover { border-color: var(--p-linea); box-shadow: none; } .if-hoja .rd-info-tile:focus-within { border-color: var(--p-acento); }
+html[data-piel] .if-hoja .rd-info-tile :is(input, .ultra-datetime-btn) { background-color: transparent !important; color: var(--p-tinta) !important; }
+.if-hoja .rd-info-tile .ultra-datetime-btn .empty { color: var(--p-suave); }
+.if-hoja .rd-hero [data-testid="countdown-badge"] { background: color-mix(in oklab, var(--h-t) 14%, var(--h)); color: var(--h-t) !important; box-shadow: none; }
+[data-hoja="sala"] .rd-hero { --h: #303338; --h-t: #f0efeb; } [data-hoja="sala"] .rd-avatar { background: var(--p-marca); } [data-hoja="sala"] .rd-avatar-initials { color: #1d1f22; }
+/* Bandas: la cabecera se llena con lo cobrado, como sus franjas */
+[data-hoja="bandas"] .rd-hero { --h: #f9d98c; --h-t: #000; } [data-hoja="bandas"] .rd-hero::before { content: ""; position: absolute; inset: 0; background: #f2b01e; transform-origin: 0 50%; transform: scaleX(var(--cobrado, 0)); transition: transform .6s cubic-bezier(.7, 0, .16, 1); animation: hj-llena .7s .15s cubic-bezier(.7, 0, .16, 1) backwards; } @keyframes hj-llena { from { transform: scaleX(0); } }
+[data-hoja="bandas"] .rd-avatar { background: #000; border-radius: 0; } [data-hoja="bandas"] .rd-avatar-initials { color: #f2b01e; }
+/* Lente: aros grabados */
+[data-hoja="lente"] .rd-hero { --h: #1c242b; --h-t: #eef1f3; background: repeating-radial-gradient(circle at 88% 50%, transparent 0 25px, rgb(255 255 255 / .09) 26px 27px) var(--h); } [data-hoja="lente"] .rd-avatar { background: none; border-radius: 50%; border: 2px solid var(--p-marca); } [data-hoja="lente"] .rd-avatar-initials { color: var(--h-t); }
+/* Frase: el nombre, con marcador */
+[data-hoja="frase"] .rd-title { background: linear-gradient(var(--p-marca), var(--p-marca)) 0 88% / 100% 34% no-repeat; padding-inline: .12em; margin-left: -.12em; animation: hj-marca .6s .35s cubic-bezier(.65, 0, .35, 1) backwards; } @keyframes hj-marca { from { background-size: 0 34%; } } [data-dark="true"] [data-hoja="frase"] .rd-title { background-size: 100% 4px; background-position: 0 98%; }
+[data-hoja="maqueta"] .rd-avatar { background: var(--p-marca); } [data-hoja="maqueta"] .rd-avatar-initials { color: #0f3133; }
+
+[data-animations="false"] :is(.if-hoja, .if-hoja::after, .if-hoja .sec-pestana, .if-pestanas *, .if-hoja .rd-title, .if-hoja .rd-hero::before) { animation: none; transition: none; }
+[data-animations="false"] .if-hoja[data-hoja="sala"]::after { display: none; }
+@media (prefers-reduced-motion: reduce) { .if-hoja, .if-hoja::after, .if-hoja .sec-pestana, .if-pestanas *, .if-hoja .rd-title, .if-hoja .rd-hero::before { animation: none !important; transition: none !important; } .if-hoja[data-hoja="sala"]::after { display: none; } }
+
+/* el aviso de la prueba gratis no tapa los botones de cobrar: va a la derecha */
+html:is([data-piel="sala"], [data-piel="bandas"], [data-piel="lente"], [data-piel="frase"], [data-piel="maqueta"]) .prueba-aviso { left: auto; right: 20px; translate: 0 0; }
+/* a quién le debes: la tarjeta oscura, con el tono de cada interfaz */
+.if-hoja [data-testid="partner-debt-banner"] { background: var(--banda, var(--p-tinta)) !important; box-shadow: var(--p-sombra, none) !important; } .if-hoja [data-testid="partner-debt-banner"] > .pointer-events-none { display: none; }
+[data-hoja="sala"] { --banda: #303338; } [data-hoja="bandas"] { --banda: #1f3fbf; } [data-hoja="lente"] { --banda: #1c242b; } [data-hoja="frase"] { --banda: #10233f; } [data-hoja="maqueta"] { --banda: #0f3133; } [data-dark="true"] [data-hoja="frase"] { --banda: #2b4684; } [data-dark="true"] [data-hoja="maqueta"] { --banda: #0a2220; } [data-dark="true"] [data-hoja="lente"] { --banda: #0f1519; }

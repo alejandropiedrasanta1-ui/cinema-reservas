@@ -145,7 +145,8 @@ _DEFAULT_AI_CONTEXT = (
     "- Pantallas: frontend/src (React + Vite). Se compilan a app_servidor/build.\n"
     "- Interfaces (Apariencia > Interfaz): frontend/src/interfaces. Todas usan useEstudio.jsx para leer y guardar.\n"
     "- Quitar el fondo de las imágenes de metas: frontend/src/lib/quitarFondo.worker.js. La IA corre en el\n"
-    "  equipo del usuario (tarjeta gráfica y, si no se puede, procesador): la foto no sale de ahí.\n\n"
+    "  equipo del usuario (tarjeta gráfica y, si no se puede, procesador): la foto no sale de ahí.\n"
+    "  El modelo viaja en el instalador (constructor_instalador/ia); app.py lo sirve en /api/ia.\n\n"
     "## Datos\n"
     "- Por defecto viven en cinema_data.json, junto a cinema_data.json.bak, backups/ y uploads/.\n"
     "- También pueden vivir en MongoDB (NAS o Atlas) o en la PC y la nube a la vez.\n"
@@ -1275,6 +1276,32 @@ async def receipt_file(nombre: str):
     tipo = "image/png" if p.suffix.lower() == ".png" else "image/jpeg"
     return FileResponse(str(p), media_type=tipo,
                         headers={"Cache-Control": "public, max-age=31536000, immutable"})
+
+
+# ─── La IA que quita el fondo de las imágenes (viaja con el instalador) ───────
+def _carpeta_ia() -> Path | None:
+    """Donde quedó la carpeta «ia»: junto a app\\ (Windows), dentro del .app (Mac) o la del que compila."""
+    for c in (os.environ.get("CP_IA_DIR"), BUNDLE_DIR / "ia", ROOT_DIR.parent / "ia", ROOT_DIR.parent / "constructor_instalador" / "_ia"):
+        if c and (Path(c) / "ia.json").is_file():
+            return Path(c)
+    return None
+
+
+_IA_TIPOS = {".mjs": "text/javascript", ".wasm": "application/wasm", ".onnx": "application/octet-stream", ".json": "application/json"}
+
+
+class _ArchivoGrande(FileResponse):
+    chunk_size = 4 << 20            # 90 MB en 22 trozos y no en 1400: cada trozo cruza todos los filtros
+
+
+@api_router.get("/ia/{nombre}")
+async def archivo_ia(nombre: str):
+    """Modelo y motor de la IA local: el navegador los lee de aquí y no de internet."""
+    base = _carpeta_ia()
+    p = _ruta_dentro(base, nombre) if base else None
+    if p is None or p.suffix not in _IA_TIPOS or not p.is_file():
+        raise HTTPException(status_code=404, detail="Falta la IA en este equipo: vuelve a instalar Cinema Reservas.")
+    return _ArchivoGrande(str(p), media_type=_IA_TIPOS[p.suffix], headers={"Cache-Control": "no-cache"})
 
 
 # ─── Comprobantes (programa de comprobantes del estudio) ──────────────────────

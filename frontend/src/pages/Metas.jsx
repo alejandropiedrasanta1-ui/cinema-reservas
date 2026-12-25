@@ -1,3 +1,5 @@
+import Cima from "@/components/motion/Cima";
+import RecorteIA from "@/components/motion/RecorteIA";
 import { useEffect, useState, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { getMetasProgress, upsertMeta } from "@/lib/api";
@@ -609,26 +611,27 @@ function GoalDreamImage({ year, type }) {
 
   const current = state.images[idx] || null;
   const [dropOver, setDropOver] = useState(false);
-  const [working, setWorking] = useState(null);     // null | porcentaje 0..100
+  const [working, setWorking] = useState(null);     // null | la foto que la IA está recortando
 
   const onDropImage = async (e) => {
     e.preventDefault(); e.stopPropagation(); setDropOver(false);
     const file = Array.from(e.dataTransfer?.files || []).find((f) => f.type.startsWith("image/"));
     if (!file || working != null) return;
-    setWorking(0);
-    const { src, removed } = await prepareGoalImage(file, (p) => setWorking(p));
+    setWorking(file);
+    const { src, removed } = await prepareGoalImage(file);
     const images = [...state.images, newImage(src)];
     persist({ ...state, images });
     setIdx(images.length - 1);
     setWorking(null);
     toast({ title: removed ? "Imagen lista, sin fondo" : "Imagen agregada",
-            description: removed || SIN_RECORTE.test(file.type) ? undefined : "No se pudo quitar el fondo (¿sin internet?). Se usó tal cual." });
+            description: removed || SIN_RECORTE.test(file.type) ? undefined : "No se pudo quitar el fondo. Se usó tal cual." });
   };
 
+  const vacia = !current && working == null;
   return (
     <>
       <div
-        className={`relative w-full sm:w-48 md:w-52 lg:w-56 aspect-4/5 shrink-0 cursor-pointer group rounded-3xl transition-shadow ${dropOver ? "ring-4 ring-indigo-400/70 bg-indigo-50/40" : ""}`}
+        className={`relative shrink-0 cursor-pointer group rounded-3xl transition-shadow ${vacia ? "w-28 h-28" : "w-full sm:w-48 md:w-52 lg:w-56 aspect-4/5"} ${dropOver ? "ring-4 ring-indigo-400/70 bg-indigo-50/40" : ""}`}
         style={{ overflow: "visible", zIndex: 50 }}
         onDragOver={(e) => { e.preventDefault(); setDropOver(true); }}
         onDragLeave={() => setDropOver(false)}
@@ -684,26 +687,19 @@ function GoalDreamImage({ year, type }) {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="absolute inset-0 flex flex-col items-center justify-center text-slate-300 group-hover:text-slate-400 transition-colors"
+              className="absolute inset-0 rounded-3xl border-2 border-dashed border-slate-300 group-hover:border-indigo-400 flex flex-col items-center justify-center text-slate-500 group-hover:text-indigo-600 transition-colors"
               data-testid="goal-image-empty"
             >
               <div>
-                <ImagePlus size={32} strokeWidth={1.5} />
+                <ImagePlus size={28} strokeWidth={1.7} className="transition-transform duration-300 group-hover:-translate-y-1" />
               </div>
-              <p className="text-[10px] font-bold uppercase tracking-widest mt-2">Imagen de tu meta</p>
-              <p className="text-[10px] mt-1 text-center px-3">Arrastra una foto</p>
+              <p className="text-xs font-bold mt-1.5">Tu sueño</p>
             </motion.div>
           )}
         </AnimatePresence>
         {(working != null || dropOver) && (
-          <div className="absolute inset-0 rounded-3xl bg-white/80 backdrop-blur-xs flex flex-col items-center justify-center text-indigo-600 z-70" data-testid="goal-image-working">
-            {working != null ? (
-              <>
-                <Loader2 size={28} className="animate-spin" />
-                <p className="text-[11px] font-black mt-2">{descargandoIA(working) ? "Preparando la IA…" : "Quitando el fondo…"}</p>
-                {descargandoIA(working) && <p className="text-[10px] font-bold text-slate-500">{working}% · solo la primera vez</p>}
-              </>
-            ) : (
+          <div className={`absolute inset-0 rounded-3xl flex flex-col items-center justify-center text-indigo-600 z-70 ${working != null ? "" : "bg-white/90"}`} data-testid="goal-image-working">
+            {working != null ? <RecorteIA archivo={working} texto="Quitando el fondo" /> : (
               <>
                 <ImagePlus size={30} />
                 <p className="text-[11px] font-black mt-2">Suelta la imagen</p>
@@ -727,8 +723,6 @@ function GoalDreamImage({ year, type }) {
 
 // estos se usan tal cual a propósito (ver removeBackground): no es un fallo
 const SIN_RECORTE = /gif|svg/i;
-// 1..99 = se está descargando el modelo; 100 (o 0, si ya estaba) = trabajando en la foto
-const descargandoIA = (p) => p > 0 && p < 100;
 
 // Helper: id compacto sin dependencias
 function cryptoId() {
@@ -749,7 +743,7 @@ function newImage(src) {
 }
 
 // Imagen de meta lista para usar: se le quita el fondo (IA en este equipo), se recorta al
-// objeto y se achica. Sin internet o si falla, se usa la imagen tal cual.
+// objeto y se achica. Si falla, se usa la imagen tal cual.
 async function prepareGoalImage(file, onProgress) {
   try {
     const cut = await removeBackground(file, onProgress);
@@ -1160,7 +1154,7 @@ function GoalImageModal({ open, onClose, state, onChange, activeIdx, setActiveId
                   boxShadow: "0 6px 18px -6px rgba(99,102,241,0.55), inset 0 1px 0 rgba(255,255,255,0.35)",
                 }}
                 data-testid="goal-modal-upload">
-                {processing != null ? <><Loader2 size={11} className="animate-spin" /> {descargandoIA(processing) ? `Preparando la IA ${processing}%` : "Quitando fondo…"}</> : <><Upload size={11} strokeWidth={2.6} /> Subir</>}
+                {processing != null ? <><Loader2 size={11} className="animate-spin" /> Quitando fondo</> : <><Upload size={11} strokeWidth={2.6} /> Subir</>}
               </button>
               <input ref={fileInputRef} type="file" accept="image/*" multiple className="hidden" onChange={onPick} data-testid="goal-modal-file-input" />
             </div>
@@ -1859,6 +1853,8 @@ export default function Metas() {
                 );
               })()}
             </p>
+            {data?.months && <Cima key={`${year}-${type}`} meses={data.months} meta={data.annual_goal || 0} hoy={Math.min(12, currentMonth)} fmt={formatCurrency} nombres={MONTHS_ES} es={es}
+              colores={typeCfg.key === "ventas" ? ["#10b981", "#0f766e"] : ["#8b5cf6", "#7c3aed"]} />}
           </div>
 
           {/* Dream image — imagen inspiracional de la meta */}

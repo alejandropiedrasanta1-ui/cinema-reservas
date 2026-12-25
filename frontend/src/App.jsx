@@ -16,7 +16,7 @@ import ServerStatus from "@/components/ServerStatus";
 import AvisoDatos from "@/components/AvisoDatos";
 import IncidentsNotifier from "@/components/IncidentsNotifier";
 import { installGlobalErrorHandlers } from "@/lib/errorReporter";
-import { lazyPage } from "@/lib/lazyPage";
+import { conMemoria, lazyPage } from "@/lib/lazyPage";
 import { loadReservationForm } from "@/components/ReservationFormLazy";
 import { getStats, getReservations, getSociosLite } from "@/lib/api";
 import { bloqueadaAlAbrir } from "@/lib/bloqueo";
@@ -35,7 +35,7 @@ const PAGE_LOADERS = [
   () => import("@/pages/AppearancePage"),
   () => import("@/pages/Settings"),
   () => import("@/pages/UpdatesPage"),
-];
+].map(conMemoria);
 const [loadDashboard, loadCalendar, loadSocios, loadMetas, loadDetail, loadDatabase, loadAppearance, loadSettings, loadUpdates] = PAGE_LOADERS;
 const Dashboard = lazyPage(loadDashboard);
 const CalendarView = lazyPage(loadCalendar);
