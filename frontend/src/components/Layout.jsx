@@ -189,7 +189,8 @@ export default function Layout({ children }) {
           </div>
         )}
 
-        <nav className={`relative z-10 flex-1 min-h-0 overflow-y-auto overflow-x-hidden py-5 space-y-1.5 transition-all duration-300 ${compact ? "px-2" : "px-3"}`}
+        {/* basis-auto y no flex-1: con la isla (alto según su contenido) Safari dejaba el menú en 40 px */}
+        <nav className={`relative z-10 grow shrink basis-auto min-h-0 overflow-y-auto overflow-x-hidden py-5 space-y-1.5 transition-all duration-300 ${compact ? "px-2" : "px-3"}`}
           style={{ scrollbarWidth: "none" }}>
           {navItems.map(({ path, label, icon: Icon, tile }, idx) => (
             <motion.div

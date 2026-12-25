@@ -10,6 +10,7 @@ Una sección `## versión` y una línea `- **Título.** Detalle` por novedad.
 - **El mes entero, a la vista.** El calendario cabe en la ventana y el Panel enseña tus días en una tira.
 - **Tu año es una subida.** En Metas, cada mes te acerca a la bandera.
 - **Ajustes en mosaico.** Todas las opciones de un vistazo.
+- **En Mac, todo en su sitio.** El menú de la interfaz Clásica y la lista de Viñetas ya se ven completos.
 
 ## 1.22.1
 
