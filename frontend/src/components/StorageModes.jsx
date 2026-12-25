@@ -1,3 +1,4 @@
+import { EscenaFlujo } from "@/components/motion/escenas/Datos";
 // ¿Dónde se guardan tus datos? Dos tarjetas que se deslizan (en el celular) con su
 // interruptor: «En esta PC» y «En la nube». Se pueden activar las dos a la vez: la PC trabaja
 // con su copia local y la sincroniza con MongoDB Atlas (ver /api/storage/modes en app.py).
@@ -129,11 +130,12 @@ export default function StorageModes() {
 
   return (
     <div className="space-y-4" data-testid="storage-modes">
+      <EscenaFlujo local={!!st.local} nube={!!st.cloud} mal={cloudBad} trabaja={busy === "sync" || busy === "cloud" || sync?.status === "syncing"} />
       <div ref={track} onScroll={onScroll}
         className="flex md:grid md:grid-cols-2 gap-4 overflow-x-auto md:overflow-visible snap-x snap-mandatory pb-2 -mx-4 px-4 md:mx-0 md:px-0 scrollbar-none [&::-webkit-scrollbar]:hidden">
         {cards.map((c) => (
           <div key={c.k} className="snap-center shrink-0 w-[85%] md:w-auto rounded-[28px] overflow-hidden shadow-xl bg-white flex flex-col" data-testid={`storage-card-${c.k}`}>
-            <div className="p-5 text-white relative transition-[background] duration-300"
+            <div className={`${c.on ? "enciende " : ""}p-5 text-white relative transition-[background] duration-300`}
               style={{ background: c.on ? c.grad : "linear-gradient(135deg, var(--apagado-a, #64748b), var(--apagado-b, #8593a8))" }}>
               <div className="flex items-start justify-between">
                 <c.icon size={34} />
@@ -170,7 +172,7 @@ export default function StorageModes() {
                     <div className="flex gap-2">
                       <input id="atlas-url" value={url} onChange={(e) => { setUrl(e.target.value); setErr(""); }} autoFocus
                         placeholder="mongodb+srv://usuario:clave@cluster0…" data-testid="storage-atlas-url"
-                        className="flex-1 min-w-0 bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-mono text-slate-800 placeholder-slate-300 focus:outline-hidden focus:ring-2 focus:ring-sky-300" />
+                        className="flex-1 min-w-0 bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-mono text-slate-800 placeholder-slate-500 focus:outline-hidden focus:ring-2 focus:ring-sky-300" />
                       <button type="submit" disabled={!url.trim() || busy === "cloud"} data-testid="storage-connect"
                         className="shrink-0 px-4 rounded-xl btn-primary text-white text-xs font-bold flex items-center gap-1.5 disabled:opacity-60">
                         {busy === "cloud" && <Loader2 size={13} className="animate-spin" />} Conectar

@@ -21,12 +21,13 @@ export function Toaster() {
         const d = dibujoDe({ title, variant: props.variant, grafico }), explica = description && (props.variant === "destructive" || action);
         return (
           <Toast key={id} {...props} variant={undefined} className={soloVoz ? "sr-only" : `aviso-caja border-0 ${className}`} title={!explica && typeof description === "string" ? description : undefined}>
-            <span className="aviso-dibujo" style={{ "--c": d.color, "--gr-fondo": d.color }}><Grafico key={id + d.tipo} tipo={d.tipo} size={34} /></span>
+            <span className="aviso-dibujo" data-tipo={d.tipo} style={{ "--c": d.color, "--gr-fondo": d.color }}><Grafico key={id + d.tipo} tipo={d.tipo} size={34} /></span>
             <div className="grid gap-0.5 min-w-0 flex-1 pr-3">
               {title && <ToastTitle className="text-[15px] font-bold leading-snug">{limpio(title)}</ToastTitle>}
               {description && <ToastDescription className={explica ? "text-xs leading-snug text-white/80" : "sr-only"}>{description}</ToastDescription>}
             </div>
             {action}
+            {action && props.duration > 0 && <i className="aviso-tiempo" style={{ animationDuration: `${props.duration}ms` }} aria-hidden="true" />}
             <ToastClose />
           </Toast>
         );

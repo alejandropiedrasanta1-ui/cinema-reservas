@@ -1,3 +1,4 @@
+import { EscenaIdioma, EscenaMoneda, EscenaRecordatorios } from "@/components/motion/escenas/Ajustes";
 import Ayuda from "@/components/motion/Ayuda";
 import { confirmar } from "@/lib/confirmar";
 import React, { useEffect, useState } from "react";
@@ -751,7 +752,7 @@ export default function Settings() {
         <ClientMessageSection />
 
         {/* Language */}
-        <Section icon={Globe} title={s.langTitle} desc={s.langDesc}>
+        <Section icon={Globe} title={s.langTitle} desc={s.langDesc} escena={<EscenaIdioma idioma={language} />}>
           <div className="flex gap-3">
             {[{ code: "es", flag: "🇬🇹", label: "Español" }, { code: "en", flag: "🇺🇸", label: "English" }].map(l => (
               <motion.button key={l.code} whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}
@@ -765,7 +766,7 @@ export default function Settings() {
         </Section>
 
         {/* Currency — rediseñada con banderas e iconos animados */}
-        <Section icon={DollarSign} title={s.currencyTitle} desc={s.currencyDesc}>
+        <Section icon={DollarSign} title={s.currencyTitle} desc={s.currencyDesc} escena={<EscenaMoneda codigo={currency} simbolo={(CURRENCIES.find((c) => c.code === currency) || CURRENCIES[0]).symbol} />}>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             {CURRENCIES.map((c, idx) => {
               const active = currency === c.code;
@@ -779,7 +780,7 @@ export default function Settings() {
                   whileTap={{ scale: 0.96 }}
                   onClick={() => {
                     changeCurrency(c.code);
-                    toast({ title: `${c.flag} ${c.name}`, description: language === "es" ? `Moneda cambiada a ${c.code} (${c.symbol})` : `Currency changed to ${c.code} (${c.symbol})` });
+                    toast({ title: c.name, description: language === "es" ? `Moneda cambiada a ${c.code} (${c.symbol})` : `Currency changed to ${c.code} (${c.symbol})` });
                   }}
                   data-testid={`currency-${c.code}`}
                   className={`relative overflow-hidden flex flex-col items-center gap-1.5 py-4 px-3 rounded-3xl transition-all duration-300 ${active ? "btn-primary text-white shadow-lg" : "glass border-white/60 text-slate-600 hover:bg-white/60 hover:shadow-md"}`}
@@ -835,38 +836,6 @@ export default function Settings() {
             })}
           </div>
 
-          {/* Vista previa en vivo del formato de moneda */}
-          <motion.div
-            key={currency}
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.2 }}
-            className="mt-4 flex items-center justify-between gap-3 rounded-2xl px-4 py-3 glass border-white/60"
-          >
-            <div className="flex items-center gap-2.5">
-              <span className="text-2xl leading-none flag-emoji">
-                {(CURRENCIES.find(c => c.code === currency) || CURRENCIES[0]).flag}
-              </span>
-              <div>
-                <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">
-                  {language === "es" ? "Vista previa" : "Preview"}
-                </p>
-                <p className="text-[11px] font-semibold text-slate-500 leading-tight">
-                  {(CURRENCIES.find(c => c.code === currency) || CURRENCIES[0]).country}
-                </p>
-              </div>
-            </div>
-            <motion.span
-              key={`prev-${currency}`}
-              initial={{ scale: 0.96, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              transition={{ duration: 0.2, ease: "easeOut" }}
-              className="text-xl font-black gradient-text"
-              style={{ fontFamily: "Cabinet Grotesk, sans-serif" }}
-            >
-              {formatCurrency(1250)}
-            </motion.span>
-          </motion.div>
         </Section>
 
         {/* ── ZONA HORARIA ───────────────────────── */}
@@ -880,6 +849,7 @@ export default function Settings() {
         </SecuritySection>
 
         <Section icon={Bell} title={s.notifTitle} desc={s.notifDesc}
+          escena={<EscenaRecordatorios on={!!notif.reminders_enabled} canales={{ pc: notif.desktop_notifications !== false && !!desk?.supported, ...Object.fromEntries((desk?.channels || []).map((c) => [c, true])) }} />}
           badge={
             <span className={`text-[10px] font-black px-2.5 py-1 rounded-full ${notif.reminders_enabled ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-400"}`}>
               {notif.reminders_enabled ? "ACTIVO" : "INACTIVO"}

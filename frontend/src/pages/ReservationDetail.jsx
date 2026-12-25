@@ -710,7 +710,7 @@ function FieldTile({ icon: Icon, color, label, value, field, type = "text", plac
             onKeyDown={e => { if (e.key === "Enter" && onEnter) { e.preventDefault(); onEnter(); } }}
             placeholder={placeholder || label}
             data-testid={`field-input-${field}`}
-            className="w-full text-sm font-bold text-slate-900 bg-transparent border-b border-transparent hover:border-slate-200 focus:border-indigo-400 focus:outline-hidden py-0.5 transition-colors placeholder:text-slate-300 placeholder:italic placeholder:font-normal"
+            className="w-full text-sm font-bold text-slate-900 bg-transparent border-b border-transparent hover:border-slate-200 focus:border-indigo-400 focus:outline-hidden py-0.5 transition-colors placeholder:text-slate-500 placeholder:italic placeholder:font-normal"
           />
         )}
       </div>

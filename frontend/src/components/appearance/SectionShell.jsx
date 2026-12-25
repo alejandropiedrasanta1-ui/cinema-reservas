@@ -1,7 +1,9 @@
-import { useCallback, useContext, useMemo, useState, useRef } from "react";
+import { EscenaIcono } from "@/components/motion/escenas/Ajustes";
+import { useCallback, useContext, useEffect, useMemo, useState, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ChevronDown, Search, X } from "lucide-react";
 import { AyudaContext, BotonAyuda } from "@/components/motion/Ayuda";
+import { SeccionesContext } from "@/lib/secciones";
 import { SectionSearchContext, matchesSearch, extractText, normalizeText } from "@/lib/sectionSearch";
 
 /* ─────────────────────────────────────────────────────────────────────
@@ -53,7 +55,7 @@ function AmbientBlobs({ from, to }) {
   );
 }
 
-export function Section({ icon: Icon, title, desc, children, badge, isNew, keywords = "", id, defaultOpen = false }) {
+export function Section({ icon: Icon, title, desc, children, badge, isNew, keywords = "", id, defaultOpen = false, escena }) {
   const query = useContext(SectionSearchContext);
   const [open, setOpen] = useState(defaultOpen);
   const [hovered, setHovered] = useState(false);
@@ -71,8 +73,20 @@ export function Section({ icon: Icon, title, desc, children, badge, isNew, keywo
     return matchesSearch(query, `${title} ${desc} ${keywords} ${extractText(children)}`);
   }, [searching, query, title, desc, keywords, children]);
 
+  const pestanas = useContext(SeccionesContext), apunta = pestanas?.registra;
+  useEffect(() => apunta?.({ id: slug, titulo: title, Icono: Icon }), [apunta, slug, title, Icon]);
+
   if (searching && !matched) return null;
   const isOpen = searching || open;
+  // el motion graphic de la opción: el suyo, ninguno (null) o el de su icono
+  const dibujo = escena === undefined ? <EscenaIcono Icono={Icon} /> : escena;
+  if (pestanas) return pestanas.activa !== slug && !searching ? null : (
+    <section className="sec-pestana" data-testid={`section-${slug}`}>
+      <header><h2>{title}</h2>{badge}{(desc || ayudas > 0) && <BotonAyuda ver={ver} onClick={() => setVer((v) => !v)} />}</header>
+      {ver && desc && <p className="sec-pestana-desc">{desc}</p>}
+      <AyudaContext.Provider value={ayuda}>{dibujo}{children}</AyudaContext.Provider>
+    </section>
+  );
 
   return (
     <motion.div
@@ -191,7 +205,7 @@ export function Section({ icon: Icon, title, desc, children, badge, isNew, keywo
               <div
                 className="mx-2 sm:mx-3 mb-2 sm:mb-3 rounded-3xl bg-white/85 border border-white/70 shadow-inner"
               >
-                <div className="px-4 py-4 sm:px-5 sm:py-5"><AyudaContext.Provider value={ayuda}>{children}</AyudaContext.Provider></div>
+                <div className="px-4 py-4 sm:px-5 sm:py-5"><AyudaContext.Provider value={ayuda}>{dibujo}{children}</AyudaContext.Provider></div>
               </div>
             </motion.div>
           )}

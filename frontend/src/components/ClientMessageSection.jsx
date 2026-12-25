@@ -1,3 +1,4 @@
+import { EscenaMensaje } from "@/components/motion/escenas/Ajustes";
 // Mensaje para el cliente: el editor (Ajustes › Mensaje para el cliente) y los botones
 // Copiar / WhatsApp que lo usan (formulario y detalle de la reserva). Ver lib/offer.js.
 import Ayuda from "@/components/motion/Ayuda";
@@ -63,7 +64,7 @@ export default function ClientMessageSection() {
   const [offer, setOffer] = useState(null);
   const [text, setText] = useState("");
   const [saved, setSaved] = useState("");
-  const [saving, setSaving] = useState(false);
+  const [saving, setSaving] = useState(false), [enviado, setEnviado] = useState(0);
   const [company, setCompany] = useState({ name: "", phone: "" });
   const area = useRef(null);
 
@@ -99,6 +100,7 @@ export default function ClientMessageSection() {
       load(await saveOfferSettings({
         message: clean === DEFAULT_MESSAGE ? "" : clean, company_name: company.name, company_phone: company.phone,
       }));
+      setEnviado((n) => n + 1);
       toast({ title: "Mensaje guardado", description: "Ya lo usan los botones Copiar mensaje y WhatsApp." });
     } catch (e) {
       toast({ title: "No se pudo guardar", description: apiMsg(e), variant: "destructive" });
@@ -115,7 +117,7 @@ export default function ClientMessageSection() {
   const dirty = text.trim() !== saved.trim() || company.name.trim() !== (offer?.company_name || "") || company.phone.trim() !== (offer?.company_phone || "");
 
   return (
-    <Section icon={MessageCircle} title="Mensaje para el cliente" isNew id="mensaje-cliente"
+    <Section icon={MessageCircle} title="Mensaje para el cliente" isNew id="mensaje-cliente" escena={offer && <EscenaMensaje usadas={MESSAGE_VARS.map(([k]) => k).filter((k) => text.includes(`{${k}}`))} guardado={enviado} />}
       desc="El texto que copias o mandas por WhatsApp para confirmar una reserva, a tu manera."
       keywords="mensaje whatsapp confirmacion cliente texto plantilla personalizar copiar enviar">
       {!offer ? <div className="h-32 rounded-2xl bg-white/40 animate-pulse" /> : (

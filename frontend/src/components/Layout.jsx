@@ -114,7 +114,7 @@ export default function Layout({ children }) {
 
   const navItems = useNavItems();
   const interfaz = useInterfaz(), location = useLocation();
-  if (interfaz !== "clasica") return <Marco id={interfaz} propia={esVistaPropia(location)}>{children}</Marco>;
+  if (interfaz !== "clasica") return <Marco id={interfaz} propia={esVistaPropia(location, interfaz)}>{children}</Marco>;
 
   return (
     <div className="flex min-h-screen" style={{ position: "relative", zIndex: 1 }}>

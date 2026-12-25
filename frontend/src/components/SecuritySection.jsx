@@ -1,3 +1,4 @@
+import { EscenaSeguridad } from "@/components/motion/escenas/Ajustes";
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Smartphone, Shield, KeyRound, Trash2, Loader2, Eye, EyeOff, MousePointer2, Copy, TextCursor, Lock, Clock, AlertTriangle, LockKeyhole, Bug, EyeClosed, Camera, MoveDiagonal, FileArchive, RotateCcw, Check, ShieldCheck } from "lucide-react";
@@ -75,6 +76,9 @@ export function SecuritySection({ children }) {
     })();
   }, []);
 
+  const [celular, setCelular] = useState(false);        // lo dice RemoteAccessSection
+  useEffect(() => { const on = (e) => setCelular(!!e.detail); window.addEventListener("cp:remoto", on); return () => window.removeEventListener("cp:remoto", on); }, []);
+
   const saveAdvCfg = async (patch = {}) => {
     const merged = { ...advCfg, ...patch };
     setAdvCfg(merged);
@@ -133,13 +137,14 @@ export function SecuritySection({ children }) {
     } finally { setRemoving(false); }
   };
 
-  const inputCls = "w-full bg-white/70 border border-white/80 rounded-xl px-3 py-2.5 text-sm text-slate-800 placeholder-slate-300 focus:outline-hidden focus:ring-2 focus:ring-indigo-300 transition-all";
+  const inputCls = "w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-sm text-slate-800 placeholder-slate-500 focus:outline-hidden focus:ring-2 focus:ring-indigo-300 transition-all";
 
   return (
     <Section
       icon={Shield}
       isNew
       id="seguridad"
+      escena={<EscenaSeguridad clave={!!security.passwordEnabled} largo={newPass.length} igual={newPass.length >= 4 && newPass === confirmPass} celular={celular} />}
       title={es ? "Seguridad y acceso" : "Security & access"}
       desc={es ? "Contraseña de la app y acceso desde el celular" : "App password and phone access"}
       keywords="seguridad contraseña password candado lock celular telefono movil internet remoto qr acceso"

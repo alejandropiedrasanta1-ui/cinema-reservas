@@ -1,3 +1,4 @@
+import { EscenaConexion } from "@/components/motion/escenas/Datos";
 // Tarjeta «Comprobantes»: conecta Cinema Reservas con el programa Comprobantes de Cinema
 // Productions (clientes, pagos e imágenes de comprobante pasan solos entre los dos).
 // Habla con /api/comprobantes/*. Si el servidor no trae la sincronización, no se muestra.
@@ -60,7 +61,7 @@ export default function ComprobantesCard() {
 
   return (
     <div className="rounded-[28px] overflow-hidden shadow-xl bg-white" data-testid="comprobantes-card">
-      <div className="p-5 text-white relative transition-[background] duration-300"
+      <div className={`${on ? "enciende " : ""}p-5 text-white relative transition-[background] duration-300`}
         style={{ background: on ? "linear-gradient(135deg,#f59e0b,#f97316)" : "linear-gradient(135deg, var(--apagado-a, #64748b), var(--apagado-b, #8593a8))" }}>
         <div className="flex items-start justify-between gap-3">
           <Receipt size={34} />
@@ -78,6 +79,7 @@ export default function ComprobantesCard() {
       </div>
 
       <div className="p-4 space-y-3">
+        <EscenaConexion on={on} listo={found} trabaja={!!busy} />
         <p className={`text-xs font-bold flex items-start gap-1.5 ${status.c}`}>
           {!found || st.error ? <AlertTriangle size={13} className="shrink-0 mt-px" /> : on ? <Check size={13} className="shrink-0 mt-px" /> : null}
           <span className="min-w-0 wrap-break-word">{status.t}</span>

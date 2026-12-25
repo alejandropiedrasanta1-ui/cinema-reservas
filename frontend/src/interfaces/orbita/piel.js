@@ -1,0 +1,6 @@
+// Colores, letra y formas de esta interfaz (las toma también base/piel.css). sol: el único acento, para el sol y lo cobrado
+export default {
+  // motion graphics de las opciones (motion/escenas)
+  e1: "#d9692a", e2: "#9fc4c4", e3: "#f0a35e", e4: "#4f8a93", e1Tinta: "#ffffff", eFondo: "#0d3b47", eSobre: "#dfeae7", ePapel: "#eef5f3", eTinta: "#0d3b47", eTrazo: "0px", eCurva: "cubic-bezier(.3, 1, .3, 1)", eTrama: "radial-gradient(circle at 50% 50%, transparent 89px, rgb(223 234 231 / .16) 90px 91px, transparent 92px 159px, rgb(223 234 231 / .12) 160px 161px, transparent 162px 249px, rgb(223 234 231 / .1) 250px 251px, transparent 252px)", eMarco: "#6fa3a8", eOk: "#7fc3ad",
+  // fin
+  fondo: "#cfe0dc", carta: "#dfeae7", carta2: "#c8dad6", tinta: "#0d3b47", suave: "#2a5562", linea: "#8db0b1", acento: "#0d3b47", acentoTinta: "#eef5f3", sol: "#c4571b", solBoton: "#b04a13", solTinta: "#ffffff", radio: "0px", radioBoton: "999px", borde: "1px solid", letra: "'Jost Variable', sans-serif", oscuro: { fondo: "#08262e", carta: "#0d323c", carta2: "#143f4a", tinta: "#dcebe9", suave: "#9fc4c4", linea: "#2d5b65", acento: "#9fc4c4", acentoTinta: "#08262e", sol: "#f0a35e", solBoton: "#f0a35e", solTinta: "#08262e" }};

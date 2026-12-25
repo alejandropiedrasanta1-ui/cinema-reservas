@@ -1,0 +1,59 @@
+/* La piel de una interfaz total: con <html data-piel="…"> puesto, las pantallas de siempre (Ajustes, Datos,
+   Apariencia, Actualizaciones), los formularios, las ventanas y los avisos toman sus colores, letra y formas.
+   Colores: --p-fondo --p-carta --p-carta2 --p-tinta --p-suave --p-linea --p-acento --p-acento-tinta
+   Formas:  --p-radio --p-radio-boton --p-borde (grosor y tipo) --p-sombra   Letras: --p-letra --p-titular */
+html[data-piel] {
+  --panel: from var(--p-carta) r g b; --body-bg: var(--p-fondo) !important; --t-from: var(--p-acento) !important; --t-to: var(--p-acento) !important; --apagado-a: color-mix(in oklab, var(--p-tinta) 45%, var(--p-carta)); --apagado-b: color-mix(in oklab, var(--p-tinta) 38%, var(--p-carta));
+}
+/* los morados de la app (enlaces, elegidos, foco) son el acento de la interfaz */
+html[data-piel] :is(body, #root) {
+  --color-indigo-50: color-mix(in oklab, var(--p-acento) 10%, var(--p-carta)); --color-indigo-100: color-mix(in oklab, var(--p-acento) 18%, var(--p-carta)); --color-indigo-200: color-mix(in oklab, var(--p-acento) 32%, var(--p-carta)); --color-indigo-300: color-mix(in oklab, var(--p-acento) 50%, var(--p-carta)); --color-indigo-400: color-mix(in oklab, var(--p-acento) 78%, var(--p-carta));
+  --color-indigo-500: var(--p-acento); --color-indigo-600: color-mix(in oklab, var(--p-acento) 88%, var(--p-tinta)); --color-indigo-700: color-mix(in oklab, var(--p-acento) 72%, var(--p-tinta)); --color-indigo-800: color-mix(in oklab, var(--p-acento) 55%, var(--p-tinta));
+  --color-violet-50: var(--color-indigo-50); --color-violet-100: var(--color-indigo-100); --color-violet-200: var(--color-indigo-200); --color-violet-300: var(--color-indigo-300); --color-violet-400: var(--color-indigo-400); --color-violet-500: var(--p-acento); --color-violet-600: var(--color-indigo-600); --color-violet-700: var(--color-indigo-700);
+  --color-purple-50: var(--color-indigo-50); --color-purple-100: var(--color-indigo-100); --color-purple-500: var(--p-acento); --color-purple-600: var(--color-indigo-600); --color-purple-700: var(--color-indigo-700);
+  background-color: var(--p-fondo) !important; color: var(--p-tinta);
+}
+[data-piel] body, [data-piel] :is(button, input, select, textarea) { font-family: "Twemoji Country Flags", var(--p-letra) !important; }
+[data-piel] :is([style*="Cabinet Grotesk"], h1, h2, h3, .momento > p, .proceso-num):not(.if-raiz > * *:not(.if-clasica *)) { font-family: "Twemoji Country Flags", var(--p-titular, var(--p-letra)) !important; }
+[data-piel] :is(.blob, .decor-haz, .sec-blobs, .pb-luz) { display: none !important; }
+
+/* tarjetas, botones y campos */
+[data-piel] :is(.glass, .glass-strong, .glass-modal, .sec-card, .cp-rf) { background: var(--p-carta) !important; border: var(--p-borde, 1px solid) var(--p-linea) !important; box-shadow: var(--p-sombra, none) !important; backdrop-filter: none !important; color: var(--p-tinta); }
+[data-piel] .if-clasica .glass .glass { background: var(--p-carta2) !important; box-shadow: none !important; }
+[data-piel] .sec-ink { color: var(--p-tinta) !important; }
+[data-piel] :is(.btn-primary, .ultra-cta) { background: var(--p-acento) !important; color: var(--p-acento-tinta) !important; border-color: transparent !important; box-shadow: none !important; text-shadow: none; } [data-piel] :is(.btn-primary, .ultra-cta)::before { display: none; }
+[data-piel] .btn-primary :is(.text-white, svg) { color: inherit !important; }
+[data-piel] .gradient-text { background: none !important; -webkit-text-fill-color: currentColor !important; color: var(--p-tinta) !important; }
+[data-piel] :is(input:not([type="radio"], [type="checkbox"], [type="range"], [type="color"]), textarea, select):not(.if-raiz > * *:not(.if-clasica *)) { background-color: var(--p-carta2) !important; color: var(--p-tinta) !important; border-color: var(--p-linea) !important; }
+[data-piel] .if-clasica :is(input, textarea)::placeholder { color: var(--p-suave) !important; opacity: 1; }
+[data-piel] :is(.if-clasica, [role="dialog"], [role="alertdialog"], .cp-rf, .ultra-modal, .fixed) :is(.rounded-xl, .rounded-2xl) { border-radius: min(var(--p-radio), 1rem) !important; }
+[data-piel] :is(.if-clasica, [role="dialog"], [role="alertdialog"], .fixed) :is(.rounded-3xl, .rounded-4xl, [class*="rounded-["]):not(.rounded-full) { border-radius: var(--p-radio) !important; }
+[data-piel] :is(.btn-primary, .ultra-cta, .if-clasica button.rounded-full) { border-radius: var(--p-radio-boton, var(--p-radio)) !important; }
+[data-piel] :is([role="dialog"], [role="alertdialog"], .cp-rf, .ultra-modal) { background: var(--p-carta) !important; color: var(--p-tinta) !important; border: var(--p-borde, 1px solid) var(--p-linea) !important; border-radius: var(--p-radio) !important; box-shadow: 0 30px 80px -20px rgb(0 0 0 / .45) !important; }
+[data-piel] .aviso-caja { background: var(--p-tinta) !important; color: var(--p-carta) !important; border-radius: var(--p-radio) !important; font-family: var(--p-letra); } [data-piel] .aviso-caja button { color: inherit; border-color: color-mix(in oklab, currentColor 40%, transparent); }
+[data-piel] .momento > p { background: var(--p-tinta); color: var(--p-carta); border-radius: var(--p-radio-boton, var(--p-radio)); }
+[data-piel] .prueba-aviso { background: var(--p-tinta) !important; color: var(--p-carta) !important; border-radius: var(--p-radio) !important; }
+
+/* las páginas de siempre dentro de la interfaz: el título lo pone ella */
+[data-piel] .if-clasica .page-banner { display: none; }
+[data-piel] .if-clasica > * { max-width: 72rem; margin-inline: auto; }
+[data-piel] .sec-pestana { background: var(--p-carta); color: var(--p-tinta); border: var(--p-borde, 1px solid) var(--p-linea); border-radius: var(--p-radio); box-shadow: var(--p-sombra, none); padding: clamp(18px, 2.4vw, 32px); }
+[data-piel] .sec-pestana > header { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; } [data-piel] .sec-pestana > header h2 { font-size: 1.7rem; line-height: 1.1; font-weight: 700; margin-right: auto; } [data-piel] .sec-pestana-desc { margin: -8px 0 16px; color: var(--p-suave); }
+/* en estas interfaces nada va por debajo de 12 px */
+[data-piel] :is(.if-clasica, .sec-pestana) :is([class*="text-[8px]"], [class*="text-[9px]"], [class*="text-[10px]"], [class*="text-[11px]"], [class*="text-[11.5px]"]) { font-size: 12px; }
+/* cabeceras encendidas (Datos) y degradados escritos a mano */
+[data-piel] .enciende { background: var(--p-acento) !important; color: var(--p-acento-tinta) !important; } [data-piel] .enciende :is(.text-2xl, svg) { color: inherit !important; }
+[data-piel] .cp-rf { --rf-a: var(--p-acento); --rf-b: var(--p-acento); --rf-t: var(--p-acento-tinta); }
+[data-piel] .text-white[style*="--t-from"], [data-piel] .text-white[style*="--t-from"] :is(svg, span) { color: var(--p-acento-tinta) !important; }
+html[data-piel]:not([data-dark="true"]) .if-clasica :is(.text-emerald-500, .text-emerald-600) { color: #046c4e !important; } html[data-piel]:not([data-dark="true"]) .if-clasica :is(.text-amber-500, .text-amber-600, .text-orange-500, .text-orange-600) { color: #9a3f06 !important; }
+/* grises y ámbar de las páginas de siempre, con contraste sobre cualquier carta */
+html[data-piel]:not([data-dark="true"]) .if-clasica :is(.text-amber-400, .text-amber-500, .text-amber-600, .text-amber-700, .text-yellow-500, .text-yellow-600) { color: #7a4a00 !important; } [data-piel] .if-clasica .opacity-70 { opacity: .9; }
+/* los avisos no tapan un menú que vaya abajo: la interfaz dice cuánto subirlos (piel.avisoAbajo) */
+[data-piel] .aviso-visor { margin-bottom: var(--p-aviso-abajo, 0); }
+[data-piel] .if-clasica[data-pagina="actualizaciones"] h1 { display: none; }
+html[data-piel]:not([data-dark="true"]) .if-clasica .text-slate-300 { color: var(--p-suave) !important; }
+/* el dibujo de los avisos, con los colores de la interfaz */
+[data-piel] .aviso-dibujo:not([data-tipo="error"]) { background: var(--p-e1) !important; color: var(--p-e1-tinta) !important; --gr-fondo: var(--p-e1) !important; border-radius: min(var(--p-radio), 14px); }
+[data-piel] .aviso-dibujo:is([data-tipo="cobro"], [data-tipo="bien"], [data-tipo="copia"]) { background: var(--p-e-ok, var(--p-e4)) !important; color: var(--p-e-tinta) !important; --gr-fondo: var(--p-e-ok, var(--p-e4)) !important; }
+/* lo que tapa la pantalla detrás de una ventana siempre oscurece, también en modo oscuro */
+[data-piel] .fixed.inset-0:is([class*="bg-slate-900/"], [class*="bg-slate-950/"], [class*="bg-black/"]) { background-color: rgb(0 0 0 / .55) !important; }

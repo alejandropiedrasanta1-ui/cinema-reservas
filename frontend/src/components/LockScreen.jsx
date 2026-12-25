@@ -1,6 +1,7 @@
+import Candado from "@/components/motion/escenas/Candado";
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Lock, Unlock, Eye, EyeOff, Loader2, Lightbulb, ShieldCheck, KeyRound } from "lucide-react";
+import { Eye, EyeOff, Loader2, Lightbulb, ShieldCheck, KeyRound } from "lucide-react";
 import { useSettings } from "@/context/SettingsContext";
 import { verifyAppPassword, resetPasswordWithLicense } from "@/lib/api";
 
@@ -24,7 +25,7 @@ export default function LockScreen() {
     try {
       await resetPasswordWithLicense(licKey.trim());
       setUnlocking(true);
-      setTimeout(() => unlockApp(), 650);
+      setTimeout(() => unlockApp(), 900);
     } catch (err) {
       setLicMsg(err?.response?.data?.detail || "No se pudo comprobar la clave");
     } finally { setLicBusy(false); }
@@ -38,7 +39,7 @@ export default function LockScreen() {
     try {
       await verifyAppPassword(password);
       setUnlocking(true);
-      setTimeout(() => unlockApp(), 650);
+      setTimeout(() => unlockApp(), 900);
     } catch (err) {
       setError(true);
       setErrMsg(err?.response?.data?.detail || "Contraseña incorrecta — inténtalo de nuevo");
@@ -63,25 +64,16 @@ export default function LockScreen() {
       <motion.div
         initial={{ opacity: 0, y: 12, scale: 0.97 }}
         animate={unlocking ? { opacity: 0, scale: 1.02 } : { opacity: 1, y: 0, scale: 1 }}
-        transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+        transition={{ duration: 0.25, delay: unlocking ? 0.55 : 0, ease: [0.22, 1, 0.36, 1] }}
         className="relative w-[min(400px,92vw)] rounded-3xl p-8 text-center"
         style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.12)", backdropFilter: "blur(8px)", boxShadow: "0 30px 90px rgba(0,0,0,0.5)" }}>
 
-        {/* Lock icon */}
-        <div className="relative w-20 h-20 mx-auto mb-5">
-          <motion.div
-            animate={error ? { x: [0, -10, 10, -8, 8, 0] } : { x: 0 }}
-            transition={{ duration: error ? 0.5 : 0.2 }}
-            className="relative w-20 h-20 rounded-3xl flex items-center justify-center"
-            style={{ background: "linear-gradient(135deg, #6366f1, #8b5cf6)", boxShadow: "0 12px 40px rgba(99,102,241,0.45)" }}>
-            {unlocking ? <Unlock size={32} className="text-white" /> : <Lock size={32} className="text-white" />}
-          </motion.div>
-        </div>
+        <div className="mb-3"><Candado largo={password.length} abierto={unlocking} error={!!error} /></div>
 
         <h1 className="text-2xl font-black text-white mb-1" style={{ fontFamily: "Cabinet Grotesk, sans-serif" }}>
-          App Bloqueada
+          Escribe tu contraseña
         </h1>
-        <p className="text-sm text-slate-400 mb-6">Ingresa tu contraseña para continuar</p>
+        <div className="mb-5" />
 
         <form onSubmit={handleUnlock} className="space-y-3">
           <motion.div animate={error ? { x: [0, -8, 8, -6, 6, 0] } : {}} transition={{ duration: 0.45 }} className="relative">

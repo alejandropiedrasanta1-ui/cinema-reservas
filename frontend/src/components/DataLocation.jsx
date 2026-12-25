@@ -1,3 +1,4 @@
+import { EscenaCarpeta } from "@/components/motion/escenas/Datos";
 import { useCallback, useEffect, useState } from "react";
 import { FolderOpen, FolderInput, HardDrive, Loader2, RotateCcw, ShieldCheck, ArrowRight, AlertTriangle, X } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -143,6 +144,7 @@ export default function DataLocation({ compact = false }) {
           </div>
 
           <div className="px-6 py-4 space-y-3">
+            <EscenaCarpeta trabaja={!!busy} />
             <PathBox />
 
             {pending ? (

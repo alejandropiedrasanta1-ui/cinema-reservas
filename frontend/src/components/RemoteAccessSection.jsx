@@ -8,7 +8,7 @@ import { Section } from "@/components/appearance/SectionShell";
 import { apiMsg } from "@/lib/apiMsg";
 import { getRemoteStatus, setRemoteEnabled, setRemoteNotify, sendRemoteLink, restartRemote, logoutAllRemote } from "@/lib/api";
 
-const inputCls = "w-full bg-white/70 border border-white/80 rounded-xl px-3 py-2.5 text-sm text-slate-800 placeholder-slate-300 focus:outline-hidden focus:ring-2 focus:ring-indigo-300 transition-all";
+const inputCls = "w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-sm text-slate-800 placeholder-slate-500 focus:outline-hidden focus:ring-2 focus:ring-indigo-300 transition-all";
 
 export default function RemoteAccessSection({ bare = false }) {
   const { toast } = useToast();
@@ -79,6 +79,7 @@ export default function RemoteAccessSection({ bare = false }) {
   };
 
   const on = !!st?.enabled;
+  useEffect(() => { window.dispatchEvent(new CustomEvent("cp:remoto", { detail: on })); }, [on]);
   const ready = on && st?.status === "on" && st?.url;
 
   const content = (

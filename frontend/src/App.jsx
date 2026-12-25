@@ -100,7 +100,7 @@ function AnimatedRoutes() {
 
   // Otra interfaz (Apariencia › Interfaz): agenda, equipo y metas las dibuja ella, sin volver a
   // montarse al pasar de una a otra. El resto de las páginas son las de siempre.
-  if (interfaz !== "clasica" && esVistaPropia(location)) return <InterfazActiva id={interfaz} />;
+  if (interfaz !== "clasica" && esVistaPropia(location, interfaz)) return <InterfazActiva id={interfaz} />;
 
   // Suspense va FUERA del bloque animado: al cambiar de pantalla React mantiene visible la
   // anterior mientras llega la nueva (sin parpadeo ni spinner); el hueco vacío solo se ve

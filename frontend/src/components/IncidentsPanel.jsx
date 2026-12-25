@@ -1,3 +1,4 @@
+import { EscenaIncidencias } from "@/components/motion/escenas/Ajustes";
 import Ayuda from "@/components/motion/Ayuda";
 import React, { useEffect, useState, useCallback } from "react";
 import { motion } from "framer-motion";
@@ -72,7 +73,7 @@ export default function IncidentsPanel() {
   };
 
   return (
-    <Section icon={ShieldAlert} title="Incidencias y errores"
+    <Section icon={ShieldAlert} title="Incidencias y errores" escena={<EscenaIncidencias n={openCount} />}
       desc="Aquí verás cualquier error de la app o de las actualizaciones. Nada falla en silencio.">
       <div data-testid="incidents-panel" className="space-y-4">
 

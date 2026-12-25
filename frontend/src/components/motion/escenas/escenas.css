@@ -1,0 +1,58 @@
+/* Escenas: el motion graphic de cada opción. Cuenta lo que hace y responde a lo que se toca.
+   Colores de la interfaz puesta (piel.js): e1…e4, eFondo, eSobre (tinta sobre el fondo), ePapel, eTinta (tinta sobre
+   papel), eTrazo (contorno), eCurva (cómo se mueve) y eTrama (dibujo del fondo). Sin interfaz total, los de la app. */
+.escena { --e1: var(--p-e1, var(--t-from)); --e2: var(--p-e2, #ff6fae); --e3: var(--p-e3, #ffc533); --e4: var(--p-e4, #22b8a6); --fo: var(--p-e-fondo, color-mix(in oklab, var(--t-from) 15%, #fff)); --so: var(--p-e-sobre, #241a4d); --pa: var(--p-e-papel, #fff); --ti: var(--p-e-tinta, #241a4d); --ma: var(--p-e-marco, var(--ti)); --ok: var(--p-e-ok, var(--e4)); --tz: var(--p-e-trazo, 0px); --cu: var(--p-e-curva, cubic-bezier(.3, 1.45, .5, 1));
+  position: relative; display: block; overflow: hidden; border-radius: min(var(--p-radio, 22px), 22px); background: var(--p-e-trama, none) center / var(--p-e-trama-tam, auto) var(--fo); cursor: pointer; margin-bottom: 1.1rem; }
+[data-dark="true"]:not([data-piel]) .escena { --ma: #7f74b8; --fo: color-mix(in oklab, var(--t-from) 34%, #14122a); --so: #f3f0ff; --pa: #f5f3ff; }
+.escena svg.e-lienzo { display: block; width: 100%; height: clamp(136px, 17vw, 208px); font-family: var(--p-titular, var(--p-letra, "Cabinet Grotesk", sans-serif)); font-weight: 800; }
+.escena-baja svg.e-lienzo { height: clamp(110px, 13vw, 160px); }
+.sec-pestana .escena svg.e-lienzo { height: clamp(150px, 21vw, 270px); }
+.escena .c1 { fill: var(--e1); } .escena .c2 { fill: var(--e2); } .escena .c3 { fill: var(--e3); } .escena .c4 { fill: var(--e4); } .escena .pa { fill: var(--pa); } .escena .ti { fill: var(--ti); } .escena .so { fill: var(--so); } .escena .fo { fill: var(--fo); } .escena .ma { fill: var(--ma); } .escena .ok { fill: var(--ok); } .escena .sol { fill: var(--p-e-sol, var(--e3)); }
+.escena .b { stroke: var(--ti); stroke-width: var(--tz); stroke-linejoin: round; paint-order: normal; }
+.escena .li { fill: none; stroke: var(--so); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; } .escena .li1 { stroke: var(--e1); } .escena .li2 { stroke: var(--e2); } .escena .li3 { stroke: var(--e3); } .escena .li4 { stroke: var(--e4); } .escena .lisol { stroke: var(--p-e-sol, var(--e3)); } .escena .liok { stroke: var(--ok); } .escena .liti { stroke: var(--ti); } .escena .lipa { stroke: var(--pa); } .escena .tenue { opacity: .22; }
+.escena :is(.c1, .c2, .c3, .c4, .pa, .ti, .so) { transition: fill .35s, opacity .35s; }
+.escena text { text-anchor: middle; dominant-baseline: central; } .escena .ch { font-family: var(--p-letra, "Cabinet Grotesk", sans-serif); font-weight: 700; } .escena .iz { text-anchor: start; } .escena .de { text-anchor: end; }
+
+/* lo que cambia de sitio, tamaño o giro cuando cambia un ajuste */
+.e-en { transform-box: view-box; transform-origin: 0 0; transition: transform .6s var(--cu), opacity .35s; }
+.e-an * , .e-an { transform-box: fill-box; transform-origin: center; }
+.escena rect.e-mide { transition: width .55s var(--cu), height .55s var(--cu), x .55s var(--cu), y .55s var(--cu), fill .35s; }
+
+/* entradas (--r retraso) */
+.escena [class*="a-"] { transform-box: fill-box; transform-origin: center; }
+.a-cae { animation: e-cae .7s var(--r, 0s) both; } @keyframes e-cae { 0% { transform: translateY(-230px); animation-timing-function: cubic-bezier(.6, 0, 1, .7); } 52% { transform: none; animation-timing-function: ease-out; } 66% { transform: translateY(-16px); animation-timing-function: ease-in; } 82% { transform: none; } 91% { transform: translateY(-4px); } 100% { transform: none; } }
+.a-aplasta { transform-origin: 50% 100% !important; animation: e-aplasta .7s var(--r, 0s) both; } @keyframes e-aplasta { 0%, 50% { transform: none; } 58% { transform: scale(1.12, .82); } 72% { transform: scale(.95, 1.06); } 86%, 100% { transform: none; } }
+.a-sale { animation: e-sale .55s var(--r, 0s) var(--cu) both; } @keyframes e-sale { from { transform: scale(0); } }
+.a-brota { transform-origin: 50% 100% !important; animation: e-brota .55s var(--r, 0s) var(--cu) both; } @keyframes e-brota { from { transform: scaleY(0); } }
+.a-sube { animation: e-sube .55s var(--r, 0s) var(--cu) both; } @keyframes e-sube { from { transform: translateY(60px); opacity: 0; } }
+.a-izq { animation: e-izq .65s var(--r, 0s) var(--cu) both; } @keyframes e-izq { from { transform: translateX(-340px); } } .a-der { animation: e-der .65s var(--r, 0s) var(--cu) both; } @keyframes e-der { from { transform: translateX(340px); } }
+.a-vuela { animation: e-vuela .75s var(--r, 0s) cubic-bezier(.5, 0, .2, 1) both; } @keyframes e-vuela { from { transform: translate(var(--dx, -260px), var(--dy, 0px)) rotate(-18deg) scale(.6); opacity: 0; } 30% { opacity: 1; } }
+.a-gira { animation: e-gira .8s var(--r, 0s) var(--cu) both; } @keyframes e-gira { from { transform: rotate(-200deg) scale(.4); } }
+.a-moneda { animation: e-moneda .95s var(--r, 0s) cubic-bezier(.2, .7, .3, 1) both; } @keyframes e-moneda { 0% { transform: translateY(0) scaleX(1); } 12% { transform: translateY(-34px) scaleX(0); } 24% { transform: translateY(-58px) scaleX(1); } 36% { transform: translateY(-66px) scaleX(0); } 50% { transform: translateY(-58px) scaleX(1); } 64% { transform: translateY(-34px) scaleX(0); } 80% { transform: none; } 90% { transform: scale(1.06, .95); } 100% { transform: none; } }
+.a-mece { transform-origin: 50% 0 !important; animation: e-mece 1.3s var(--r, 0s) ease-in-out both; } @keyframes e-mece { 0% { transform: rotate(0); } 12% { transform: rotate(20deg); } 30% { transform: rotate(-16deg); } 48% { transform: rotate(11deg); } 66% { transform: rotate(-7deg); } 84% { transform: rotate(3deg); } 100% { transform: none; } }
+.a-traza { stroke-dasharray: 1; animation: e-traza var(--d, .7s) var(--r, 0s) cubic-bezier(.65, 0, .35, 1) both; } @keyframes e-traza { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.a-corre { stroke-dasharray: .1 1.2; animation: e-corre 1s var(--r, 0s) cubic-bezier(.5, 0, .5, 1) var(--v, 2) both; } @keyframes e-corre { from { stroke-dashoffset: .1; opacity: 1; } 95% { opacity: 1; } to { stroke-dashoffset: -1; opacity: 0; } }
+.a-onda { animation: e-onda 1s var(--r, 0s) ease-out var(--v, 2) both; } @keyframes e-onda { from { transform: scale(.35); opacity: .9; } to { transform: scale(1.5); opacity: 0; } }
+.a-sello { animation: e-sello .4s var(--r, 0s) cubic-bezier(.3, 1.3, .5, 1) both; } @keyframes e-sello { from { transform: scale(2.6) rotate(-24deg); opacity: 0; } 60% { opacity: 1; } }
+.a-ve { animation: e-ve .3s var(--r, 0s) both; } @keyframes e-ve { from { opacity: 0; } }
+.a-sin { animation: e-sin 1.4s linear infinite; } @keyframes e-sin { to { transform: rotate(360deg); } }
+.e-trabaja :is(.a-corre) { animation-iteration-count: infinite; }
+
+/* hasta que se ve en pantalla no empieza */
+.escena:not([data-ve]) * { animation-play-state: paused !important; }
+[data-animations="false"] .escena * { animation: none !important; transition: none !important; } [data-animations="false"] .escena :is(.a-onda, .a-corre) { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .escena * { animation: none !important; transition: none !important; } .escena :is(.a-onda, .a-corre) { opacity: 0; } }
+@media print { .escena { display: none; } }
+.escena .t1 { fill: var(--p-e1-tinta, #fff); }
+.escena .e-dibuja * { stroke-dasharray: 80; animation: e-dibuja 1s .25s cubic-bezier(.65, 0, .35, 1) both; } @keyframes e-dibuja { from { stroke-dashoffset: 80; } to { stroke-dashoffset: 0; } }
+
+/* la reserva que se va dibujando en su formulario */
+.viva { display: block; width: 100%; max-width: 324px; height: auto; overflow: visible; font-family: var(--p-letra, "Cabinet Grotesk", sans-serif); font-weight: 800; --t: var(--p-carta, rgb(var(--panel))); }
+.viva .viva-f { fill: currentColor; } .viva .viva-t { fill: var(--t); } .viva .viva-l { fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; } .viva .viva-hilo { fill: none; stroke: currentColor; stroke-width: 2; opacity: .16; }
+.viva .viva-no { color: color-mix(in oklab, var(--p-tinta, #64748b) 26%, var(--t)) !important; } .viva .viva-n { fill: currentColor; font-size: 18px; text-anchor: middle; dominant-baseline: central; } .viva [class*="a-"] { transform-box: fill-box; transform-origin: center; --cu: var(--p-e-curva, cubic-bezier(.3, 1.6, .5, 1)); } .viva .e-en { --cu: cubic-bezier(.3, 1.6, .5, 1); }
+.viva .viva-aguja { transition: transform .6s cubic-bezier(.3, 1.3, .5, 1); } .viva .viva-aguja path { stroke: currentColor; stroke-width: 3.500; stroke-linecap: round; } .viva .viva-anillo { fill: none; stroke: currentColor; stroke-width: 6; stroke-linecap: round; transform: rotate(-90deg); transition: stroke-dashoffset .7s cubic-bezier(.3, 1, .4, 1); }
+[data-animations="false"] .viva * { animation: none !important; transition: none !important; } @media (prefers-reduced-motion: reduce) { .viva * { animation: none !important; transition: none !important; } }
+
+/* bloqueo de la app */
+.candado { display: block; margin-inline: auto; overflow: visible; --cu: cubic-bezier(.3, 1.6, .5, 1); } .candado > rect { fill: #7c6cf6; } .candado :is(circle, path) { fill: #fff; } .candado-arco { transform-box: view-box; transform-origin: 116px 80px; transition: transform .45s cubic-bezier(.3, 1.6, .5, 1); } .candado .candado-arco path { fill: none; stroke: #d9d4ff; stroke-width: 15; } .candado[data-abierto] .candado-arco { transform: translateY(-16px) rotate(26deg); } .candado[data-abierto] > rect { fill: #10b981; transition: fill .3s; }
+.candado [class*="a-"] { transform-box: fill-box; transform-origin: center; } .candado-no { animation: gr-niega .45s; } [data-animations="false"] .candado * { animation: none !important; transition: none !important; } @media (prefers-reduced-motion: reduce) { .candado, .candado * { animation: none !important; transition: none !important; } }

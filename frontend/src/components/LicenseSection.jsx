@@ -1,3 +1,4 @@
+import { EscenaLicencia } from "@/components/motion/escenas/Ajustes";
 import Ayuda from "@/components/motion/Ayuda";
 import { useEffect, useState } from "react";
 import { KeyRound, ShieldCheck, AlertTriangle, RefreshCw, Loader2, Crown, ExternalLink, Monitor, Calendar, Wifi } from "lucide-react";
@@ -61,6 +62,7 @@ export default function LicenseSection() {
 
   return (
     <Section icon={KeyRound} title={language === "en" ? "License" : "Licencia"}
+      escena={lic && <EscenaLicencia estado={lic.trial ? "prueba" : active ? "activa" : "no"} dias={lic.trial ? Math.max(1, Math.min(3, Math.ceil((new Date(lic.trial_end) - Date.now()) / 864e5))) : 0} />}
       desc={language === "en" ? "Your Cinema Reservas license on this computer" : "Tu licencia de Cinema Reservas en este equipo"} badge={badge}
       keywords="licencia clave activacion recurrente comprar equipo maestra">
       {!lic ? (

@@ -1,3 +1,5 @@
+import { EscenaModo } from "@/components/motion/escenas/Ajustes";
+import { getInterfaz } from "@/interfaces/catalogo";
 // Apariencia (lo esencial): color, modo, estilo, texto, menú, animaciones y logo, con una
 // vista previa de la app que cambia en vivo. Todo se aplica al momento y se guarda.
 import { useEffect, useRef, useState } from "react";
@@ -151,35 +153,36 @@ const Row = ({ icon: Icon, title, children, last }) => (
 
 /* ── A · Vista previa + controles ── */
 export default function AppearanceQuick() {
-  const a = useAppearance();
+  const a = useAppearance(), total = !!getInterfaz(a.interfaz).total;      // las totales traen sus colores, su estilo y su menú
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-5 items-start" data-testid="appearance-quick">
+    <div className={`grid grid-cols-1 gap-5 items-start ${total ? "" : "lg:grid-cols-[1fr_340px]"}`} data-testid="appearance-quick">
       <div className="rounded-[28px] bg-white shadow-lg overflow-hidden order-2 lg:order-1">
-        <Row icon={Palette} title="Color"><Swatches a={a} /></Row>
+        <div className="p-3 pb-0 [&_.escena]:mb-0"><EscenaModo oscuro={!!a.darkMode} texto={a.fontScale || "normal"} anima={!!a.animations} logo={a.logoUrl || ""} /></div>
+        {!total && <Row icon={Palette} title="Color"><Swatches a={a} /></Row>}
         <Row icon={a.darkMode ? Moon : Sun} title="Modo">
           <Seg testId="a-mode" value={a.darkMode ? "dark" : "light"} onChange={(v) => a.changeDarkMode(v === "dark")}
             options={[{ id: "light", name: "Claro", icon: <Sun size={13} /> }, { id: "dark", name: "Oscuro", icon: <Moon size={13} /> }]} />
         </Row>
-        <Row icon={LayoutGrid} title="Estilo">
+        {!total && <Row icon={LayoutGrid} title="Estilo">
           <Seg testId="a-style" value={a.preset} onChange={a.changePreset} options={PRESET_INFO.map((p) => ({ id: p.id, name: p.name }))} />
-        </Row>
+        </Row>}
         <Row icon={Type} title="Texto">
           <Seg testId="a-font" value={a.fontScale || "normal"} onChange={a.changeFontScale} options={FONT} />
         </Row>
-        <Row icon={PanelLeft} title="Menú">
+        {!total && <Row icon={PanelLeft} title="Menú">
           <Seg testId="a-menu" value={a.sidebarCompact ? "icons" : "names"} onChange={(v) => a.changeSidebarCompact(v === "icons")}
             options={[{ id: "names", name: "Con nombres" }, { id: "icons", name: "Solo íconos" }]} />
-        </Row>
+        </Row>}
         <Row icon={Sparkles} title="Animaciones">
           <Seg testId="a-anim" value={a.animations ? "on" : "off"} onChange={(v) => a.changeAnimations(v === "on")}
             options={[{ id: "on", name: "Sí" }, { id: "off", name: "No" }]} />
         </Row>
         <Row icon={ImageIcon} title="Logo" last><LogoBox a={a} /></Row>
       </div>
-      <div className="order-1 lg:order-2 lg:sticky lg:top-6 space-y-2">
+      {!total && <div className="order-1 lg:order-2 lg:sticky lg:top-6 space-y-2">
         <p className="text-[11px] font-black uppercase tracking-widest text-slate-400 px-1">Así se ve</p>
         <Preview a={a} />
-      </div>
+      </div>}
     </div>
   );
 }

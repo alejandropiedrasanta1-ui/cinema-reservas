@@ -1,9 +1,11 @@
+import Grafico from "@/components/motion/Grafico";
+import { EscenaCopias } from "@/components/motion/escenas/Datos";
 import Proceso from "@/components/motion/Proceso";
 import Ayuda from "@/components/motion/Ayuda";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   CalendarDays, Users, Target, ShieldCheck, Download, Upload, Plus, RotateCcw, Loader2,
-  History, AlertTriangle, Cloud, ArrowRight, CheckCircle2,
+  History, CheckCircle2,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
@@ -125,6 +127,7 @@ export default function BackupsSimple({ onShowAdvanced }) {
 
       {/* ── Copias de seguridad ── */}
       <div className="rounded-[28px] border border-slate-200/70 bg-white p-6" data-testid="db-backups">
+        <EscenaCopias n={list.length} trabaja={busy === "create" || busy === "restore" ? busy : ""} />
         <div className="flex flex-col lg:flex-row lg:items-start gap-4 mb-5">
           <div className="flex-1 min-w-0">
             <p className="text-[17px] font-black text-slate-900" style={{ fontFamily: "Cabinet Grotesk, sans-serif" }}>Copias de seguridad</p>
@@ -193,9 +196,7 @@ export default function BackupsSimple({ onShowAdvanced }) {
           {confirm && busy === "restore" && <div className="p-6"><DialogTitle className="sr-only">Restaurando</DialogTitle><DialogDescription className="sr-only">Restaurando la copia</DialogDescription><Proceso tipo="restaurar" texto="Restaurando" /></div>}
           {confirm && busy !== "restore" && (
             <div className="p-6">
-              <div className="w-12 h-12 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center mb-4">
-                <AlertTriangle size={22} />
-              </div>
+              <div className="pregunta-dibujo mb-4" style={{ "--c": "#b45309" }}><Grafico tipo="restaurar" size={56} /></div>
               <DialogTitle className="text-xl font-black text-slate-900" style={{ fontFamily: "Cabinet Grotesk, sans-serif" }}>
                 ¿Restaurar esta copia?
               </DialogTitle>

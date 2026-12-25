@@ -1,3 +1,4 @@
+import { EscenaPaquetes, EscenaTipos } from "@/components/motion/escenas/Ajustes";
 // Ajustes › «Tipos de evento y paquetes»: lo que ofreces, para no escribirlo a mano en cada reserva.
 //  · Paquetes: nombre, precio, qué incluye y en qué tipos de evento aparece. Se guardan en el
 //    servidor (/api/offer/packages) y viajan con la sincronización a la nube.
@@ -86,6 +87,7 @@ function PackagesEditor() {
 
   return (
     <div className="space-y-3" data-testid="offer-packages">
+      <EscenaPaquetes simbolo={currencySymbol} lista={list.map((p) => ({ id: p.id, name: p.name, price: Number(p.price) || 0, n: p._inc.split("\n").filter((x) => x.trim()).length }))} />
       <Ayuda>Al crear una reserva eliges el paquete y el <b>monto total se llena solo</b> con su precio.
         Lo que pongas en «Qué incluye» se muestra debajo para que no se te olvide nada.</Ayuda>
       {list.length === 0 && (
@@ -193,6 +195,7 @@ function EventTypesEditor() {
 
   return (
     <div className="space-y-3" data-testid="offer-event-types">
+      <EscenaTipos lista={list.map((k) => { const c = getEventConfig(k); return { id: k, nombre: getEventTypeName(k), color: c.fg, Icono: c.icon, oculto: isEventTypeHidden(k) }; })} />
       <Ayuda>Estos son los tipos que aparecen arriba en «Nueva reserva». Agrega los tuyos, cámbiales el nombre,
         color o icono, ocúltalos o cambia su orden.</Ayuda>
       <div className="space-y-2">
@@ -288,7 +291,7 @@ function EventTypesEditor() {
 export default function OfferSettingsSection() {
   const [tab, setTab] = useState("packages");
   return (
-    <Section icon={Package} title="Tipos de evento y paquetes" isNew id="tipos-y-paquetes"
+    <Section icon={Package} title="Tipos de evento y paquetes" isNew id="tipos-y-paquetes" escena={null}
       desc="Tus paquetes con precio y los tipos de evento que ofreces, listos al crear una reserva."
       keywords="paquetes precios catalogo catálogo servicios tipos de evento boda quinceañera bautizo">
       <div className="space-y-4">

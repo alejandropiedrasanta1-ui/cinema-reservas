@@ -13,7 +13,7 @@ const ToastViewport = React.forwardRef(({ className, ...props }, ref) => (
     className={cn(
       // z-1000: por encima de los formularios/modales (z-100..300); antes los avisos de
       // error quedaban detras del fondo borroso y no se podian leer
-      "fixed top-0 z-1000 flex max-h-screen w-full flex-col-reverse p-4 sm:bottom-0 sm:right-0 sm:top-auto sm:flex-col md:max-w-[420px]",
+      "aviso-visor fixed top-0 z-1000 flex max-h-screen w-full flex-col-reverse p-4 sm:bottom-0 sm:right-0 sm:top-auto sm:flex-col md:max-w-[420px]",
       className
     )}
     {...props} />

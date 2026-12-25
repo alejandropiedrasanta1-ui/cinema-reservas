@@ -103,7 +103,11 @@ export function useEstudio() {
 
   const porId = useMemo(() => new Map((socios || []).map((s) => [s.id, s])), [socios]);
   // eventConfigs no se usa aquí, pero al cambiar un tipo de evento cambian su nombre y su color
-  const activos = useMemo(() => (reservas || []).filter((r) => r.status !== "Cancelado").map((r) => normaliza(r, hoy, porId)), [reservas, hoy, porId, eventConfigs]);
+  const normal = useCallback((r) => normaliza(r, hoy, porId), [hoy, porId, eventConfigs]);      // eslint-disable-line react-hooks/exhaustive-deps
+  // todas, también las canceladas y las que no tienen fecha (para buscar)
+  const lista = useMemo(() => (reservas || []).map(normal).sort((a, b) => (a.fecha || "9999").localeCompare(b.fecha || "9999") || (a.hora || "99").localeCompare(b.hora || "99") || a.cliente.localeCompare(b.cliente)), [reservas, normal]);
+  const activos = useMemo(() => lista.filter((e) => e.estado !== "Cancelado"), [lista]);
+  const crudo = useCallback((id) => (reservas || []).find((r) => r.id === id) || null, [reservas]);
   const todos = useMemo(() => activos.filter((e) => e.fecha)
     .sort((a, b) => (a.fecha + (a.hora || "99")).localeCompare(b.fecha + (b.hora || "99")) || a.cliente.localeCompare(b.cliente)), [activos]);
   const clave = `${mes.year}-${pad(mes.month + 1)}`;
@@ -188,6 +192,16 @@ export function useEstudio() {
     } catch (e) { return falla(e); }
   }, [porId, t, aplica, guarda, avisa, falla]);
 
+  /** Marca pagado (o pendiente) a un socio en un solo evento. */
+  const alternarPago = useCallback(async (id, socioId) => {
+    try {
+      const r = await reciente(id), p = (r.assigned_partners || []).find((x) => x.socio_id === socioId); if (!p) { aplica(r); return false; }
+      const antes = p.payment_status, ahora = antes === "Pagado" ? "Pendiente" : "Pagado", nombre = porId.get(socioId)?.name || p.name;
+      const pon = async (estado) => { const x = await reciente(id); await guarda(id, { assigned_partners: (x.assigned_partners || []).map((q) => (q.socio_id === socioId ? { ...q, payment_status: estado } : q)) }); };
+      await pon(ahora); avisa(ahora === "Pagado" ? t(`${nombre} pagado`, `${nombre} paid`) : t(`${nombre}: pendiente`, `${nombre}: pending`), () => pon(antes)); return true;
+    } catch (e) { return falla(e); }
+  }, [porId, t, aplica, guarda, avisa, falla]);
+
   const cambiarMes = useCallback((d) => setMes((m) => { const f = typeof d === "number" ? new Date(m.year, m.month + d, 1) : new Date(d.year, d.month, 1); return { year: f.getFullYear(), month: f.getMonth() }; }), [setMes]);
   const irHoy = useCallback(() => cambiarMes({ year: +hoy.slice(0, 4), month: +hoy.slice(5, 7) - 1 }), [cambiarMes, hoy]);
 
@@ -196,6 +210,7 @@ export function useEstudio() {
     hoy, mes, cambiarMes, irHoy, esMesActual: hoy.startsWith(clave),
     nombreMes: (es ? MESES : MESES_EN)[mes.month], meses: es ? MESES : MESES_EN, dias: es ? DIAS : DIAS_EN,
     eventos, todos, proximo, resumen, equipo, debeEquipo: cent(equipo.reduce((s, x) => s + x.debe, 0)), metas,
+    lista, socios, crudo, normal, aplicar: aplica, alternarPago,
     cobrar, pagarEquipo, asignar, dinero: formatMoney, redondo: formatCurrency, simbolo: currencySymbol,
   };
 }

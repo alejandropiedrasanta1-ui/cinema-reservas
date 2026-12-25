@@ -1,3 +1,4 @@
+import { EscenaEquipos } from "@/components/motion/escenas/Datos";
 // «Usar la app en otro equipo»: tutorial dentro de Base de datos, con los pasos que ya están
 // hechos marcados y el botón para copiar la dirección que necesita la otra computadora.
 import { useState } from "react";
@@ -110,6 +111,7 @@ export default function ShareGuide({ st }) {
         {open && (
           <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.2 }} className="overflow-hidden">
             <div className="px-5 pb-6 space-y-5">
+              <EscenaEquipos via={way} />
               <div className="grid sm:grid-cols-2 gap-2.5">
                 {[["cloud", Cloud, "Con la nube", "Para trabajar los dos."],
                   ["link", Link2, "Con un enlace", "Lo más rápido. Tu PC, encendida."]].map(([k, Icon, t, d]) => (

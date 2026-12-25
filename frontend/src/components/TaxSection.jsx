@@ -1,3 +1,4 @@
+import { EscenaImpuesto } from "@/components/motion/escenas/Ajustes";
 // Ajustes › Impuesto: país, nombre y % que se suma al precio de las reservas (lib/offer.js).
 import Ayuda from "@/components/motion/Ayuda";
 import { useEffect, useState } from "react";
@@ -40,7 +41,7 @@ export default function TaxSection() {
   const rate = Number(tax?.rate) || 0;
 
   return (
-    <Section icon={Percent} title="Impuesto" isNew id="impuesto"
+    <Section icon={Percent} title="Impuesto" isNew id="impuesto" escena={tax && <EscenaImpuesto tasa={rate} puesto={!!tax.enabled} fmt={formatMoney} />}
       desc="Suma el IVA (o el impuesto de tu país) al precio de cada reserva."
       keywords="impuesto iva isv igv itbis itbms porcentaje pais tax precio factura"
       badge={tax?.enabled && !dirty && (
@@ -70,7 +71,7 @@ export default function TaxSection() {
             </span>
           </label>
           {rate > 0 && (
-            <p className="rounded-2xl bg-white/70 border border-white px-4 py-3 text-xs font-semibold text-slate-600 tabular-nums" data-testid="tax-example">
+            <p className="sr-only" data-testid="tax-example">
               Ejemplo: precio {formatMoney(500)} + {taxLabel(tax.name, rate)} = <b className="text-slate-900">{formatMoney(addTax(500, rate))}</b> a cobrar
             </p>
           )}

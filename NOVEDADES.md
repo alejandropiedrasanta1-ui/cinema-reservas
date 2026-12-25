@@ -3,6 +3,15 @@
 Lo que ve el cliente en el instalador, en la pantalla Actualizaciones y en el release de GitHub.
 Una sección `## versión` y una línea `- **Título.** Detalle` por novedad.
 
+## 1.22.0
+
+- **10 rediseños totales.** Salidas, Comandas, Órbita, Baraja, Consola, Jardín, Edificio, Viñetas, Gravedad y Formas. Cambian toda la app; tus reservas son las mismas.
+- **Elige viéndolas.** En Apariencia, una pantalla grande te enseña cada una en video.
+- **Cada opción se mueve.** Ajustes, Datos y Actualizar tienen un dibujo que responde a lo que tocas.
+- **La reserva se dibuja al llenarla.** Cliente, fecha, hora, lugar y pago se encienden.
+- **Socios.** Formulario nuevo, con su tarifa por evento.
+- **Deshacer, a la vista.** El aviso enseña cuánto tiempo te queda.
+
 ## 1.21.9
 
 - **Cinco interfaces nuevas.** Elígelas en Apariencia. Tus reservas son las mismas.

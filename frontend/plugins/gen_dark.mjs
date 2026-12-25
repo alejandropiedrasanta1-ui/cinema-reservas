@@ -37,8 +37,31 @@ export function genDark(src) {
   return `/* Generado por plugins/gen_dark.mjs al compilar: no editar a mano. ${out.length} reglas. */\n${out.join("\n")}\n`;
 }
 
+// La piel de las interfaces totales (src/interfaces/base/piel.css): blancos, grises y bordes de las pantallas de
+// siempre pasan a los colores --p-… de la interfaz puesta. Va después de dark.css y noche.css y gana a las dos.
+export function genPiel(src) {
+  const used = new Set(), re = /(?<![\w-])((?:hover:|focus:|group-hover:)?(?:bg|from|via|to|border|text|divide|placeholder)-(?:white|slate-(?:50|[1-9]00))(?:\/\d+)?)(?![\w-])/g;
+  for (const f of files(src)) if (!/[\\/]interfaces[\\/]/.test(f)) for (const m of fs.readFileSync(f, "utf8").matchAll(re)) used.add(m[1]);
+  const TXT = { 900: "var(--p-tinta)", 800: "var(--p-tinta)", 700: "color-mix(in oklab, var(--p-tinta) 86%, var(--p-carta))", 600: "color-mix(in oklab, var(--p-tinta) 76%, var(--p-carta))", 500: "var(--p-suave)", 400: "var(--p-suave)", 300: "color-mix(in oklab, var(--p-suave) 80%, var(--p-carta))" };
+  const out = [];
+  for (const cls of [...used].sort()) {
+    const [, state = "", kind, hue, shade = "", alpha = ""] = /^(hover:|focus:|group-hover:)?(\w+)-(white|slate)(?:-(\d+))?(?:\/(\d+))?$/.exec(cls) || [];
+    if (!kind) continue;
+    const n = +shade, a = alpha ? +alpha : 100;
+    const sel = state === "group-hover:" ? `[data-piel] .group:hover .${esc(cls)}` : `[data-piel] .${esc(cls)}${state ? `:${state.slice(0, -1)}` : ""}`;
+    const fondo = hue === "white" ? (state ? "var(--p-carta2)" : a < 45 ? "color-mix(in oklab, var(--p-tinta) 6%, transparent)" : "var(--p-carta)") : n <= 100 ? "var(--p-carta2)" : n <= 300 ? "color-mix(in oklab, var(--p-tinta) 18%, var(--p-carta))" : "";
+    if (kind === "bg" && fondo) out.push(`${sel}:not(.keep-light, .keep-light *, .absolute.rounded-full) { background-color: ${fondo} !important; }`);
+    if (kind === "bg" && n >= 800) out.push(`${sel} { background-color: ${a < 100 ? `color-mix(in oklab, var(--p-tinta) ${a}%, transparent)` : "var(--p-tinta)"} !important; }${a < 100 ? "" : `\n${sel}:is(.text-white, .text-white *), ${sel} .text-white { color: var(--p-carta) !important; }`}`);
+    if (/from|via|to/.test(kind) && fondo && a >= 45) out.push(`${sel} { --tw-gradient-${kind}: ${fondo} !important; }`);
+    if (/border|divide/.test(kind) && (hue === "white" || n <= 300)) out.push(`${sel}${kind === "divide" ? " > *" : ""} { border-color: var(--p-linea) !important; }`);
+    if (kind === "text" && hue === "slate" && TXT[n]) out.push(`${sel} { color: ${TXT[n]} !important; }`);
+  }
+  return `/* Generado por plugins/gen_dark.mjs al compilar: no editar a mano. ${out.length} reglas. */\n${out.join("\n")}\n`;
+}
+
 export default function darkPlugin() {
-  const run = (root) => { const p = path.join(root, "src/dark.css"), css = genDark(path.join(root, "src")); if (!fs.existsSync(p) || fs.readFileSync(p, "utf8") !== css) fs.writeFileSync(p, css); };
+  const pone = (p, css) => { if (!fs.existsSync(p) || fs.readFileSync(p, "utf8") !== css) fs.writeFileSync(p, css); };
+  const run = (root) => { const src = path.join(root, "src"); pone(path.join(src, "dark.css"), genDark(src)); pone(path.join(src, "interfaces/base/piel.gen.css"), genPiel(src)); };
   let root = process.cwd();
   return { name: "cr-modo-oscuro", enforce: "pre", configResolved(c) { root = c.root; run(root); }, handleHotUpdate({ file }) { if (/\.jsx?$/.test(file)) run(root); } };
 }

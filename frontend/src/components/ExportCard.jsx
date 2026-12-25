@@ -1,3 +1,4 @@
+import { EscenaExportar } from "@/components/motion/escenas/Datos";
 import Ayuda from "@/components/motion/Ayuda";
 import { useRef, useState } from "react";
 import { FileSpreadsheet, FileText, Loader2, Upload } from "lucide-react";
@@ -64,6 +65,7 @@ export default function ExportCard({ onImported }) {
   const icon = (name, Icon) => (busy === name ? <Loader2 size={13} className="animate-spin" /> : <Icon size={13} />);
   return (
     <div className="rounded-[28px] border border-slate-200/70 bg-white p-6" data-testid="db-export">
+      <EscenaExportar haciendo={busy} />
       <div className="flex flex-col lg:flex-row lg:items-center gap-4">
         <div className="flex-1 min-w-0">
           <p className="text-[17px] font-black text-slate-900" style={{ fontFamily: "Cabinet Grotesk, sans-serif" }}>Exportar e importar reservas</p>

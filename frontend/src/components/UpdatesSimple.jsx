@@ -1,6 +1,6 @@
-import Grafico from "@/components/motion/Grafico";
+import { EscenaActualizar } from "@/components/motion/escenas/Datos";
 import { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, Sparkles, Loader2, RefreshCw, AlertTriangle, ArrowDownCircle, ShieldCheck, PackageCheck } from "lucide-react";
+import { RefreshCw, ArrowDownCircle, PackageCheck } from "lucide-react";
 import { useSettings } from "@/context/SettingsContext";
 import { useToast } from "@/hooks/use-toast";
 import { apiMsg } from "@/lib/apiMsg";
@@ -52,7 +52,8 @@ export default function UpdatesSimple({ localVersion }) {
       else if (r.progress?.version === r.remote_version && r.progress.stage !== "error") follow(r.progress);
       else setState("available");
     } catch (e) {
-      fail("check", apiMsg(e, "No se pudo revisar. Comprueba tu conexión a internet."));
+      const m = apiMsg(e, "Comprueba tu conexión a internet.");
+      fail("check", /40[39]|429|rate/i.test(m) ? "Prueba otra vez en unos minutos." : m);
     }
   }, [follow, fail]);
 
@@ -98,32 +99,24 @@ export default function UpdatesSimple({ localVersion }) {
   const newsItem = history.find((v) => v.version === (isNew ? remote : localVersion)) || history[0];
 
   const look = {
-    checking: { color: "#94a3b8", icon: <Grafico tipo="sincro" size={68} bucle />, title: "Buscando", sub: `Tienes la versión ${localVersion}` },
-    latest: { color: "#10b981", icon: <Grafico tipo="bien" size={76} />, title: "Al día", sub: `Versión ${localVersion}` },
-    available: { color: "#7c3aed", icon: <Grafico tipo="actualizar" size={68} />, title: "Versión nueva", sub: `${localVersion} → ${remote}` },
-    downloading: { color: "#7c3aed", icon: <span className="text-2xl font-black tabular-nums">{pct}%</span>, title: `Descargando la ${remote}`,
+    checking: { title: "Buscando", sub: `Tienes la versión ${localVersion}` },
+    latest: { title: "Al día", sub: `Versión ${localVersion}` },
+    available: { title: "Versión nueva", sub: `${localVersion} → ${remote}` },
+    downloading: { title: `Descargando la ${remote}`,
       sub: "Sigue usando la app" },
-    ready: { color: "#10b981", icon: <Grafico tipo="actualizar" size={68} />, title: `La ${remote} está lista`,
+    ready: { title: `La ${remote} está lista`,
       sub: light ? "Se reinicia en segundos" : "Se reinicia en un minuto" },
-    installing: { color: "#7c3aed", icon: <Grafico tipo="actualizar" size={68} bucle />, title: `Instalando la ${remote}`,
+    installing: { title: `Instalando la ${remote}`,
       sub: "Vuelve sola en un momento" },
-    error: { color: "#f59e0b", icon: <Grafico tipo="error" size={68} />, sub: error,
+    error: { sub: error,
       title: { check: "No se pudo revisar", download: "La descarga se detuvo", install: "No se pudo instalar" }[errKind] },
   }[state];
-  const C = 289;   // perímetro del círculo (r = 46)
 
   return (
-    <div className="max-w-md mx-auto space-y-4" data-testid="updates-simple">
-      <div className="rounded-[32px] bg-white shadow-xl px-6 py-9 text-center" data-testid={`updates-state-${state}`}>
-        <div className="relative mx-auto w-36 h-36 rounded-full flex items-center justify-center" style={{ color: look.color }}>
-          <svg className="absolute inset-0 -rotate-90" viewBox="0 0 100 100" aria-hidden="true">
-            <circle cx="50" cy="50" r="46" fill="none" stroke="#e2e8f0" strokeWidth="6" />
-            <circle cx="50" cy="50" r="46" fill="none" stroke={look.color} strokeWidth="6" strokeLinecap="round"
-              strokeDasharray={C} strokeDashoffset={state === "downloading" ? C - (C * pct) / 100 : 0}
-              style={{ transition: "stroke-dashoffset .5s, stroke .3s" }} />
-          </svg>
-          {look.icon}
-        </div>
+    <div className="max-w-xl mx-auto space-y-4" data-testid="updates-simple">
+      <div className="rounded-[32px] bg-white shadow-xl px-5 pt-5 pb-7 text-center" data-testid={`updates-state-${state}`}>
+        <EscenaActualizar estado={state} pct={pct} />
+        {state === "downloading" && <p className="proceso-num text-5xl! text-slate-900">{pct}%</p>}
         <p className="mt-6 text-3xl font-black text-slate-900" style={{ fontFamily: "Cabinet Grotesk, sans-serif" }}>{look.title}</p>
         <p className="text-sm text-slate-500 mt-1 wrap-break-word">{look.sub}</p>
 

@@ -352,7 +352,7 @@ export default function AppearancePage() {
               <p className="text-xs font-black text-slate-600 mb-2">{es ? "Color hex personalizado" : "Custom Hex Color"}</p>
               <div className="flex items-center gap-2 sm:gap-3">
                 <input type="color" value={accentColorInput || "#6366f1"} onChange={e => setAccentColorInput(e.target.value)} className="w-10 h-10 rounded-xl cursor-pointer border-2 border-slate-200/60 bg-transparent" />
-                <input type="text" value={accentColorInput} onChange={e => setAccentColorInput(e.target.value)} placeholder="#6366f1" maxLength={7} className="flex-1 min-w-0 w-full bg-white/60 border border-slate-200/80 rounded-xl px-3 py-2 text-sm font-mono text-slate-800 placeholder-slate-300 focus:outline-hidden focus:ring-2 focus:ring-indigo-300" />
+                <input type="text" value={accentColorInput} onChange={e => setAccentColorInput(e.target.value)} placeholder="#6366f1" maxLength={7} className="flex-1 min-w-0 w-full bg-white/60 border border-slate-200/80 rounded-xl px-3 py-2 text-sm font-mono text-slate-800 placeholder-slate-500 focus:outline-hidden focus:ring-2 focus:ring-indigo-300" />
                 <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }} onClick={() => { changeCustomAccent(accentColorInput); toast({ title: "Color aplicado ✓" }); }} data-testid="custom-accent-apply" className="shrink-0 px-4 py-2 rounded-xl btn-primary text-white text-xs font-bold">{es ? "Aplicar" : "Apply"}</motion.button>
                 {customAccent && <button onClick={() => { changeCustomAccent(""); setAccentColorInput(""); toast({ title: "Color restablecido" }); }} className="px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition-colors">Reset</button>}
               </div>
@@ -900,7 +900,7 @@ export default function AppearancePage() {
                       <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">{es?"Nombre":"Name"}</p>
                       <input type="text" value={typeNameEdit} onChange={e=>{setTypeNameEdit(e.target.value);updateEventTypeConfig(activeEventType,{name:e.target.value||undefined});}}
                         placeholder={activeEventType} data-testid={`event-type-name-input-${activeEventType?.replace(/\s+/g,"-").toLowerCase()}`}
-                        className="w-full px-3 py-2 rounded-xl bg-white/70 border border-white/60 text-sm font-bold text-slate-800 focus:outline-hidden focus:ring-2 placeholder-slate-300" />
+                        className="w-full px-3 py-2 rounded-xl bg-white/70 border border-white/60 text-sm font-bold text-slate-800 focus:outline-hidden focus:ring-2 placeholder-slate-500" />
                     </div>
                     <div>
                       <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2.5">{es?"Color":"Color"}</p>
@@ -1381,7 +1381,7 @@ function StatusesEditor({ es, activeStatuses, customStatuses, changeStatusLabel,
               onKeyDown={e => e.key === "Enter" && handleAdd()}
               placeholder={es ? "Nombre del estado…" : "Status name…"}
               data-testid="new-status-label-input"
-              className="w-full bg-white/70 border border-white/80 rounded-xl px-3 py-2 text-sm text-slate-800 placeholder-slate-300 focus:outline-hidden focus:ring-2 focus:ring-(--t-from)/40 transition-all"
+              className="w-full bg-white/70 border border-white/80 rounded-xl px-3 py-2 text-sm text-slate-800 placeholder-slate-500 focus:outline-hidden focus:ring-2 focus:ring-(--t-from)/40 transition-all"
             />
           </div>
           <div className="flex items-center gap-1 bg-white/60 border border-white/80 rounded-xl px-2 py-2">
@@ -1512,7 +1512,7 @@ function SiteTitlesSection({ es, customLabels, changeCustomLabel, resetCustomLab
                           onChange={e => changeCustomLabel(field.key, e.target.value)}
                           placeholder={field.placeholder}
                           data-testid={`label-input-${field.key.replace(".", "-")}`}
-                          className={`flex-1 bg-white/70 border rounded-xl px-3 py-2 text-sm text-slate-800 placeholder-slate-300 focus:outline-hidden focus:ring-2 focus:ring-(--t-from)/40 transition-all ${isModified ? "border-(--t-from)/40 bg-white/90" : "border-white/80"}`}
+                          className={`flex-1 bg-white/70 border rounded-xl px-3 py-2 text-sm text-slate-800 placeholder-slate-500 focus:outline-hidden focus:ring-2 focus:ring-(--t-from)/40 transition-all ${isModified ? "border-(--t-from)/40 bg-white/90" : "border-white/80"}`}
                         />
                         {isModified && (
                           <motion.button whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }}

@@ -37,3 +37,20 @@ html[data-fs="compact"] { --if-zoom: .88; } html[data-fs="large"] { --if-zoom: 1
 .if-mas-caja a:hover, .if-mas-caja a:focus-visible { background: var(--mas-toque, rgb(0 0 0 / .08)); }
 .if-roto { height: 100%; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 30px; text-align: center; background: #fff; color: #111; font-size: 17px; }
 .if-roto button { padding: 12px 20px; border-radius: 10px; background: #111; color: #fff; font-weight: 700; }
+
+/* Letras de las 10 interfaces totales */
+@font-face { font-family: "B612"; font-weight: 400; font-display: block; src: url("./fuentes/b612-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "B612"; font-weight: 700; font-display: block; src: url("./fuentes/b612-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "B612 Mono"; font-weight: 700; font-display: block; src: url("./fuentes/b612-mono-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Martian Mono Variable"; font-weight: 100 800; font-stretch: 75% 112.5%; font-display: block; src: url("./fuentes/martian-mono-latin-standard-normal.woff2") format("woff2"); }
+@font-face { font-family: "Jost Variable"; font-weight: 100 900; font-display: block; src: url("./fuentes/jost-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Bitter Variable"; font-weight: 100 900; font-display: block; src: url("./fuentes/bitter-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Schibsted Grotesk Variable"; font-weight: 400 900; font-display: block; src: url("./fuentes/schibsted-grotesk-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Petrona Variable"; font-weight: 100 900; font-display: block; src: url("./fuentes/petrona-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Josefin Sans Variable"; font-weight: 100 700; font-display: block; src: url("./fuentes/josefin-sans-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Bangers"; font-weight: 400; font-display: block; src: url("./fuentes/bangers-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Comic Neue"; font-weight: 400; font-display: block; src: url("./fuentes/comic-neue-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Comic Neue"; font-weight: 700; font-display: block; src: url("./fuentes/comic-neue-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Unbounded Variable"; font-weight: 200 900; font-display: block; src: url("./fuentes/unbounded-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Rubik Variable"; font-weight: 300 900; font-display: block; src: url("./fuentes/rubik-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Syne Variable"; font-weight: 400 800; font-display: block; src: url("./fuentes/syne-latin-wght-normal.woff2") format("woff2"); }

@@ -1,7 +1,10 @@
 // Lo que rodea a una interfaz que no es la clásica: la elegida ocupa toda la ventana en agenda, equipo y
 // metas; las demás páginas (ficha, ajustes, base de datos…) se abren como siempre con una barra de su estilo.
 import "./fuentes.css";
-import { Component, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import "./base/base.css";
+import "./base/piel.css";
+import "./base/piel.gen.css";
+import { Component, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { MoreHorizontal, Search } from "lucide-react";
 import { useSettings } from "@/context/SettingsContext";
@@ -11,12 +14,19 @@ import UpdateFailureDialog from "@/components/UpdateFailureDialog";
 import UpdateProgressToast from "@/components/UpdateProgressToast";
 import ReservationForm from "@/components/ReservationFormLazy";
 import { lazyPage } from "@/lib/lazyPage";
+import PageErrorBoundary from "@/components/PageErrorBoundary";
+import { SeccionesContext } from "@/lib/secciones";
 import { INTERFACES, getInterfaz } from "./catalogo";
+import { puedeSalir } from "./base/guardia";
 import { useEstudio } from "./useEstudio";
 
 const PANTALLAS = Object.fromEntries(INTERFACES.filter((i) => i.carga).map((i) => [i.id, lazyPage(i.carga)]));
-const RUTAS = { agenda: "/dashboard", equipo: "/socios", metas: "/metas" };
+const RUTAS = { agenda: "/dashboard", lista: "/calendario?vista=lista", equipo: "/socios", metas: "/metas", ajustes: "/ajustes", datos: "/base-de-datos", apariencia: "/apariencia", actualizaciones: "/actualizaciones" };
+const PROPIAS = ["/dashboard", "/calendario", "/socios", "/metas"];
 const vistaDe = (ruta) => (ruta === "/socios" ? "equipo" : ruta === "/metas" ? "metas" : "agenda");
+// Las interfaces totales dibujan también la lista, la ficha y el marco de las demás páginas
+const vistaTotal = ({ pathname, search }) => (pathname.startsWith("/reservaciones/") ? "ficha" : pathname === "/calendario" && new URLSearchParams(search).get("vista") === "lista" ? "lista" : Object.keys(RUTAS).find((v) => v !== "lista" && RUTAS[v] === pathname) || "agenda");
+const PAGINAS = { ajustes: lazyPage(() => import("@/pages/Settings")), datos: lazyPage(() => import("@/pages/DatabasePage")), apariencia: lazyPage(() => import("@/pages/AppearancePage")), actualizaciones: lazyPage(() => import("@/pages/UpdatesPage")) };
 
 /** Interfaz puesta. En ventanas angostas (y en el celular) se usa la clásica, que se adapta a ellas. */
 export function useInterfaz() {
@@ -30,10 +40,24 @@ export function useInterfaz() {
   return ancha ? getInterfaz(interfaz).id : "clasica";
 }
 /** ¿Esta dirección la dibuja la interfaz? La lista con buscador y «?clasico=1» abren la página de siempre. */
-export const esVistaPropia = ({ pathname, search }) => {
+export const esVistaPropia = ({ pathname, search }, id) => {
   const p = new URLSearchParams(search);
-  return ["/dashboard", "/calendario", "/socios", "/metas"].includes(pathname) && p.get("vista") !== "lista" && p.get("clasico") !== "1";
+  if (p.get("clasico") === "1") return false;
+  if (getInterfaz(id).total) return PROPIAS.includes(pathname) || pathname.startsWith("/reservaciones/") || Object.values(RUTAS).includes(pathname);
+  return PROPIAS.includes(pathname) && p.get("vista") !== "lista";
 };
+
+/** Colores, letra y formas de una interfaz total: los usan también Ajustes, Datos, Apariencia, las ventanas y los avisos (piel.css). */
+function usePiel(id) {
+  const { darkMode } = useSettings(), i = getInterfaz(id);
+  useLayoutEffect(() => {
+    if (!i.total) return undefined;
+    const raiz = document.documentElement, v = { ...i.piel, ...(darkMode ? i.piel.oscuro : {}) }, puestas = [];
+    for (const [k, x] of Object.entries(v)) if (typeof x === "string") { const n = `--p-${k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`; raiz.style.setProperty(n, x); puestas.push(n); }
+    raiz.dataset.piel = i.id;
+    return () => { delete raiz.dataset.piel; puestas.forEach((n) => raiz.style.removeProperty(n)); };
+  }, [i, darkMode]);
+}
 
 const variables = (b, oscuro) => { const c = { ...b, ...(oscuro ? b.oscuro : {}) }; return { "--b-fondo": c.fondo, "--b-tinta": c.tinta, "--b-suave": c.suave, "--b-activo": c.activo, "--b-activo-tinta": c.activoTinta, "--b-linea": c.linea, "--b-radio": c.radio, "--b-letra": c.letra }; };
 
@@ -114,22 +138,42 @@ export function InterfazActiva({ id }) {
 }
 
 function Escenario({ id }) {
-  const estudio = useEstudio(), navigate = useNavigate(), { pathname } = useLocation();
-  const { darkMode } = useSettings();
+  const datos = useEstudio(), navigate = useNavigate(), lugar = useLocation(), { pathname } = lugar;
+  const { darkMode, animations } = useSettings(), interfaz = getInterfaz(id), total = !!interfaz.total;
   const [params, setParams] = useSearchParams();
-  const [fecha, setFecha] = useState(null);          // formulario: null = cerrado, "" = sin fecha
-  const ir = useCallback((v) => navigate(RUTAS[v] || v), [navigate]);
-  const abrir = useCallback((rid) => navigate(`/reservaciones/${rid}`), [navigate]);
-  const nueva = useCallback((f = "") => setFecha(typeof f === "string" ? f : ""), []);
+  const [form, setForm] = useState(null);            // formulario: null = cerrado; { fecha } nueva; { r, luego } editar todo
+  usePiel(id);
+  const ir = useCallback(async (v) => { if (await puedeSalir()) navigate(RUTAS[v] || v); }, [navigate]);
+  const abrir = useCallback(async (rid) => { if (await puedeSalir()) navigate(`/reservaciones/${rid}`); }, [navigate]);
+  const nueva = useCallback((f = "") => setForm({ fecha: typeof f === "string" ? f : "" }), []);
+  const editar = useCallback((r, luego) => setForm({ r, luego }), []), salirA = useCallback((v) => navigate(RUTAS[v] || v), [navigate]);
   useEffect(() => {
     if (params.get("nueva") !== "1") return;
-    setFecha(""); setParams((p) => { p.delete("nueva"); return p; }, { replace: true });
+    setForm({ fecha: "" }); setParams((p) => { p.delete("nueva"); return p; }, { replace: true });
   }, [params, setParams]);
-  const Pantalla = PANTALLAS[id], fondo = variables(getInterfaz(id).barra, darkMode)["--b-fondo"];
+  // en una interfaz total los enlaces normales también preguntan si hay algo sin guardar
+  useEffect(() => {
+    if (!total) return undefined;
+    const on = (e) => { const a = e.target.closest?.("a[href^='/']"); if (!a || a.target === "_blank" || e.ctrlKey || e.metaKey || e.defaultPrevented) return; e.preventDefault(); e.stopPropagation(); ir(a.getAttribute("href")); };
+    document.addEventListener("click", on, true); return () => document.removeEventListener("click", on, true);
+  }, [total, ir]);
+  const quieto = !animations || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const estudio = useMemo(() => ({ ...datos, editar, salirA, quieto }), [datos, editar, salirA, quieto]);
+  const vista = total ? vistaTotal(lugar) : vistaDe(pathname);
+  const Pantalla = PANTALLAS[id], fondo = total ? "var(--p-fondo)" : variables(interfaz.barra, darkMode)["--b-fondo"];
+  const [secciones, activa, elegir, contexto] = useSecciones(vista), Pagina = PAGINAS[vista];
+  const pagina = Pagina && <PageErrorBoundary key={vista}><Suspense fallback={null}><SeccionesContext.Provider value={vista === "ajustes" ? contexto : null}><div className="if-clasica" data-pagina={vista}><Pagina /></div></SeccionesContext.Provider></Suspense></PageErrorBoundary>;
   return (
     <div className="if-raiz" style={{ background: fondo }}>
-      <Suspense fallback={null}><Pantalla estudio={estudio} vista={vistaDe(pathname)} ir={ir} abrir={abrir} nueva={nueva} /></Suspense>
-      {fecha !== null && <ReservationForm initialDate={fecha} onClose={() => setFecha(null)} onSaved={() => { setFecha(null); estudio.recargar(); }} />}
+      <Suspense fallback={null}><Pantalla estudio={estudio} vista={vista} id={vista === "ficha" ? decodeURIComponent(pathname.split("/")[2] || "") : ""} ir={ir} abrir={abrir} nueva={nueva} pagina={pagina} secciones={{ lista: secciones, activa, elegir }} /></Suspense>
+      {form && <ReservationForm initialDate={form.fecha} reservation={form.r} onClose={() => setForm(null)} onSaved={() => { const { luego } = form; setForm(null); datos.recargar(); luego?.(); }} />}
     </div>
   );
+}
+// Las secciones de Ajustes como pestañas: cada tarjeta se apunta sola (lib/secciones.js) y la interfaz dibuja la fila
+function useSecciones(vista) {
+  const [lista, setLista] = useState([]), [activa, setActiva] = useState("");
+  const registra = useCallback((s) => { setLista((l) => (l.some((x) => x.id === s.id) ? l.map((x) => (x.id === s.id ? s : x)) : [...l, s])); return () => setLista((l) => l.filter((x) => x.id !== s.id)); }, []);
+  const cual = lista.some((s) => s.id === activa) ? activa : lista[0]?.id || "", contexto = useMemo(() => ({ activa: cual, registra }), [cual, registra]);
+  return [vista === "ajustes" ? lista : [], cual, setActiva, contexto];
 }

@@ -240,7 +240,7 @@ function AssignEventPanel({ socio, reservations, formatCurrency, onAssigned, onC
                           min="0"
                           step="0.01"
                           autoFocus
-                          className="w-full bg-transparent border-none focus:outline-hidden text-lg font-black text-slate-900 placeholder:text-slate-300"
+                          className="w-full bg-transparent border-none focus:outline-hidden text-lg font-black text-slate-900 placeholder:text-slate-500"
                           style={{ fontFamily: "Cabinet Grotesk, sans-serif" }}
                           data-testid={`assign-payment-input-${socio.id}`}
                         />

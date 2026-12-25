@@ -1,3 +1,4 @@
+import ReservaViva from "@/components/motion/escenas/ReservaViva";
 import { useState, useEffect, useMemo, useRef, useCallback, memo } from "react";
 import { createPortal } from "react-dom";
 import { api, createReservation, updateReservation, getSocios, getReservations } from "@/lib/api";
@@ -540,6 +541,7 @@ export default function ReservationForm({ reservation, initialDate = "", onClose
                     </div>
                     <h2 className="text-lg font-black text-slate-900 truncate" data-testid="edit-client-name">{originalRef.current?.client_name || "Reserva"}</h2>
                   </div>
+                  <div className="hidden lg:block ml-auto w-[300px] shrink-0"><ReservaViva cliente={form.client_name.trim()} fecha={form.event_date} hora={form.event_time} lugar={!!form.venue?.trim()} equipo={team.filter((m) => m.socio_id).length} pagado={progress} color={evCfg.fg} /></div>
                 </div>
               ) : (
                 <motion.div variants={ITEM} className="flex items-center gap-3 pr-12 md:pr-0 min-w-0">
@@ -563,6 +565,7 @@ export default function ReservationForm({ reservation, initialDate = "", onClose
                       {form.client_name.trim() && <span className="text-slate-500"> · {form.client_name.trim()}</span>}
                     </p>
                   </div>
+                  <div className="hidden lg:block ml-auto w-[300px] shrink-0"><ReservaViva cliente={form.client_name.trim()} fecha={form.event_date} hora={form.event_time} lugar={!!form.venue?.trim()} equipo={team.filter((m) => m.socio_id).length} pagado={progress} color={evCfg.fg} /></div>
                 </motion.div>
               )}
 

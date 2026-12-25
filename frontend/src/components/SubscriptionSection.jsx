@@ -370,7 +370,7 @@ function ReferralCard({ isLifetime }) {
                 onChange={(e) => setCode(e.target.value.toUpperCase().slice(0, 12))}
                 placeholder="Ej. 8XK2QP"
                 data-testid="referral-input"
-                className="flex-1 min-w-[160px] px-3 py-2.5 rounded-2xl bg-white border border-slate-200 text-sm font-black tracking-[0.2em] text-slate-800 placeholder:text-slate-300 placeholder:font-normal placeholder:tracking-normal focus:outline-hidden focus:ring-2 focus:ring-emerald-400/40"
+                className="flex-1 min-w-[160px] px-3 py-2.5 rounded-2xl bg-white border border-slate-200 text-sm font-black tracking-[0.2em] text-slate-800 placeholder:text-slate-500 placeholder:font-normal placeholder:tracking-normal focus:outline-hidden focus:ring-2 focus:ring-emerald-400/40"
                 style={{ fontFamily: "Cabinet Grotesk, sans-serif" }}
               />
               <button
