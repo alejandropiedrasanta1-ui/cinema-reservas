@@ -454,7 +454,7 @@ export default function UpdatesPage() {
               transition={{ duration: 0.22, ease: "easeOut" }}
               data-testid="up-to-date-banner"
               className="relative overflow-hidden rounded-3xl p-5 mt-4 text-white"
-              style={{ background: "linear-gradient(135deg, #059669, #10b981 60%, #34d399)" }}>
+              style={{ background: "linear-gradient(135deg, #065f46, #047857 60%, #0f766e)" }}>
               {/* anillos decorativos (quietos; antes latían sin parar) */}
               <div className="absolute -right-8 -top-8 w-44 h-44 rounded-full border-4 border-white/20" style={{ opacity: 0.5 }} />
               <div className="absolute -right-2 -top-2 w-24 h-24 rounded-full border-4 border-white/25" style={{ opacity: 0.6 }} />

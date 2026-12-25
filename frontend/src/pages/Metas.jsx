@@ -16,9 +16,9 @@ const MONTHS_ES = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Ago
 const MONTHS_SHORT = ["ENE","FEB","MAR","ABR","MAY","JUN","JUL","AGO","SEP","OCT","NOV","DIC"];
 
 const TYPES = [
-  { key: "ventas",     label: "Ventas Totales",  icon: DollarSign, grad: "from-emerald-400 via-emerald-500 to-teal-600",  ring: "ring-emerald-400/60",  accent: "emerald", desc: "Total facturado" },
-  { key: "ganancias",  label: "Ganancias Reales", icon: TrendingUp, grad: "from-indigo-400 via-purple-500 to-fuchsia-600", ring: "ring-purple-400/60",  accent: "purple",  desc: "Ventas menos gastos" },
-  { key: "gastos",     label: "Gastos",           icon: Wallet,     grad: "from-amber-400 via-orange-500 to-rose-500",     ring: "ring-orange-400/60",  accent: "orange",  desc: "Pagos a socios y más" },
+  { key: "ventas",     label: "Ventas Totales",  icon: DollarSign, grad: "from-emerald-600 via-emerald-700 to-teal-700",  ring: "ring-emerald-400/60",  accent: "emerald", desc: "Total facturado" },
+  { key: "ganancias",  label: "Ganancias Reales", icon: TrendingUp, grad: "from-indigo-600 via-purple-600 to-fuchsia-700", ring: "ring-purple-400/60",  accent: "purple",  desc: "Ventas menos gastos" },
+  { key: "gastos",     label: "Gastos",           icon: Wallet,     grad: "from-amber-600 via-orange-600 to-rose-600",     ring: "ring-orange-400/60",  accent: "orange",  desc: "Pagos a socios y más" },
 ];
 
 // Orbe de color difuminado SIN filter: blur (máscara radial + algo más grande = mismo halo suave).
@@ -365,7 +365,7 @@ function MonthCard({ month, data, type, index, formatCurrency, onSave, celebrate
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: isPast ? 0.5 : 1, y: 0 }}
+      animate={{ opacity: isPast ? 0.68 : 1, y: 0 }}
       transition={{ delay: Math.min(index, 6) * 0.04, duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
       whileHover={{ y: -4, scale: 1.015, opacity: 1, transition: { duration: 0.2 } }}
       data-testid={`meta-month-${month}`}

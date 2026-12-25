@@ -4,6 +4,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import "@/index.css";
 import "@/dark.css";      // modo oscuro de las clases de color (lo genera plugins/gen_dark.mjs)
+import "@/noche.css";     // el modo oscuro de verdad: fondo, tarjetas y textos (siempre después de dark.css)
 import App from "@/App";
 import { MotionGlobalConfig } from "framer-motion";
 

@@ -16,8 +16,7 @@ import { api } from "@/lib/api";
 import { apiMsg } from "@/lib/apiMsg";
 import {
   getEventTypeList, getEventTypeName, getEventConfig, isEventTypeHidden,
-  AVAILABLE_COLORS, AVAILABLE_ICONS, EVENT_TYPES,
-} from "@/lib/eventConfig";
+  AVAILABLE_COLORS, AVAILABLE_ICONS, EVENT_TYPES, tinta } from "@/lib/eventConfig";
 
 const newId = () => `pk${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
@@ -129,7 +128,7 @@ function PackagesEditor() {
                 return (
                   <button key={t} type="button" onClick={() => toggleType(i, t)}
                     className="px-2.5 py-1 rounded-full text-[11px] font-bold border transition-colors"
-                    style={on ? { background: c.fg, color: "#fff", borderColor: c.fg } : { color: c.fg, borderColor: `${c.fg}40` }}>
+                    style={on ? { background: c.fg, color: "#fff", borderColor: c.fg } : { color: tinta(c.fg), borderColor: `${c.fg}40` }}>
                     {getEventTypeName(t)}
                   </button>
                 );
@@ -258,7 +257,7 @@ function EventTypesEditor() {
                             return (
                               <button key={name} type="button" onClick={() => updateEventTypeConfig(k, { iconName: name })} aria-label={name}
                                 className="w-9 h-9 rounded-xl grid place-items-center border transition-colors"
-                                style={on ? { background: c.fg, color: "#fff", borderColor: c.fg } : { color: c.fg, borderColor: `${c.fg}30` }}>
+                                style={on ? { background: c.fg, color: "#fff", borderColor: c.fg } : { color: tinta(c.fg), borderColor: `${c.fg}30` }}>
                                 <Ic size={16} />
                               </button>
                             );

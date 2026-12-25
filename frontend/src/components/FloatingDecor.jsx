@@ -316,7 +316,7 @@ function FloatingDecor() {
 
       {/* Volumetric spotlight beams (el recorte en trapecio ya daba el borde; el blur no se notaba) */}
       {BEAMS.map((b, i) => (
-        <div key={i} className="absolute top-[-16%]"
+        <div key={i} className="decor-haz absolute top-[-16%]"
           style={{
             left: b.l, width: b.w, height: "150%", transformOrigin: "top center", transform: `rotate(${b.rot}deg)`,
             background: `linear-gradient(180deg, rgba(255,255,255,${(b.o + 0.06) * K}) 0%, rgba(255,255,255,${b.o * K}) 22%, transparent 70%)`,

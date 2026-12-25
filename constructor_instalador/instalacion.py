@@ -92,12 +92,23 @@ def es_nuestra(p: Path) -> bool:
     return (p / EXE).exists() or (p / "app" / "cinema_data.json").exists()
 
 
-def vaciar(raiz: Path) -> list[str]:
-    """Quita de la carpeta lo que puso la app (y la carpeta, si queda vacía). Devuelve lo que no se pudo."""
-    for n in PROPIOS:
-        p = raiz / n
-        if p.exists():
-            shutil.rmtree(p, ignore_errors=True) if p.is_dir() else p.unlink(missing_ok=True)
+def vaciar(raiz: Path, espera: float = 0) -> list[str]:
+    """Quita de la carpeta lo que puso la app (y la carpeta, si queda vacía). Devuelve lo que no se pudo.
+    espera: segundos que insiste con lo que sigue ocupado (el navegador de la ventana tarda en soltar sus archivos)."""
+    limite = time.monotonic() + espera
+    while True:
+        for n in PROPIOS:
+            p = raiz / n
+            try:
+                if p.is_dir():
+                    shutil.rmtree(p, ignore_errors=True)
+                else:
+                    p.unlink(missing_ok=True)
+            except OSError:
+                pass
+        if time.monotonic() >= limite or not any((raiz / n).exists() for n in PROPIOS):
+            break
+        time.sleep(0.5)
     try:
         raiz.rmdir()
     except OSError:

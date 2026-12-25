@@ -1381,7 +1381,7 @@ body.app-blur-unfocus::after {
   font-size: 14px;
   letter-spacing: 0.01em;
   color: #fff;
-  background: linear-gradient(135deg, #8b5cf6 0%, #ec4899 50%, #f59e0b 100%);
+  background: linear-gradient(135deg, #8b5cf6 0%, #c026a3 50%, #be123c 100%);
   background-size: 200% 100%;
   background-position: 0% 50%;
   box-shadow:

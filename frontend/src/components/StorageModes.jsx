@@ -134,7 +134,7 @@ export default function StorageModes() {
         {cards.map((c) => (
           <div key={c.k} className="snap-center shrink-0 w-[85%] md:w-auto rounded-[28px] overflow-hidden shadow-xl bg-white flex flex-col" data-testid={`storage-card-${c.k}`}>
             <div className="p-5 text-white relative transition-[background] duration-300"
-              style={{ background: c.on ? c.grad : "linear-gradient(135deg,#94a3b8,#cbd5e1)" }}>
+              style={{ background: c.on ? c.grad : "linear-gradient(135deg, var(--apagado-a, #64748b), var(--apagado-b, #8593a8))" }}>
               <div className="flex items-start justify-between">
                 <c.icon size={34} />
                 <Switch on={c.on} onChange={c.toggle} label={c.title} testId={`storage-switch-${c.k}`} busy={busy === c.k} />

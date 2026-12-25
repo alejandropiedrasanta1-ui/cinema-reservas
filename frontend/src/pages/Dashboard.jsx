@@ -6,7 +6,7 @@ import { CalendarDays, Clock, CreditCard, TrendingUp, Plus, ArrowRight, BarChart
 import { motion, AnimatePresence } from "framer-motion";
 import { useSettings, STATUS_COLOR_CLASSES } from "@/context/SettingsContext";
 import ReservationForm from "@/components/ReservationFormLazy";
-import { getEventConfig, getEventTypeName } from "@/lib/eventConfig";
+import { getEventConfig, getEventTypeName, tinta } from "@/lib/eventConfig";
 import MonthlyEventsBanner from "@/components/MonthlyEventsBanner";
 import Grafico from "@/components/motion/Grafico";
 import NextEventReminderPopup from "@/components/NextEventReminderPopup";
@@ -117,17 +117,17 @@ function EventTypeCard({ type, count, total, index }) {
         className="w-12 h-12 rounded-2xl flex items-center justify-center mb-4"
         style={{ background: cfg.fg + "1c" }}
       >
-        <Icon size={22} style={{ color: cfg.fg }} strokeWidth={1.7} />
+        <Icon size={22} style={{ color: tinta(cfg.fg) }} strokeWidth={1.7} />
       </motion.div>
 
       {/* Animated count */}
       <p
         className="text-4xl font-black tracking-tight leading-none"
-        style={{ color: cfg.fg, fontFamily: "Cabinet Grotesk, sans-serif" }}
+        style={{ color: tinta(cfg.fg), fontFamily: "Cabinet Grotesk, sans-serif" }}
       >
         <AnimatedCounter target={count} duration={800 + index * 120} />
       </p>
-      <p className="text-sm font-semibold mt-1.5 leading-tight" style={{ color: cfg.fg, opacity: 0.8 }}>
+      <p className="text-sm font-semibold mt-1.5 leading-tight" style={{ color: tinta(cfg.fg), opacity: 0.8 }}>
         {type}
       </p>
 
@@ -145,7 +145,7 @@ function EventTypeCard({ type, count, total, index }) {
           className="h-full rounded-full"
         />
       </div>
-      <p className="text-[11px] mt-1.5 font-semibold" style={{ color: cfg.fg, opacity: 0.55 }}>
+      <p className="text-[11px] mt-1.5 font-semibold" style={{ color: tinta(cfg.fg), opacity: 0.55 }}>
         {pct}% del total
       </p>
     </motion.div>
@@ -300,13 +300,13 @@ export default function Dashboard() {
             data-testid="dashboard-urgent-event-notification"
             style={{
               background: isEventToday
-                ? "linear-gradient(90deg,#ef4444,#f97316)"
+                ? "linear-gradient(90deg,#b91c1c,#c2410c)"
                 : daysToNext === 1
                   ? "linear-gradient(90deg,#f97316,#f59e0b)"
                   : "linear-gradient(90deg,#f59e0b,#eab308)",
             }}
           >
-            <div className="relative flex items-center gap-3 px-5 py-3.5 text-white">
+            <div className={`relative flex items-center gap-3 px-5 py-3.5 ${isEventToday ? "text-white" : "text-[#3a1d00]"}`}>
               {/* Campana: aviso real de urgencia → pulso CSS (solo opacidad) cuando el evento es HOY */}
               <div
                 className={`w-11 h-11 rounded-xl bg-white/25 flex items-center justify-center shrink-0 ${isEventToday ? "animate-pulse" : ""}`}
@@ -321,7 +321,7 @@ export default function Dashboard() {
                   {[isEventToday ? (language === "es" ? "Hoy" : "Today") : daysToNext === 1 ? (language === "es" ? "Mañana" : "Tomorrow") : formatDate(nextEvent.event_date), nextEvent.event_time, nextEvent.venue].filter(Boolean).join(" · ")}
                 </p>
               </div>
-              <div className="flex flex-col items-center px-3 py-1.5 rounded-xl bg-white/25 text-white shrink-0 min-w-[62px]">
+              <div className="flex flex-col items-center px-3 py-1.5 rounded-xl bg-white/25 shrink-0 min-w-[62px]">
                 <span className="text-[9px] font-black uppercase tracking-widest opacity-90 leading-none">
                   {language === "es" ? "Faltan" : "In"}
                 </span>
@@ -437,10 +437,10 @@ export default function Dashboard() {
                   <div className="flex items-center justify-between mb-4">
                     <div className="flex items-center gap-3">
                       <div className="w-12 h-12 rounded-2xl flex items-center justify-center" style={{ background: cfg.fg + "18" }}>
-                        <EvIcon size={22} style={{ color: cfg.fg }} strokeWidth={1.8} />
+                        <EvIcon size={22} style={{ color: tinta(cfg.fg) }} strokeWidth={1.8} />
                       </div>
                       <div>
-                        <p className="text-2xl font-black leading-none" style={{ fontFamily: "Cabinet Grotesk, sans-serif", color: cfg.fg }}>{getEventTypeName(r.event_type) || "Evento"}</p>
+                        <p className="text-2xl font-black leading-none" style={{ fontFamily: "Cabinet Grotesk, sans-serif", color: tinta(cfg.fg) }}>{getEventTypeName(r.event_type) || "Evento"}</p>
                         <p className="text-sm text-slate-500 font-semibold mt-0.5">{formatDate(r.event_date)}</p>
                       </div>
                     </div>
@@ -500,9 +500,9 @@ export default function Dashboard() {
                     className="flex items-center gap-5 px-6 py-5 cursor-pointer transition-colors hover:bg-white/35">
                   <div className="flex items-center gap-3 w-[30%] min-w-0">
                     <div className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0" style={{ background: cfg.fg + "18" }}>
-                      <EvIcon size={20} style={{ color: cfg.fg }} strokeWidth={1.8} />
+                      <EvIcon size={20} style={{ color: tinta(cfg.fg) }} strokeWidth={1.8} />
                     </div>
-                    <p className="text-2xl font-black truncate leading-none" style={{ fontFamily: "Cabinet Grotesk, sans-serif", color: cfg.fg }}>{getEventTypeName(r.event_type) || "Evento"}</p>
+                    <p className="text-2xl font-black truncate leading-none" style={{ fontFamily: "Cabinet Grotesk, sans-serif", color: tinta(cfg.fg) }}>{getEventTypeName(r.event_type) || "Evento"}</p>
                   </div>
                   <div className="flex items-center gap-2.5 flex-1 min-w-0">
                     {firstPartner ? (
@@ -552,7 +552,7 @@ export default function Dashboard() {
                   <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: Math.min(idx, 6) * 0.04, duration: 0.2 }}
                     className="flex items-center gap-3 px-3 py-2 rounded-xl cursor-pointer transition-colors hover:bg-white/50">
                   <div className="w-2 h-2 rounded-full shrink-0" style={{ background: cfg.fg }} />
-                  <span className="text-sm font-black flex-1 truncate" style={{ color: cfg.fg }}>{getEventTypeName(r.event_type)}</span>
+                  <span className="text-sm font-black flex-1 truncate" style={{ color: tinta(cfg.fg) }}>{getEventTypeName(r.event_type)}</span>
                   {firstPartner && <span className="text-xs text-slate-500 truncate max-w-[100px]">{firstPartner.socio.name} · <span className={isPaid ? "text-emerald-600" : "text-amber-600"}>{formatCurrency(firstPartner.payment)}</span></span>}
                   {r.total_amount > 0 && <span className="text-xs font-bold text-slate-700 shrink-0">{formatCurrency(r.total_amount)}</span>}
                   <span className="text-xs text-slate-400 shrink-0">{formatDate(r.event_date)}</span>
@@ -587,7 +587,7 @@ export default function Dashboard() {
                     className="flex items-stretch cursor-pointer transition-colors overflow-hidden hover:bg-white/35">
                   <div className="w-1.5 shrink-0" style={{ background: cfg.fg }} />
                   <div className="flex items-center gap-5 px-5 py-4 flex-1">
-                    <p className="text-xl font-black w-[28%] min-w-0 truncate" style={{ fontFamily: "Cabinet Grotesk, sans-serif", color: cfg.fg }}>{getEventTypeName(r.event_type) || "Evento"}</p>
+                    <p className="text-xl font-black w-[28%] min-w-0 truncate" style={{ fontFamily: "Cabinet Grotesk, sans-serif", color: tinta(cfg.fg) }}>{getEventTypeName(r.event_type) || "Evento"}</p>
                     <div className="flex items-center gap-2.5 flex-1 min-w-0">
                       {firstPartner ? (
                         <><Camera size={13} className="text-slate-400 shrink-0" /><span className="text-sm font-bold text-slate-700 truncate">{firstPartner.socio.name}</span>
@@ -732,11 +732,11 @@ export default function Dashboard() {
                             className="w-7 h-7 rounded-xl flex items-center justify-center shrink-0 shadow-xs"
                             style={{ background: cfg.fg + "1f" }}
                           >
-                            <EvIcon size={14} style={{ color: cfg.fg }} strokeWidth={2.2} />
+                            <EvIcon size={14} style={{ color: tinta(cfg.fg) }} strokeWidth={2.2} />
                           </motion.div>
                           <p
                             className="text-lg sm:text-xl font-black truncate leading-tight"
-                            style={{ fontFamily: "Cabinet Grotesk, sans-serif", color: cfg.fg }}
+                            style={{ fontFamily: "Cabinet Grotesk, sans-serif", color: tinta(cfg.fg) }}
                           >
                             {getEventTypeName(r.event_type) || "Evento"}
                           </p>

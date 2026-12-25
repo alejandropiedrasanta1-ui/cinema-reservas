@@ -9,7 +9,7 @@ import { useSettings, STATUS_COLOR_CLASSES } from "@/context/SettingsContext";
 import ReservationForm from "@/components/ReservationFormLazy";
 import { useToast } from "@/hooks/use-toast";
 import { usePdf } from "@/components/ExportCard";
-import { getEventConfig, getEventTypeName, getEventTypeList } from "@/lib/eventConfig";
+import { getEventConfig, getEventTypeName, getEventTypeList, tinta } from "@/lib/eventConfig";
 import PageHeader from "@/components/PageHeader";
 import FancySelect from "@/components/ui/FancySelect";
 import { apiMsg } from "@/lib/apiMsg";
@@ -65,9 +65,9 @@ const ReservationRow = memo(function ReservationRow({ r, delay, es, tr, statusCo
             style={{ background: `linear-gradient(135deg, ${cfg.fg}22, ${cfg.fg}10)` }}
           >
             {swapNameEventType ? (
-              <EvIcon size={22} style={{ color: cfg.fg }} strokeWidth={2} />
+              <EvIcon size={22} style={{ color: tinta(cfg.fg) }} strokeWidth={2} />
             ) : (
-              <span className="text-lg font-black" style={{ color: cfg.fg }}>
+              <span className="text-lg font-black" style={{ color: tinta(cfg.fg) }}>
                 {r.client_name?.charAt(0).toUpperCase()}
               </span>
             )}
@@ -94,7 +94,7 @@ const ReservationRow = memo(function ReservationRow({ r, delay, es, tr, statusCo
             </div>
             <div className="flex items-center gap-3 mt-1 text-xs text-slate-500 flex-wrap">
               <span className="flex items-center gap-1 font-semibold">
-                <EvIcon size={12} style={{ color: cfg.fg }} strokeWidth={2} />
+                <EvIcon size={12} style={{ color: tinta(cfg.fg) }} strokeWidth={2} />
                 {swapNameEventType ? r.client_name : getEventTypeName(r.event_type)}
               </span>
               <span className="sm:hidden font-bold text-slate-700">{formatDate(r.event_date)}</span>
@@ -416,7 +416,7 @@ export default function Reservations({ embedded = false }) {
                 { value: "all", label: es ? "Todos los tipos" : "All types", icon: Layers },
                 ...EVENT_TYPES.map(t => {
                   const cfg = getEventConfig(t);
-                  return { value: t, label: getEventTypeName(t), icon: cfg.icon, color: cfg.fg };
+                  return { value: t, label: getEventTypeName(t), icon: cfg.icon, color: tinta(cfg.fg) };
                 }),
               ]}
               minWidth={180}

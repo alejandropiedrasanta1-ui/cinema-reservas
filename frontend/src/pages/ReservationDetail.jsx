@@ -26,12 +26,12 @@ import { splitTax, taxLabel } from "@/lib/offer";
 import { ClientMessageButtons } from "@/components/ClientMessageSection";
 
 const STATUS_META = {
-  Pendiente:  { grad: "from-amber-400 to-orange-500",   ring: "ring-amber-300/50",   text: "text-amber-700",  bg: "bg-amber-50" },
-  Confirmado: { grad: "from-blue-400 to-indigo-500",    ring: "ring-blue-300/50",    text: "text-blue-700",   bg: "bg-blue-50" },
-  Completado: { grad: "from-emerald-400 to-teal-500",   ring: "ring-emerald-300/50", text: "text-emerald-700",bg: "bg-emerald-50" },
-  Cancelado:  { grad: "from-rose-400 to-red-500",       ring: "ring-rose-300/50",    text: "text-rose-700",   bg: "bg-rose-50" },
-  Reservado:  { grad: "from-violet-400 to-fuchsia-500", ring: "ring-violet-300/50",  text: "text-violet-700", bg: "bg-violet-50" },
-  Pagado:     { grad: "from-emerald-400 to-cyan-500",   ring: "ring-emerald-300/50", text: "text-emerald-700",bg: "bg-emerald-50" },
+  Pendiente:  { grad: "from-amber-600 to-orange-700",   ring: "ring-amber-300/50",   text: "text-amber-700",  bg: "bg-amber-50" },
+  Confirmado: { grad: "from-blue-600 to-indigo-600",    ring: "ring-blue-300/50",    text: "text-blue-700",   bg: "bg-blue-50" },
+  Completado: { grad: "from-emerald-700 to-teal-700",   ring: "ring-emerald-300/50", text: "text-emerald-700",bg: "bg-emerald-50" },
+  Cancelado:  { grad: "from-rose-600 to-red-700",       ring: "ring-rose-300/50",    text: "text-rose-700",   bg: "bg-rose-50" },
+  Reservado:  { grad: "from-violet-600 to-fuchsia-700", ring: "ring-violet-300/50",  text: "text-violet-700", bg: "bg-violet-50" },
+  Pagado:     { grad: "from-emerald-700 to-teal-600",   ring: "ring-emerald-300/50", text: "text-emerald-700",bg: "bg-emerald-50" },
 };
 
 const easeOut = [0.22, 1, 0.36, 1];

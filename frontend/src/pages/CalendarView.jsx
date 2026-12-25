@@ -11,7 +11,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useSettings } from "@/context/SettingsContext";
 import ReservationForm from "@/components/ReservationFormLazy";
 import Reservations from "@/pages/Reservations";
-import { getEventConfig, getEventTypeName } from "@/lib/eventConfig";
+import { getEventConfig, getEventTypeName, tinta, fondoSuave } from "@/lib/eventConfig";
 import PageHeader from "@/components/PageHeader";
 import DayPanel from "@/components/DayPanel";
 
@@ -93,7 +93,7 @@ const MonthGrid = memo(function MonthGrid({ year, month, eventsByDate, nextEvent
             style={{ animationDelay: `${Math.min(i, 41) * 5}ms`, ...(left ? { "--cw": "#8b5cf6", "--cw-delay": `${(daysToNext - left) * 0.18}s` } : {}), ...(hasEvents && !past ? {
               background: `linear-gradient(135deg, ${primaryColor.fg}14, ${primaryColor.fg}05 60%, rgb(var(--panel) / 0.4))`,
             } : hasEvents && past ? {
-              background: `linear-gradient(135deg, ${primaryColor.fg}0a, rgba(248,250,252,0.4))`,
+              background: `linear-gradient(135deg, ${primaryColor.fg}0a, rgb(var(--panel) / 0.35))`,
             } : {}) }}
             onClick={() => { if (day) onDay(`${year}-${pad2(month + 1)}-${pad2(day)}`, dayEvents.length > 0); }}
             data-testid={day ? `calendar-day-${day}` : undefined}
@@ -111,7 +111,7 @@ const MonthGrid = memo(function MonthGrid({ year, month, eventsByDate, nextEvent
                 />
                 {/* Sparkle esquina */}
                 <div className="absolute top-1 right-1 pointer-events-none hidden sm:block">
-                  <Sparkles size={9} style={{ color: primaryColor.fg }} strokeWidth={2.5} className="opacity-60" />
+                  <Sparkles size={9} style={{ color: tinta(primaryColor.fg) }} strokeWidth={2.5} className="opacity-60" />
                 </div>
               </>
             )}
@@ -158,7 +158,7 @@ const MonthGrid = memo(function MonthGrid({ year, month, eventsByDate, nextEvent
                       isWeekend ? "text-slate-500 group-hover/cell:bg-white/80" :
                       "text-slate-700 group-hover/cell:bg-white/80"
                     }`}
-                    style={hasEvents && !todayCell && !past ? { color: primaryColor.fg } : undefined}
+                    style={hasEvents && !todayCell && !past ? { color: tinta(primaryColor.fg) } : undefined}
                   >
                     {day}
                   </span>
@@ -190,12 +190,12 @@ const MonthGrid = memo(function MonthGrid({ year, month, eventsByDate, nextEvent
                         onClick={(e) => { e.stopPropagation(); onOpenEvent(ev.id); }}
                         onMouseEnter={(e) => onChipEnter(ev, e)}
                         onMouseLeave={onChipLeave}
-                        style={{ borderLeftColor: c.fg, background: `linear-gradient(90deg, ${c.bg}, ${c.bg}cc)`, "--chip-shadow": `0 4px 14px ${c.fg}44` }}
+                        style={{ borderLeftColor: c.fg, background: fondoSuave(c), "--chip-shadow": `0 4px 14px ${c.fg}44` }}
                         className="flex items-center justify-center sm:justify-start gap-1 px-0.5 sm:pl-1.5 sm:pr-1.5 py-1 rounded-md sm:rounded-lg border-l-2 sm:border-l-[3px] cursor-pointer shadow-xs transition-[transform,translate,scale,rotate,box-shadow] duration-200 hover:scale-[1.06] hover:translate-x-[3px] hover:[box-shadow:var(--chip-shadow)] active:scale-[0.96]"
                         data-testid={`calendar-event-${ev.id}`}
                       >
-                        <EvIcon size={10} style={{ color: c.fg }} strokeWidth={2.3} className="shrink-0" />
-                        <span className="hidden sm:block min-w-0 text-[10px] font-black leading-tight" style={{ color: c.fg }}>
+                        <EvIcon size={10} style={{ color: tinta(c.fg) }} strokeWidth={2.3} className="shrink-0" />
+                        <span className="hidden sm:block min-w-0 text-[10px] font-black leading-tight" style={{ color: tinta(c.fg) }}>
                           <span className="line-clamp-2 wrap-break-word">{ev.event_time ? `${ev.event_time} ` : ""}{getEventTypeName(ev.event_type) || ev.client_name}</span>
                           {ev.package_type && <span className="block truncate font-bold opacity-75">{ev.package_type}</span>}
                         </span>
@@ -205,7 +205,7 @@ const MonthGrid = memo(function MonthGrid({ year, month, eventsByDate, nextEvent
                   {extra > 0 && (
                     <span
                       className="text-[9px] sm:text-[10px] font-black text-center sm:text-left sm:pl-1 block cursor-pointer transition-transform duration-200 hover:scale-[1.08] hover:translate-x-[2px]"
-                      style={{ color: primaryColor?.fg || "#94a3b8" }}
+                      style={{ color: primaryColor ? tinta(primaryColor.fg) : "#94a3b8" }}
                     >
                       +{extra}<span className="hidden sm:inline"> {es ? "más" : "more"}</span>
                     </span>
@@ -452,7 +452,7 @@ export default function CalendarView() {
                   <div className="min-w-0">
                     <motion.p
                       className="text-[11px] font-black uppercase tracking-[0.18em] mb-1 flex items-center gap-1.5"
-                      style={{ color: c.fg }}
+                      style={{ color: tinta(c.fg) }}
                     >
                       <PartyPopper size={12} strokeWidth={2.4} />
                       {es ? "Próximo evento" : "Next event"}
@@ -672,13 +672,13 @@ export default function CalendarView() {
           return (
             <motion.div initial={{ opacity: 0, scale: 0.94, x: -6 }} animate={{ opacity: 1, scale: 1, x: 0 }} exit={{ opacity: 0, scale: 0.94 }} transition={{ duration: 0.14 }}
               className="fixed z-9999 w-72 rounded-2xl p-4 pointer-events-none shadow-2xl border"
-              style={{ left, top, background: "rgba(255,255,255,0.96)", borderColor: c.border }} data-testid="calendar-hover-preview">
+              style={{ left, top, background: "rgb(var(--panel) / 0.97)", borderColor: `${c.fg}55` }} data-testid="calendar-hover-preview">
               <div className="flex items-center gap-2.5 mb-2.5">
                 <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style={{ background: c.fg + "18" }}>
-                  <HIcon size={16} style={{ color: c.fg }} strokeWidth={2} />
+                  <HIcon size={16} style={{ color: tinta(c.fg) }} strokeWidth={2} />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-sm font-black leading-tight truncate" style={{ color: c.fg }}>{getEventTypeName(hover.ev.event_type) || "Evento"}</p>
+                  <p className="text-sm font-black leading-tight truncate" style={{ color: tinta(c.fg) }}>{getEventTypeName(hover.ev.event_type) || "Evento"}</p>
                   <p className="text-[11px] text-slate-500 font-semibold truncate">{hover.ev.client_name}</p>
                 </div>
               </div>

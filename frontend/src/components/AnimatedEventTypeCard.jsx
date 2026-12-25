@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { getEventConfig, getEventTypeName } from "@/lib/eventConfig";
+import { getEventConfig, getEventTypeName, tinta } from "@/lib/eventConfig";
 
 // Sin animaciones (ajuste «Animaciones» apagado o el sistema pide menos movimiento) o con la
 // ventana oculta, el número aparece directamente: el contador re-renderiza la tarjeta en cada frame.
@@ -122,7 +122,7 @@ export default function AnimatedEventTypeCard({ type, count, total, paidCount = 
             className="ml-auto text-xs font-black px-2.5 py-1 rounded-full"
             style={{
               background: isAllPaid ? "rgba(16,185,129,0.14)" : hexA(cfg.fg, 0.12),
-              color: isAllPaid ? "#059669" : cfg.fg,
+              color: tinta(isAllPaid ? "#059669" : cfg.fg),
             }}
           >
             {pct}%

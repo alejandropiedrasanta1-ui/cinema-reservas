@@ -10,7 +10,7 @@ import {
 import { motion, AnimatePresence, MotionConfig, animate as fmAnimate } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
 import { useSettings } from "@/context/SettingsContext";
-import { getEventTypeName, getEventConfig, getEventTypeList } from "@/lib/eventConfig";
+import { getEventTypeName, getEventConfig, getEventTypeList, tinta } from "@/lib/eventConfig";
 import { celebrateReservation, celebratePayment, celebrateFullPayment } from "@/lib/celebrations";
 import { apiMsg } from "@/lib/apiMsg";
 import { addTax, getOfferSettings, splitTax, taxLabel } from "@/lib/offer";
@@ -556,7 +556,7 @@ export default function ReservationForm({ reservation, initialDate = "", onClose
                   </div>
                   <div className="min-w-0">
                     <h2 className="text-lg font-black text-slate-900 leading-tight">{title}</h2>
-                    <p className="text-xs font-semibold truncate transition-colors duration-300" style={{ color: evCfg.fg }} data-testid="form-live-summary">
+                    <p className="text-xs font-semibold truncate transition-colors duration-300" style={{ color: tinta(evCfg.fg) }} data-testid="form-live-summary">
                       <AnimatePresence mode="wait" initial={false}>
                         <motion.span key={summaryBits} className="inline-block" initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -5 }} transition={{ duration: 0.16 }}>{summaryBits}</motion.span>
                       </AnimatePresence>
@@ -961,7 +961,7 @@ function EventTypeSlider({ value, onChange }) {
                 background: active ? `linear-gradient(140deg, ${c.fg}, ${c.fg}cc)` : `linear-gradient(140deg, ${c.fg}12, ${c.fg}06)`,
                 border: `1.5px solid ${active ? c.fg : `${c.fg}33`}`,
                 boxShadow: active ? `0 16px 30px -14px ${c.fg}` : "none",
-                color: active ? "#fff" : c.fg,
+                color: active ? "#fff" : tinta(c.fg),
               }}>
               {/* icono grande de fondo */}
               <motion.span aria-hidden className="absolute -right-3 -bottom-4 flex"
@@ -980,14 +980,14 @@ function EventTypeSlider({ value, onChange }) {
               <div className="relative h-full flex flex-col justify-between p-3">
                 <div className="flex items-start justify-between">
                   <span className="w-9 h-9 rounded-xl grid place-items-center"
-                    style={{ background: active ? "rgba(255,255,255,0.22)" : "#fff", boxShadow: active ? "none" : `0 4px 12px -6px ${c.fg}` }}>
+                    style={{ background: active ? "rgba(255,255,255,0.22)" : "rgb(var(--panel))", boxShadow: active ? "none" : `0 4px 12px -6px ${c.fg}` }}>
                     <Icon size={18} />
                   </span>
                   <AnimatePresence>
                     {active && (
                       <motion.span key="ok" className="w-5 h-5 rounded-full bg-white grid place-items-center"
                         initial={{ scale: 0, rotate: -90 }} animate={{ scale: 1, rotate: 0 }} exit={{ scale: 0 }}
-                        transition={{ type: "spring", stiffness: 520, damping: 16 }} style={{ color: c.fg }}>
+                        transition={{ type: "spring", stiffness: 520, damping: 16 }} style={{ color: tinta(c.fg) }}>
                         <Check size={12} strokeWidth={3.5} />
                       </motion.span>
                     )}

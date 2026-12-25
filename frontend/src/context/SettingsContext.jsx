@@ -1,3 +1,4 @@
+import { telon } from "@/lib/telon";
 import { createContext, useContext, useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { setEventConfigOverrides } from "@/lib/eventConfig";
 import { getCloudAppearance, saveCloudAppearance, getSecurityStatus } from "@/lib/api";
@@ -625,9 +626,8 @@ export function SettingsProvider({ children }) {
   };
 
   const changeDarkMode = (val) => {
-    setDarkMode(val);
     localStorage.setItem("dark_mode", String(val));
-    document.documentElement.dataset.dark = String(val);
+    telon(() => { setDarkMode(val); document.documentElement.dataset.dark = String(val); });
   };
 
   const changeFontScale = (val) => {

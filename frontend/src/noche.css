@@ -1,0 +1,59 @@
+/* Modo oscuro: lo que se ve de noche. Va después de index.css y dark.css.
+   Un fondo profundo con dos luces del color del tema, tarjetas sólidas y texto que se lee (4.5:1). */
+[data-dark="true"] {
+  --noche: #0c0d17; --panel: 27 30 46; --tinta: 50%; --claro: 0%;
+  --apagado-a: #2a2f47; --apagado-b: #363c58; --body-bg: #0c0d17 !important;
+  color-scheme: dark;
+}
+[data-dark="true"] body { background-color: var(--noche) !important; }
+
+/* fondo: solo dos luces, suaves; ni manchas turbias ni haces que cruzan las tarjetas */
+[data-dark="true"] .blob-1 { --blob-c: color-mix(in oklab, var(--t-from, #6366f1) 62%, #0c0d17); opacity: .34; }
+[data-dark="true"] .blob-2 { --blob-c: color-mix(in oklab, var(--t-to, #9333ea) 52%, #0c0d17); opacity: .3; }
+[data-dark="true"] :is(.blob-3, .blob-4, .decor-haz) { display: none; }
+[data-dark="true"] .sidebar-aurora .orb { opacity: .2; }
+[data-dark="true"] .pb-luz { opacity: .13 !important; }
+
+/* tarjetas: sólidas, con un filo de luz arriba */
+[data-dark="true"] .glass { background: rgb(22 24 38 / .94) !important; border-color: rgb(255 255 255 / .075) !important; box-shadow: inset 0 1px 0 rgb(255 255 255 / .045), 0 18px 40px -24px rgb(0 0 0 / .85) !important; }
+[data-dark="true"] .glass-strong { background: rgb(26 28 44 / .97) !important; border-color: rgb(255 255 255 / .09) !important; }
+[data-dark="true"] .glass-sidebar { background: rgb(16 17 28 / .97) !important; }
+[data-dark="true"] :is(.rd-hero, .rd-payment-card) { background: linear-gradient(160deg, #1d2036, #161826 70%); border-color: rgb(255 255 255 / .08); }
+[data-dark="true"] .rd-payment-card { border: 1px solid rgb(255 255 255 / .08); }
+[data-dark="true"] :is(.border-white\/20, .border-white\/25, .border-white\/30, .border-white\/40, .border-white\/50, .border-white\/60, .border-white\/70, .border-white\/80) { border-color: rgb(255 255 255 / .08) !important; }
+
+/* textos: el gris más apagado sigue leyéndose */
+[data-dark="true"] .text-slate-300 { color: #7f8aa3 !important; }
+[data-dark="true"] .text-slate-400 { color: #95a1b8 !important; }
+[data-dark="true"] .text-slate-500 { color: #a6b1c5 !important; }
+[data-dark="true"] :is(input, textarea)::placeholder { color: #7f8aa3 !important; }
+[data-dark="true"] .text-\(--t-from\) { color: color-mix(in oklab, var(--t-from) 55%, #fff) !important; }
+[data-dark="true"] .text-white\/40 { color: rgb(255 255 255 / .66); }
+
+/* recuadros translúcidos dentro de una tarjeta: un escalón, no un gris */
+[data-dark="true"] .glass :is(.bg-white\/20, .bg-white\/25, .bg-white\/30, .bg-white\/40) { background-color: rgb(255 255 255 / .05) !important; }
+[data-dark="true"] [data-testid="view-all-link"] { color: color-mix(in oklab, var(--t-from) 50%, #fff) !important; }
+
+/* campos: sin recuadro detrás del dato en la ficha */
+[data-dark="true"] .rd-info-tile { background: #1d2034; border-color: rgb(255 255 255 / .06); }
+[data-dark="true"] .rd-info-tile input:not([type="radio"]):not([type="checkbox"]) { background: transparent !important; border-color: transparent !important; }
+[data-dark="true"] .rd-info-tile:focus-within { border-color: color-mix(in oklab, var(--t-from) 70%, #fff); }
+
+/* apagados e interruptores */
+[data-dark="true"] .bg-slate-300 { background-color: #343a55 !important; }
+[data-dark="true"] .bg-slate-300.text-white { color: #a6b1c5 !important; box-shadow: none; }
+[data-dark="true"] [role="switch"] .rounded-full.bg-white { background-color: #fff !important; }
+
+/* calendario: días tranquilos, y los eventos con su color */
+[data-dark="true"] .cal-cell-in:not(.border-transparent) { border-color: rgb(255 255 255 / .055) !important; }
+[data-dark="true"] .cal-free { background: rgb(255 255 255 / .022); } [data-dark="true"] .cal-free:hover { background: rgb(255 255 255 / .06); border-color: rgb(255 255 255 / .16) !important; }
+[data-dark="true"] .cal-countdown-box::before { box-shadow: 0 0 0 4px rgb(255 255 255 / .2); }
+
+/* sellos de avatar y marcos blancos sobre oscuro */
+[data-dark="true"] .border-white:not([role="switch"], [role="switch"] *) { border-color: #262a40 !important; }
+
+/* cambiar de claro a oscuro: los colores nuevos se abren en círculo desde el dedo (lib/telon.js) */
+[data-telon]::view-transition { pointer-events: none; }      /* se puede seguir pulsando mientras se abre */
+[data-telon]::view-transition-old(root), [data-telon]::view-transition-new(root) { mix-blend-mode: normal; animation: none; }
+[data-telon]::view-transition-new(root) { animation: telon .55s cubic-bezier(.65, 0, .35, 1) both; }
+@keyframes telon { from { clip-path: circle(0 at var(--telon-x) var(--telon-y)); } to { clip-path: circle(var(--telon-r) at var(--telon-x) var(--telon-y)); } }

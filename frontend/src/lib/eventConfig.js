@@ -101,6 +101,11 @@ export function getEventTypeName(type) {
   return _overrides[type]?.name || type;
 }
 
+/** El color de un evento para escribir con él: en oscuro se aclara solo (--tinta y --claro cambian en noche.css). */
+export const tinta = (color) => `color-mix(in oklab, ${color} var(--tinta, 100%), #fff)`;
+/** Su fondo suave: el pastel de siempre en claro; en oscuro, el mismo color apagado. */
+export const fondoSuave = (cfg) => `color-mix(in oklab, ${cfg.bg || `${cfg.fg}10`} var(--claro, 100%), color-mix(in oklab, ${cfg.fg} 26%, #171a29))`;
+
 export const getEventConfig = (type) => {
   const defaults = DEFAULT_CONFIGS[type] || DEFAULT_CONFIGS["Otro"];
   const custom = _overrides[type];

@@ -7,7 +7,7 @@ import {
   AlignJustify, BarChart2, LayoutGrid, Shield, MousePointer2, FileText, Columns, Tag, Plus, ToggleLeft, GripVertical, LayoutDashboard,
 } from "lucide-react";
 import { useSettings, THEMES, PRESETS } from "@/context/SettingsContext";
-import { getEventConfig, getEventTypeName, AVAILABLE_ICONS, AVAILABLE_COLORS, EVENT_TYPES } from "@/lib/eventConfig";
+import { getEventConfig, getEventTypeName, AVAILABLE_ICONS, AVAILABLE_COLORS, EVENT_TYPES, tinta, fondoSuave } from "@/lib/eventConfig";
 import { FORM_DESIGN_CONFIGS, FORM_DESIGN_ORDER } from "@/lib/formDesigns";
 import { useToast } from "@/hooks/use-toast";
 import { generateAllReservationsPDF, PDF_THEMES } from "@/lib/generatePDF";
@@ -240,11 +240,11 @@ export default function AppearancePage() {
       >
         {/* Blobs decorativos (quietos; degradado radial en vez de blur-3xl) */}
         <div
-          className="absolute -top-24 -right-16 w-80 h-80 rounded-full opacity-60"
+          className="pb-luz absolute -top-24 -right-16 w-80 h-80 rounded-full opacity-60"
           style={{ background: "radial-gradient(closest-side, #fbcfe8 30%, rgba(251,207,232,0.5) 70%, rgba(251,207,232,0) 100%)", transform: "scale(1.4)" }}
         />
         <div
-          className="absolute -bottom-32 -left-20 w-96 h-96 rounded-full opacity-50"
+          className="pb-luz absolute -bottom-32 -left-20 w-96 h-96 rounded-full opacity-50"
           style={{ background: "radial-gradient(closest-side, #bfdbfe 30%, rgba(191,219,254,0.5) 70%, rgba(191,219,254,0) 100%)", transform: "scale(1.4)" }}
         />
 
@@ -867,11 +867,11 @@ export default function AppearancePage() {
                     onClick={() => { const next = isActive ? null : typeName; setActiveEventType(next); if (next) setTypeNameEdit(eventConfigs[next]?.name || ""); }}
                     data-testid={`event-type-edit-${typeName.replace(/\s+/g,"-").toLowerCase()}`}
                     className="relative flex flex-col items-center gap-2 py-4 px-3 rounded-2xl transition-all text-center"
-                    style={{ background: isActive ? cfg.fg+"18" : cfg.bg||cfg.fg+"10", border: isActive ? `2px solid ${cfg.fg}` : `2px solid ${cfg.border||cfg.fg+"30"}` }}>
+                    style={{ background: isActive ? cfg.fg+"18" : fondoSuave(cfg), border: isActive ? `2px solid ${cfg.fg}` : `2px solid ${cfg.fg}40` }}>
                     {isActive && <div className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full flex items-center justify-center" style={{background:cfg.fg}}><CheckCircle size={9} className="text-white" /></div>}
-                    <div className="w-11 h-11 rounded-2xl flex items-center justify-center" style={{background:cfg.fg+"1c"}}><cfg.icon size={20} style={{color:cfg.fg}} strokeWidth={1.8} /></div>
-                    <p className="text-[10px] font-bold leading-tight" style={{color:cfg.fg}}>{getEventTypeName(typeName)}</p>
-                    <div className="flex items-center gap-1"><Pencil size={9} style={{color:cfg.fg,opacity:0.6}} /><span className="text-[9px] font-medium" style={{color:cfg.fg,opacity:0.6}}>{es?"editar":"edit"}</span></div>
+                    <div className="w-11 h-11 rounded-2xl flex items-center justify-center" style={{background:cfg.fg+"1c"}}><cfg.icon size={20} style={{color: tinta(cfg.fg)}} strokeWidth={1.8} /></div>
+                    <p className="text-[10px] font-bold leading-tight" style={{color: tinta(cfg.fg)}}>{getEventTypeName(typeName)}</p>
+                    <div className="flex items-center gap-1"><Pencil size={9} style={{color: tinta(cfg.fg),opacity:0.6}} /><span className="text-[9px] font-medium" style={{color: tinta(cfg.fg),opacity:0.6}}>{es?"editar":"edit"}</span></div>
                   </motion.button>
                 );
               })}
@@ -884,7 +884,7 @@ export default function AppearancePage() {
                   className="mt-3 rounded-2xl overflow-hidden" style={{background:cfg.fg+"08",border:`1.5px solid ${cfg.fg}30`}}>
                   <div className="flex items-center justify-between px-4 py-3 border-b" style={{borderColor:cfg.fg+"20"}}>
                     <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-xl flex items-center justify-center" style={{background:cfg.fg+"1c"}}><cfg.icon size={15} style={{color:cfg.fg}} /></div>
+                      <div className="w-8 h-8 rounded-xl flex items-center justify-center" style={{background:cfg.fg+"1c"}}><cfg.icon size={15} style={{color: tinta(cfg.fg)}} /></div>
                       <p className="text-sm font-black text-slate-800">{typeNameEdit||activeEventType}</p>
                     </div>
                     {eventConfigs[activeEventType] && (

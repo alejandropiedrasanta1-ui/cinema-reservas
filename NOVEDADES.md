@@ -8,6 +8,7 @@ Una sección `## versión` y una línea `- **Título.** Detalle` por novedad.
 - **Cinco interfaces nuevas.** Elígelas en Apariencia. Tus reservas son las mismas.
 - **Menos texto, más movimiento.** Reservar, cobrar o copiar se ven con un dibujo animado. El «?» explica lo demás.
 - **Cobrar, a la vista.** La ficha enseña en grande lo que te deben, con un botón para marcarlo pagado. En el teléfono sale primero.
+- **Modo oscuro nuevo.** Fondo limpio, cada evento con su color y todo se lee bien.
 - **Instálala donde quieras.** Eliges disco o carpeta, y todo se queda ahí. Si ya la tienes, se muda con tus datos.
 - **3 días de prueba gratis.** Solo para quien la instala por primera vez. Tu licencia sigue igual.
 - **Cuéntaselo a tu agenda.** En La frase escribes «Ana Lucía me pagó 3 mil» y queda anotado.

@@ -432,7 +432,7 @@ export default function PartnerDebtBanner({
                 transition={{ duration: 0.2, ease: "easeOut", delay: 0.2 }}
                 className="ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-wider"
                 style={{
-                  background: "linear-gradient(135deg,#f43f5e,#f97316)",
+                  background: "linear-gradient(135deg,#be123c,#c2410c)",
                   color: "white",
                   boxShadow: "0 6px 20px -4px rgba(244,63,94,0.6)",
                 }}

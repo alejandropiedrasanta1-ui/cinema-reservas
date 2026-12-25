@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { motion } from "framer-motion";
 import { ArrowRight, Plus, X } from "lucide-react";
-import { getEventConfig, getEventTypeName } from "@/lib/eventConfig";
+import { getEventConfig, getEventTypeName, tinta } from "@/lib/eventConfig";
 
 export default function DayPanel({ date, events, es, formatMoney, onOpen, onNew, onClose }) {
   const closeBtn = useRef(null);
@@ -48,7 +48,7 @@ export default function DayPanel({ date, events, es, formatMoney, onOpen, onNew,
               <li key={ev.id}>
                 <button type="button" onClick={() => onOpen(ev.id)} data-testid={`day-event-${ev.id}`}
                   className="w-full flex items-center gap-3 rounded-2xl px-3 py-2.5 text-left hover:bg-slate-50 focus-visible:bg-slate-50">
-                  <span className="w-10 h-10 shrink-0 rounded-xl grid place-items-center" style={{ background: `${cfg.fg}18`, color: cfg.fg }}><Icon size={17} /></span>
+                  <span className="w-10 h-10 shrink-0 rounded-xl grid place-items-center" style={{ background: `${cfg.fg}18`, color: tinta(cfg.fg) }}><Icon size={17} /></span>
                   <span className="flex-1 min-w-0">
                     <span className="block text-sm font-black text-slate-900 truncate">{ev.client_name}</span>
                     <span className="block text-xs font-medium text-slate-500 truncate">

@@ -405,7 +405,7 @@ class InstallJob:
                 except OSError as e:
                     self._log("Aviso: no se pudieron crear todos los accesos (%s)" % e)
             if vieja:                                    # lo último: todo lo nuevo ya está en su sitio y comprobado
-                quedo = inst.vaciar(vieja)
+                quedo = inst.vaciar(vieja, 12)
                 self._log("Se quitó la carpeta anterior." if not quedo else "Aviso: en %s quedó sin borrar: %s" % (vieja, ", ".join(quedo)))
             self.progress(100)
             self._log("Listo.")

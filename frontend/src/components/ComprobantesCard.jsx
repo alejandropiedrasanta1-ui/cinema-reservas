@@ -61,7 +61,7 @@ export default function ComprobantesCard() {
   return (
     <div className="rounded-[28px] overflow-hidden shadow-xl bg-white" data-testid="comprobantes-card">
       <div className="p-5 text-white relative transition-[background] duration-300"
-        style={{ background: on ? "linear-gradient(135deg,#f59e0b,#f97316)" : "linear-gradient(135deg,#94a3b8,#cbd5e1)" }}>
+        style={{ background: on ? "linear-gradient(135deg,#f59e0b,#f97316)" : "linear-gradient(135deg, var(--apagado-a, #64748b), var(--apagado-b, #8593a8))" }}>
         <div className="flex items-start justify-between gap-3">
           <Receipt size={34} />
           <button type="button" role="switch" aria-checked={on} aria-label="Conectar con Comprobantes"

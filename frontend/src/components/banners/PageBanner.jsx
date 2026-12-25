@@ -12,9 +12,9 @@ export default function PageBanner({ icon: Icon, title, subtitle: largo, deco, p
       style={{ background: p.bg, boxShadow: p.shadow }}
       data-testid={testId}
     >
-      <div className="absolute -top-24 -right-16 w-80 h-80 rounded-full opacity-60"
+      <div className="pb-luz absolute -top-24 -right-16 w-80 h-80 rounded-full opacity-60"
         style={{ background: `radial-gradient(closest-side, ${p.blob1} 30%, ${p.blob1}80 70%, ${p.blob1}00 100%)`, transform: "scale(1.4)" }} />
-      <div className="absolute -bottom-32 -left-20 w-96 h-96 rounded-full opacity-50"
+      <div className="pb-luz absolute -bottom-32 -left-20 w-96 h-96 rounded-full opacity-50"
         style={{ background: `radial-gradient(closest-side, ${p.blob2} 30%, ${p.blob2}80 70%, ${p.blob2}00 100%)`, transform: "scale(1.4)" }} />
 
       {deco}
