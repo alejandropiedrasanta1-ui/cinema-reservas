@@ -3,6 +3,7 @@ import { useEffect, useState, useRef } from "react";
 import { getSocios, deleteSocio, getReservations, getFinancials, updateReservation, peekApi } from "@/lib/api";
 import { Plus, Trash2, Edit2, Camera, Video, Users, TrendingUp, DollarSign, CheckCircle, Clock, GripVertical, CalendarPlus, X, ChevronDown, ToggleLeft, ToggleRight, Search, Sparkles, Calendar, Eye, EyeOff } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import Numero from "@/components/motion/Numero";
 import { useSettings } from "@/context/SettingsContext";
 import { useToast } from "@/hooks/use-toast";
 import SocioForm from "@/components/SocioForm";
@@ -469,18 +470,18 @@ export default function Socios() {
                 {/* Stats row */}
                 <motion.div className="grid grid-cols-3 gap-2 mb-4"
                   variants={statsRow} initial="hidden" animate="show">
-                  <motion.div className="bg-white/30 rounded-2xl px-2 py-2 text-center" variants={statCell} whileHover={{ scale: 1.06 }}>
+                  <motion.div className="bg-white/30 rounded-2xl px-2 py-2.5 grid content-center text-center" variants={statCell} whileHover={{ scale: 1.06 }}>
                     <motion.p key={events.length} initial={{ scale: 0.96, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ duration: 0.2, ease: "easeOut" }}
                       className="text-lg font-black text-slate-900" style={{ fontFamily: "Cabinet Grotesk, sans-serif" }}>{events.length}</motion.p>
-                    <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wide">Eventos</p>
+                    <p className="text-[11px] text-slate-500 font-bold">Eventos</p>
                   </motion.div>
-                  <motion.div className="bg-emerald-50/60 rounded-2xl px-2 py-2 text-center" data-testid={`paid-${socio.id}`} variants={statCell} whileHover={{ scale: 1.06 }}>
-                    <p className="text-xs font-black text-emerald-600">{formatCurrency(paid)}</p>
-                    <div className="flex items-center justify-center gap-0.5 mt-0.5"><span><CheckCircle size={8} className="text-emerald-500" /></span><p className="text-[9px] text-emerald-500 font-bold uppercase">Pagado</p></div>
+                  <motion.div className="bg-emerald-50/60 rounded-2xl px-2 py-2.5 grid content-center text-center" data-testid={`paid-${socio.id}`} variants={statCell} whileHover={{ scale: 1.06 }}>
+                    <p className="text-sm font-black text-emerald-700"><Numero value={paid} format={formatCurrency} /></p>
+                    <div className="flex items-center justify-center gap-0.5 mt-0.5"><span><CheckCircle size={8} className="text-emerald-500" /></span><p className="text-[11px] text-emerald-700 font-bold">Pagado</p></div>
                   </motion.div>
-                  <motion.div className="bg-amber-50/60 rounded-2xl px-2 py-2 text-center" data-testid={`pending-${socio.id}`} variants={statCell} whileHover={{ scale: 1.06 }}>
-                    <p className="text-xs font-black text-amber-600">{formatCurrency(pending)}</p>
-                    <div className="flex items-center justify-center gap-0.5 mt-0.5"><span><Clock size={8} className="text-amber-500" /></span><p className="text-[9px] text-amber-500 font-bold uppercase">Pendiente</p></div>
+                  <motion.div className="bg-amber-50/60 rounded-2xl px-2 py-2.5 grid content-center text-center" data-testid={`pending-${socio.id}`} variants={statCell} whileHover={{ scale: 1.06 }}>
+                    <p className="text-sm font-black text-amber-700"><Numero value={pending} format={formatCurrency} /></p>
+                    <div className="flex items-center justify-center gap-0.5 mt-0.5"><span><Clock size={8} className="text-amber-500" /></span><p className="text-[11px] text-amber-700 font-bold">Pendiente</p></div>
                   </motion.div>
                 </motion.div>
 
@@ -607,7 +608,6 @@ export default function Socios() {
                         </button>
                       );
                     })}
-                    {visibleEvents.length > 2 && <p className="text-[10px] text-slate-400 text-center">+{visibleEvents.length - 2} más — toca ver todos</p>}
                   </div>
                 )}
               </motion.div>

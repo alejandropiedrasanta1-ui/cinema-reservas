@@ -8,8 +8,8 @@ import { useSettings, STATUS_COLOR_CLASSES } from "@/context/SettingsContext";
 import ReservationForm from "@/components/ReservationFormLazy";
 import { getEventConfig, getEventTypeName } from "@/lib/eventConfig";
 import MonthlyEventsBanner from "@/components/MonthlyEventsBanner";
-import EventNotificationPopup from "@/components/EventNotificationPopup";
-import NextEventReminderPopup, { reminderDue } from "@/components/NextEventReminderPopup";
+import Grafico from "@/components/motion/Grafico";
+import NextEventReminderPopup from "@/components/NextEventReminderPopup";
 import AnimatedEventTypeCard from "@/components/AnimatedEventTypeCard";
 import PageHeader from "@/components/PageHeader";
 import DemoToggle from "@/components/DemoToggle";
@@ -272,10 +272,6 @@ export default function Dashboard() {
   const daysToNext = nextEvent
     ? Math.round((new Date(nextEvent.event_date + "T00:00:00") - _today) / 86400000)
     : null;
-  // Una sola ventana al abrir: si toca el recordatorio del próximo evento, el aviso del mes no sale
-  // (antes aparecían las dos encimadas y hablaban del mismo evento)
-  const reminderFirst = useRef(false);
-  if (!loading && reminderDue(nextEvent, daysToNext)) reminderFirst.current = true;
   const nextCfg = nextEvent ? getEventConfig(nextEvent.event_type) : null;
   const NextIcon = nextCfg?.icon;
   const isEventToday = daysToNext === 0;
@@ -318,21 +314,12 @@ export default function Dashboard() {
                 <Bell size={19} strokeWidth={2.5} />
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-[10px] font-black uppercase tracking-widest text-white/90 leading-none mb-1.5">
-                  {isEventToday
-                    ? (language === "es" ? "¡Atención! Evento HOY" : "Heads up! Event TODAY")
-                    : daysToNext === 1
-                      ? (language === "es" ? "¡Prepárate! Evento MAÑANA" : "Get ready! Event TOMORROW")
-                      : (language === "es" ? `Recordatorio · Evento en ${daysToNext} días` : `Reminder · Event in ${daysToNext} days`)}
+                <p className="text-base sm:text-lg font-black truncate leading-tight" style={{ fontFamily: "Cabinet Grotesk, sans-serif" }}>
+                  {getEventTypeName(nextEvent.event_type)} · {nextEvent.client_name}
                 </p>
-                <p className="text-sm sm:text-base font-black truncate leading-tight">
-                  {language === "es" ? "Oye, tienes un evento" : "Hey, you have an event"} · {getEventTypeName(nextEvent.event_type)} · {nextEvent.client_name}
-                  {nextEvent.event_time ? ` · ${nextEvent.event_time}` : ""}
+                <p className="text-[13px] font-bold truncate leading-tight mt-0.5">
+                  {[isEventToday ? (language === "es" ? "Hoy" : "Today") : daysToNext === 1 ? (language === "es" ? "Mañana" : "Tomorrow") : formatDate(nextEvent.event_date), nextEvent.event_time, nextEvent.venue].filter(Boolean).join(" · ")}
                 </p>
-              </div>
-              <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/25 text-[11px] font-black shrink-0">
-                {NextIcon ? <NextIcon size={12} strokeWidth={2.4} /> : <CalendarDays size={12} />}
-                {nextEvent.venue || formatDate(nextEvent.event_date)}
               </div>
               <div className="flex flex-col items-center px-3 py-1.5 rounded-xl bg-white/25 text-white shrink-0 min-w-[62px]">
                 <span className="text-[9px] font-black uppercase tracking-widest opacity-90 leading-none">
@@ -366,16 +353,6 @@ export default function Dashboard() {
           onCreate={() => setShowForm(true)}
           onViewAll={() => navigate("/reservaciones")}
           onEventClick={(id) => id && navigate(`/reservaciones/${id}`)}
-        />
-      )}
-
-      {/* Popup notification (only fires once per month via sessionStorage) */}
-      {!loading && recent.length > 0 && !reminderFirst.current && (
-        <EventNotificationPopup
-          events={recent}
-          monthName={currentMonthName}
-          language={language}
-          onView={() => navigate("/reservaciones")}
         />
       )}
 
@@ -942,14 +919,6 @@ export default function Dashboard() {
                     const paid = activeForTypes.filter(isReservationPaid).length;
                     return `${paid} / ${activeForTypes.length} ${language === "es" ? "pagados" : "paid"}`;
                   })()}
-                  <span className="text-slate-300 mx-1">·</span>
-                  {typeEntriesFiltered.length} {language === "es" ? "categorías" : "categories"}
-                  <span className="text-slate-300 mx-1">·</span>
-                  <span className="text-slate-500">
-                    {typeFilter === "all"
-                      ? (language === "es" ? "Todos" : "All")
-                      : (language === "es" ? `Mes: ${currentMonthName}` : `Month: ${currentMonthName}`)}
-                  </span>
                 </p>
               </div>
 
@@ -1011,10 +980,9 @@ export default function Dashboard() {
                 ))}
               </motion.div>
             ) : (
-              <div className="relative z-10 py-10 text-center text-sm text-slate-500 font-semibold">
-                {language === "es"
-                  ? "No hay reservas para este periodo."
-                  : "No reservations for this period."}
+              <div className="relative z-10 py-8 grid justify-items-center gap-2 text-slate-500 text-sm font-bold">
+                <Grafico tipo="reserva" size={64} />
+                {language === "es" ? "Sin reservas" : "No bookings"}
               </div>
             )}
           </div>

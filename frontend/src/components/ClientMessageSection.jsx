@@ -53,7 +53,6 @@ export function ClientMessageButtons({ reservation, offer: given, includes: give
           <MessageCircle size={14} /> WhatsApp
         </button>
       </div>
-      <p className="mt-1.5 text-[11px] text-slate-400">Cambia el texto en <b>Ajustes › Mensaje para el cliente</b>.</p>
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import Sello from "@/components/motion/Sello";
 import { useState, useEffect, useMemo } from "react";
 import { getSocios, getSocio, updateReservation } from "@/lib/api";
 import { celebratePayment } from "@/lib/celebrations";
@@ -389,16 +390,9 @@ export default function TeamSection({ reservation, onUpdated }) {
                     <span className={`text-sm font-black tabular-nums ${isPaid ? "text-emerald-600" : "text-slate-800"}`}>
                       {formatCurrency(p.payment)}
                     </span>
-                    <motion.span
-                      key={p.payment_status}
-                      initial={{ opacity: 0, y: -4 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.2, ease: "easeOut" }}
-                      className={`inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-widest ${isPaid ? "text-emerald-600" : "text-amber-600"}`}
-                    >
-                      {isPaid ? <CheckCircle2 size={9} /> : <Clock size={9} />}
-                      {isPaid ? "Pagado" : "Pendiente"}
-                    </motion.span>
+                    <Sello de={p.payment_status} className={`text-[11px] font-black ${isPaid ? "text-emerald-700" : "text-amber-700"}`}>
+                      <span className="inline-flex items-center gap-1">{isPaid ? <CheckCircle2 size={11} /> : <Clock size={11} />}{isPaid ? "Pagado" : "Pendiente"}</span>
+                    </Sello>
                   </div>
 
                   {/* Actions cluster with fixed alignment */}

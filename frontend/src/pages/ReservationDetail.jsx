@@ -1,4 +1,5 @@
 import { confirmar } from "@/lib/confirmar";
+import Numero from "@/components/motion/Numero";
 import { useEffect, useState, useRef, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { useParams, useNavigate } from "react-router-dom";
@@ -6,8 +7,8 @@ import { getReservation, peekApi, uploadReceipt, deleteReceipt, updateReservatio
 import {
   ArrowLeft, Upload, Trash2, Save, X, ImageIcon,
   Calendar as CalIcon, Clock, MapPin, Users, Package as PackageIcon,
-  Phone, Mail, Sparkles, Wallet, CheckCircle2, AlarmClock,
-  TrendingUp, StickyNote, CircleDollarSign,
+  Phone, Mail, Sparkles, CheckCircle2, AlarmClock,
+  StickyNote,
   Hash, User, Edit2, Check, FileText
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -59,6 +60,7 @@ export default function ReservationDetail() {
   const [uploading, setUploading] = useState(false);
   const [draft, setDraft] = useState(() => (cached ? draftOf(cached) : {}));
   const [saving, setSaving] = useState(false);
+  const [guardado, setGuardado] = useState(false);
 
   const [missing, setMissing] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
@@ -191,6 +193,7 @@ export default function ReservationDetail() {
       setReservation(prev => (reservationRef.current = { ...prev, ...payload }));
       load({ silent: true });
       toast({ title: "Cambios guardados" });
+      setGuardado(true); setTimeout(() => setGuardado(false), 1600);
     } catch (err) {
       toast({ title: "Error al guardar", description: apiMsg(err), variant: "destructive" });
     } finally {
@@ -291,7 +294,7 @@ export default function ReservationDetail() {
         <div className={`rd-hero-aurora`} style={{ background: `radial-gradient(60% 100% at 15% 30%, var(--rd-a) 0%, transparent 60%), radial-gradient(50% 80% at 85% 70%, var(--rd-b) 0%, transparent 60%)` }} />
         <div className="rd-hero-grid" />
 
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center gap-6 p-7">
+        <div className="relative z-10 flex flex-wrap md:flex-nowrap items-start md:items-center gap-x-4 gap-y-5 md:gap-6 p-5 md:p-7">
           <motion.button
             whileHover={{ scale: 1.1, x: -3 }}
             whileTap={{ scale: 0.9 }}
@@ -326,7 +329,7 @@ export default function ReservationDetail() {
           <div className="flex-1 min-w-0">
             <motion.div
               initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.12 }}
-              className="flex items-center gap-2 mb-2"
+              className="flex flex-wrap items-center gap-2 mb-2 *:whitespace-nowrap"
             >
               <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black tracking-widest uppercase text-white bg-linear-to-r ${statusMeta.grad} shadow-md`}>
                 <span className="rd-status-dot" />
@@ -370,17 +373,19 @@ export default function ReservationDetail() {
           {/* Actions */}
           <motion.div
             initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.18 }}
-            className="flex items-center gap-2 flex-wrap"
+            className="flex items-center gap-2 flex-wrap basis-full md:basis-auto"
           >
             <motion.button
               whileHover={{ scale: isDirty ? 1.05 : 1, y: isDirty ? -1 : 0 }} whileTap={{ scale: 0.95 }}
               onClick={handleSaveAll}
               disabled={!isDirty || saving}
               data-testid="save-btn"
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold text-white shadow-md transition-all ${(!isDirty || saving) ? "bg-slate-300 cursor-not-allowed" : "bg-linear-to-br from-indigo-500 to-violet-600 hover:shadow-lg hover:from-indigo-600 hover:to-violet-700"}`}
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold text-white shadow-md transition-all ${guardado && !isDirty ? "bg-emerald-700" : (!isDirty || saving) ? "bg-slate-300 cursor-not-allowed" : "bg-linear-to-br from-indigo-500 to-violet-600 hover:shadow-lg hover:from-indigo-600 hover:to-violet-700"}`}
             >
-              <Save size={14} />
-              <span>{saving ? "Guardando..." : "Guardar"}</span>
+              {guardado && !isDirty
+                ? <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" className="mv-palomita" aria-hidden="true"><path d="M5 12.5l4.500 4.500L19 7.500" pathLength="1" /></svg>
+                : <Save size={14} />}
+              <span>{saving ? "Guardando" : guardado && !isDirty ? "Guardado" : "Guardar"}</span>
               {isDirty && !saving && <span className="w-1.5 h-1.5 rounded-full bg-white/90 animate-pulse" />}
             </motion.button>
             <motion.button
@@ -395,11 +400,11 @@ export default function ReservationDetail() {
             <motion.button
               whileHover={{ scale: 1.05, y: -1 }} whileTap={{ scale: 0.95 }}
               onClick={handleDeleteReservation}
-              data-testid="delete-reservation-btn"
+              data-testid="delete-reservation-btn" title="Eliminar" aria-label="Eliminar"
               className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold text-white bg-linear-to-br from-red-500 to-rose-600 shadow-md hover:shadow-lg hover:from-red-600 hover:to-rose-700 transition-all"
             >
               <Trash2 size={14} />
-              <span>Eliminar</span>
+              <span className="hidden sm:inline">Eliminar</span>
             </motion.button>
           </motion.div>
         </div>
@@ -488,7 +493,7 @@ export default function ReservationDetail() {
                 onDrop={handleDrop} onDragOver={e => { e.preventDefault(); setDragOver(true); }} onDragLeave={() => setDragOver(false)}
                 onClick={() => fileRef.current?.click()} data-testid="upload-zone"
               >
-                <div className="w-14 h-14 rounded-2xl bg-indigo-100/80 flex items-center justify-center mx-auto mb-4">
+                <div className="mv-suelta w-14 h-14 rounded-2xl bg-indigo-100/80 flex items-center justify-center mx-auto mb-4" data-encima={dragOver}>
                   <Upload size={24} className="text-indigo-500" />
                 </div>
                 <p className="text-base font-bold text-slate-600">{uploading ? dt.uploading : dt.uploadHint}</p>
@@ -547,90 +552,27 @@ export default function ReservationDetail() {
           </motion.div>
         </div>
 
-        {/* ============= RIGHT ============= */}
-        <div className="space-y-5">
+        {/* ============= RIGHT ============= (en el teléfono va primero: lo que deben, sin bajar) */}
+        <div className="space-y-5 order-first lg:order-none">
           {/* Payment card with animated ring */}
           <motion.div
             initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.12, ease: easeOut }}
             className="relative overflow-hidden rounded-3xl p-6 rd-payment-card"
           >
-            <div className="flex items-center gap-2 mb-5">
-              <div className="w-8 h-8 rounded-xl bg-white/70 flex items-center justify-center">
-                <CircleDollarSign size={14} className="text-indigo-500" />
-              </div>
-              <h2 className="text-xs font-black text-slate-500 uppercase tracking-widest">{dt.paymentSummary}</h2>
-              <button type="button" onClick={() => setEditing(true)} data-testid="btn-edit-payment" title="Cambiar precio, impuesto o anticipo"
-                className="ml-auto inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200/70 transition-colors">
-                <Edit2 size={10} /> Editar
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="text-lg font-black text-slate-900" style={{ fontFamily: 'Cabinet Grotesk, sans-serif' }}>{dt.paymentSummary}</h2>
+              <button type="button" onClick={() => setEditing(true)} data-testid="btn-edit-payment" title="Cambiar precio, impuesto o anticipo" aria-label="Cambiar precio, impuesto o anticipo"
+                className="-mr-1 w-10 h-10 rounded-full grid place-items-center text-slate-500 hover:text-indigo-700 bg-white/60 hover:bg-white transition-colors">
+                <Edit2 size={15} />
               </button>
-              {paidPct < 100 && (reservation.total_amount || 0) > 0 && (
-                <motion.button
-                  type="button"
-                  onClick={handleMarkPaid}
-                  whileHover={{ scale: 1.03 }}
-                  whileTap={{ scale: 0.97 }}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/70 transition-colors"
-                  data-testid="btn-mark-paid"
-                  title={dt.markPaid}
-                >
-                  <CheckCircle2 size={11} />
-                  {dt.markPaid}
-                </motion.button>
-              )}
             </div>
 
-            {/* Two key metrics: what you earned + what they owe */}
-            <div className="grid grid-cols-2 gap-3 mb-4">
-              {/* Ganancia real: total del evento - costo de socios */}
-              <div
-                className="rounded-2xl p-4"
-                style={{
-                  background: realEarnings >= 0
-                    ? "linear-gradient(135deg, rgba(16,185,129,0.12), rgba(16,185,129,0.04))"
-                    : "linear-gradient(135deg, rgba(244,63,94,0.12), rgba(244,63,94,0.04))",
-                  border: realEarnings >= 0
-                    ? "1px solid rgba(16,185,129,0.25)"
-                    : "1px solid rgba(244,63,94,0.3)",
-                }}
-                data-testid="payment-earned"
-              >
-                <div className="flex items-center gap-1.5 mb-2">
-                  <Wallet size={12} className={realEarnings >= 0 ? "text-emerald-600" : "text-rose-600"} />
-                  <p className={`text-[10px] font-black uppercase tracking-widest ${realEarnings >= 0 ? "text-emerald-700" : "text-rose-700"}`}>{dt.realEarnings}</p>
-                </div>
-                <p className={`text-2xl font-black leading-none ${realEarnings >= 0 ? "text-emerald-700" : "text-rose-700"}`} style={{ fontFamily: 'Cabinet Grotesk, sans-serif' }}>
-                  {formatMoney(realEarnings)}
-                </p>
-                {teamCost > 0 && (
-                  <p className="text-[10px] font-bold text-slate-500 mt-1.5 truncate" title={`${formatMoney(priceNoTax)} − ${formatMoney(teamCost)}`}>
-                    −{formatMoney(teamCost)} equipo
-                  </p>
-                )}
-              </div>
-
-              {/* Deben */}
-              <div
-                className="rounded-2xl p-4"
-                style={{
-                  background: remaining > 0
-                    ? "linear-gradient(135deg, rgba(245,158,11,0.14), rgba(245,158,11,0.04))"
-                    : "linear-gradient(135deg, rgba(16,185,129,0.12), rgba(16,185,129,0.04))",
-                  border: remaining > 0
-                    ? "1px solid rgba(245,158,11,0.3)"
-                    : "1px solid rgba(16,185,129,0.25)",
-                }}
-                data-testid="payment-owed"
-              >
-                <div className="flex items-center gap-1.5 mb-2">
-                  <TrendingUp size={12} className={remaining > 0 ? "text-amber-600" : "text-emerald-600"} />
-                  <p className={`text-[10px] font-black uppercase tracking-widest ${remaining > 0 ? "text-amber-700" : "text-emerald-700"}`}>
-                    {remaining > 0 ? dt.owedByClient : dt.allPaid}
-                  </p>
-                </div>
-                <p className={`text-2xl font-black leading-none ${remaining > 0 ? "text-amber-700" : "text-emerald-700"}`} style={{ fontFamily: 'Cabinet Grotesk, sans-serif' }}>
-                  {remaining > 0 ? formatMoney(remaining) : formatMoney(0)}
-                </p>
-              </div>
+            {/* Lo que falta por cobrar, en grande; ya cobrado, lo que entró */}
+            <div data-testid="payment-owed" className={`mb-4 ${remaining > 0 ? "text-amber-700" : "text-emerald-700"}`}>
+              <p className="text-sm font-bold">{remaining > 0 ? dt.owedByClient : dt.allPaid}</p>
+              <p className="text-[2.75rem] font-black leading-none tracking-tight" style={{ fontFamily: 'Cabinet Grotesk, sans-serif' }}>
+                <Numero value={remaining > 0 ? remaining : reservation.total_amount || 0} format={formatMoney} />
+              </p>
             </div>
 
             {taxAmount > 0 && (
@@ -640,50 +582,42 @@ export default function ReservationDetail() {
               </div>
             )}
 
-            {/* Subtle total + progress */}
-            <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 mb-2">
-              <span>{Math.round(paidPct)}% {dt.paid} {dt.ofTotal} {formatMoney(reservation.total_amount)}</span>
-              {paidPct >= 100 && (
-                <span className="inline-flex items-center gap-1 text-emerald-600 font-black">
-                  <CheckCircle2 size={11} /> COMPLETO
-                </span>
-              )}
-            </div>
-            <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+            <div className="w-full h-3 bg-slate-200/70 rounded-full overflow-hidden">
               {/* barra: se anima con scaleX (en la tarjeta gráfica) en vez de width */}
               <motion.div
                 initial={{ scaleX: 0 }} animate={{ scaleX: Math.min(Math.max(paidPct, 0), 100) / 100 }}
-                transition={{ duration: 0.35, ease: easeOut, delay: 0.1 }}
+                transition={{ duration: 0.55, ease: easeOut }}
                 className="h-full w-full rounded-full"
                 style={{ background: "linear-gradient(90deg, #10b981, #34d399)", transformOrigin: "left" }}
                 data-testid="payment-progress"
               />
             </div>
-            <div className="mt-5"><ClientMessageButtons reservation={reservation} /></div>
+            <div className="mt-2 flex items-baseline justify-between text-[13px] font-bold text-slate-500">
+              <span><Numero value={reservation.advance_paid || 0} format={formatMoney} /> {dt.paid}</span>
+              <span>{dt.ofTotal} {formatMoney(reservation.total_amount)}</span>
+            </div>
+
+            <AnimatePresence initial={false}>
+              {paidPct < 100 && (reservation.total_amount || 0) > 0 && (
+                <motion.div key="cobrar" exit={{ height: 0, opacity: 0, transition: { duration: 0.3, ease: easeOut } }} className="overflow-hidden">
+                  <button type="button" onClick={handleMarkPaid} data-testid="btn-mark-paid"
+                    className="mt-4 w-full h-12 rounded-2xl inline-flex items-center justify-center gap-2 text-[15px] font-black text-white bg-emerald-700 hover:bg-emerald-800 transition-colors">
+                    <CheckCircle2 size={18} /> {dt.markPaid}
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            <div className="mt-4 pt-4 border-t border-slate-200/70 flex items-baseline justify-between gap-3" data-testid="payment-earned"
+              title={teamCost > 0 ? `${formatMoney(priceNoTax)} − ${formatMoney(teamCost)}` : undefined}>
+              <span className="text-sm font-bold text-slate-500">{dt.realEarnings}</span>
+              <span className={`text-xl font-black ${realEarnings >= 0 ? "text-slate-900" : "text-rose-700"}`} style={{ fontFamily: 'Cabinet Grotesk, sans-serif' }}>
+                <Numero value={realEarnings} format={formatMoney} />
+              </span>
+            </div>
+            <div className="mt-4"><ClientMessageButtons reservation={reservation} /></div>
           </motion.div>
 
-          {/* Receipts count */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.18, ease: easeOut }}
-            className="glass rounded-3xl p-6"
-          >
-            <h2 className="text-xs font-black text-slate-500 uppercase tracking-widest mb-4">{dt.receiptsCount}</h2>
-            <div className="flex items-center gap-3">
-              <motion.div
-                whileHover={{ scale: 1.08, rotate: 6 }}
-                className="w-11 h-11 rounded-2xl flex items-center justify-center"
-                style={{ background: "linear-gradient(135deg, #a78bfa, #ec4899)" }}
-              >
-                <ImageIcon size={17} className="text-white" />
-              </motion.div>
-              <div>
-                <p className="text-2xl font-black text-slate-900 leading-none" style={{ fontFamily: 'Cabinet Grotesk, sans-serif' }}>
-                  {(reservation.receipt_images||[]).length}
-                </p>
-                <p className="text-xs text-slate-400 mt-1">{(reservation.receipt_images || []).length === 1 ? "archivo subido" : "archivos subidos"}</p>
-              </div>
-            </div>
-          </motion.div>
         </div>
       </div>
 

@@ -374,7 +374,7 @@ export default function PartnerDebtBanner({
         initial={{ opacity: 0, x: 12 }}
         animate={{ opacity: 1, x: 0 }}
         transition={{ delay: 0.15, duration: 0.25 }}
-        className="lg:hidden absolute top-5 right-5 z-20 rounded-2xl px-4 py-3 pr-5"
+        className="lg:hidden relative z-20 mx-8 mt-8 rounded-2xl px-4 py-3 pr-5"
         style={{
           background: "rgba(0,0,0,0.35)",
           border: "1px solid rgba(255,255,255,0.18)",
@@ -410,7 +410,7 @@ export default function PartnerDebtBanner({
         </p>
       </motion.div>
 
-      <div className="relative z-10 grid grid-cols-1 lg:grid-cols-[1.4fr_1fr] gap-8 p-8 md:p-10 pt-24 lg:pt-10">
+      <div className="relative z-10 grid grid-cols-1 lg:grid-cols-[1.4fr_1fr] gap-8 p-8 md:p-10 pt-6 lg:pt-10">
         {/* LEFT — Rotating socio card */}
         <div className="flex flex-col justify-between">
           <div className="flex items-center gap-3 mb-6">
@@ -423,9 +423,6 @@ export default function PartnerDebtBanner({
             <div>
               <p className="text-[11px] uppercase tracking-[0.25em] text-white/70 font-black">
                 A quién le toca pagar
-              </p>
-              <p className="text-xs text-white/50 mt-0.5 font-semibold">
-                Rotación automática de pagos pendientes
               </p>
             </div>
             {isCritical && (
@@ -539,7 +536,7 @@ export default function PartnerDebtBanner({
                             </span>
                           </div>
                           <span
-                            className="text-[11px] font-black px-2 py-0.5 rounded-full whitespace-nowrap"
+                            className="ml-auto text-xs font-black px-2.5 py-0.5 rounded-full whitespace-nowrap tabular-nums"
                             style={{
                               background: "linear-gradient(135deg,#fda4af,#fdba74)",
                               color: "#7f1d1d",

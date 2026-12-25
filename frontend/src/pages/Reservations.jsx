@@ -4,6 +4,7 @@ import { useNavigate, useNavigationType } from "react-router-dom";
 import { getReservations, deleteReservation, peekApi } from "@/lib/api";
 import { Plus, Trash2, Eye, Search, FileDown, ChevronDown, ChevronUp, SlidersHorizontal, CalendarCheck, CalendarRange, Layers, Tag, CheckCircle2, Clock3, LayoutGrid } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import Grafico from "@/components/motion/Grafico";
 import { useSettings, STATUS_COLOR_CLASSES } from "@/context/SettingsContext";
 import ReservationForm from "@/components/ReservationFormLazy";
 import { useToast } from "@/hooks/use-toast";
@@ -19,6 +20,8 @@ const plain = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g
 // Búsqueda y filtros en uso: se conservan al abrir una reserva y volver atrás
 let lastFilters = {};
 
+// La que se borra se encoge y deja sitio; las que quita un filtro solo se desvanecen
+const SALIDA = { fuera: (r) => (r ? { opacity: 0, height: 0, marginBottom: -10, scale: 0.96, transition: { duration: 0.24, ease: [0.23, 1, 0.32, 1] } } : { opacity: 0, transition: { duration: 0.12 } }) };
 const FALLBACK_COLOR = "bg-slate-100/80 text-slate-700 border-slate-200/60";
 
 const formatDate = (d) => { if (!d) return "-"; const [y,m,day] = d.split("-"); return `${day}/${m}/${y}`; };
@@ -32,9 +35,9 @@ const ReservationRow = memo(function ReservationRow({ r, delay, es, tr, statusCo
 
   return (
     <motion.div
-        initial={{ opacity: 0, y: 8 }}
+      initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, transition: { duration: 0.12 } }}
+      variants={SALIDA} exit="fuera"
       transition={{ delay, duration: 0.2, ease: "easeOut" }}
       whileHover={{ scale: 1.008, x: 4 }}
       className="group relative cursor-pointer"
@@ -215,7 +218,7 @@ export default function Reservations({ embedded = false }) {
   const handleDownloadPDF = useCallback((r, e) => actions.current.pdf(r, e), []);
   const handleDelete = useCallback((r, e) => actions.current.remove(r, e), []);
   // Las filas entran una tras otra solo la primera vez; al buscar o filtrar salen sin espera
-  const settled = useRef(false);
+  const settled = useRef(false), [borrada, setBorrada] = useState(false);
   useEffect(() => { if (!loading) settled.current = true; }, [loading]);
 
   actions.current.pdf = async (r, e) => {
@@ -245,7 +248,7 @@ export default function Reservations({ embedded = false }) {
     e.stopPropagation();
     const who = `${r.client_name} (${formatDate(r.event_date)})`;
     if (!(await confirmar({ titulo: es ? `¿Eliminar a ${who}?` : `Delete ${who}?`, detalle: es ? "No se puede deshacer." : "This cannot be undone.", si: es ? "Eliminar" : "Delete" }))) return;
-    try { await deleteReservation(r.id); toast({ title: es ? "Reserva eliminada" : "Reservation deleted" }); load({ silent: true }); }
+    try { await deleteReservation(r.id); toast({ title: es ? "Reserva eliminada" : "Reservation deleted" }); setBorrada(true); await load({ silent: true }); setTimeout(() => setBorrada(false), 500); }
     catch (err) { toast({ title: es ? "No se pudo eliminar" : "Could not delete", description: apiMsg(err), variant: "destructive" }); }
   };
 
@@ -506,7 +509,7 @@ export default function Reservations({ embedded = false }) {
           </div>
         ) : filtered.length === 0 ? (
           <div className="py-20 text-center glass rounded-3xl">
-            <div className="w-16 h-16 rounded-3xl glass flex items-center justify-center mx-auto mb-4 animate-float"><Search size={24} className="text-slate-300" /></div>
+            <div className="w-20 h-20 rounded-3xl glass flex items-center justify-center mx-auto mb-4"><Grafico tipo={onlyThisMonth && reservations.length > 0 ? "reserva" : "buscar"} size={40} className="text-indigo-500" /></div>
             <p className="text-slate-500 font-medium">
               {onlyThisMonth && reservations.length > 0 ? (es ? `No hay reservas en ${currentMonthLabel.toLowerCase()}` : `No reservations in ${currentMonthLabel}`) : l.noResults}
             </p>
@@ -520,7 +523,7 @@ export default function Reservations({ embedded = false }) {
         ) : (
           <>
           <div className="flex flex-col gap-2.5" data-testid="reservations-table">
-            <AnimatePresence presenceAffectsLayout={false}>
+            <AnimatePresence presenceAffectsLayout={false} custom={borrada}>
               {visibleRows.map((r, idx) => (
                 <ReservationRow key={r.id} r={r} delay={settled.current ? 0 : Math.min(idx, 6) * 0.04} es={es} tr={tr}
                   statusColors={statusColors} swapNameEventType={swapNameEventType} formatMoney={formatMoney}

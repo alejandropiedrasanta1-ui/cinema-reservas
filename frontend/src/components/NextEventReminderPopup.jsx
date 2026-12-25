@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, PartyPopper, Bell, Sparkles, ArrowRight, Clock, MapPin, Flame, CalendarDays } from "lucide-react";
+import { X, Sparkles, ArrowRight, Clock, MapPin, CalendarDays } from "lucide-react";
 import { getEventConfig, getEventTypeName } from "@/lib/eventConfig";
 import { useSettings } from "@/context/SettingsContext";
+import Grafico from "@/components/motion/Grafico";
 
 const phaseOf = (days) => (days == null || days < 0 || days > 3 ? null : days === 0 ? "today" : days === 1 ? "tomorrow" : "soon");
 const keyOf = (event, phase) => (event && phase ? `nextEventReminder_${event.id}_${event.event_date}_${phase}` : null);
@@ -64,12 +65,6 @@ export default function NextEventReminderPopup({
       ? (es ? "¡Es MAÑANA!" : "It's TOMORROW!")
       : (es ? `¡En ${daysToNext} días!` : `In ${daysToNext} days!`);
 
-  const eyebrow = isToday
-    ? (es ? "Recordatorio urgente" : "Urgent reminder")
-    : isTomorrow
-      ? (es ? "Recordatorio · Mañana" : "Reminder · Tomorrow")
-      : (es ? "Recordatorio próximo" : "Upcoming reminder");
-
   const fmtDate = (d) => { if (!d) return "-"; const [y,m,dd] = d.split("-"); return `${dd}/${m}/${y}`; };
 
   return createPortal(
@@ -128,51 +123,9 @@ export default function NextEventReminderPopup({
             </motion.button>
 
             <div className="relative z-10 p-7 sm:p-8">
-              {/* Eyebrow */}
-              <motion.div
-                initial={{ opacity: 0, y: -8 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.08, duration: 0.2, ease: "easeOut" }}
-                className="flex items-center gap-1.5 text-[11px] uppercase tracking-[0.28em] text-amber-100/95 font-black mb-3"
-              >
-                <span>
-                  <Bell size={13} strokeWidth={2.6} />
-                </span>
-                {eyebrow}
-              </motion.div>
-
               {/* Icon + Headline */}
               <div className="flex items-center gap-4 mb-4">
-                <motion.div
-                  initial={{ opacity: 0, scale: 0.96 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ duration: 0.2, ease: "easeOut", delay: 0.1 }}
-                  className="relative w-16 h-16 rounded-2xl flex items-center justify-center shrink-0"
-                  style={{
-                    background: "linear-gradient(135deg,#fff,#fed7aa)",
-                    boxShadow: "0 12px 34px -8px rgba(0,0,0,0.4)",
-                  }}
-                >
-                  {/* Soft static halo behind the icon (no flicker) */}
-                  <span
-                    aria-hidden
-                    className="absolute -inset-2 rounded-3xl pointer-events-none -z-10"
-                    style={{
-                      background:
-                        "radial-gradient(closest-side, rgba(251,191,36,0.55), rgba(249,115,22,0) 75%)",
-                      filter: "blur(6px)",
-                    }}
-                  />
-                  {isToday ? (
-                    <span className="relative">
-                      <Flame size={30} style={{ color: "#c2410c" }} strokeWidth={2.4} />
-                    </span>
-                  ) : (
-                    <span className="relative">
-                      <PartyPopper size={30} style={{ color: "#c2410c" }} strokeWidth={2.4} />
-                    </span>
-                  )}
-                </motion.div>
+                <Grafico tipo="reserva" size={76} className="text-white shrink-0" style={{ "--gr-fondo": "#b45309" }} />
 
                 <div className="flex-1 min-w-0">
                   <motion.h2

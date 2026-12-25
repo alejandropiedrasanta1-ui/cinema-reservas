@@ -5,6 +5,7 @@ import { SettingsProvider, useSettings } from "@/context/SettingsContext";
 import { AuthProvider } from "@/context/AuthContext";
 import Prueba from "@/components/Prueba";
 import Momento from "@/components/motion/Momento";
+import "@/components/motion/pulido.css";
 import Confirmar from "@/components/motion/Confirmar";
 import Layout from "@/components/Layout";
 import { Toaster } from "@/components/ui/toaster";

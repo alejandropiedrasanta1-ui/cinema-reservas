@@ -48,6 +48,8 @@ function CountUp({ value }) {
 }
 
 const MonthGrid = memo(function MonthGrid({ year, month, eventsByDate, nextEventId, daysToNext, es, onChipEnter, onChipLeave, onDay, onOpenEvent }) {
+  const cual = year * 12 + month, antes = useRef(cual), lado = useRef(0);      // el mes nuevo entra por el lado hacia el que avanzas
+  if (antes.current !== cual) { lado.current = cual > antes.current ? 1 : -1; antes.current = cual; }
   const firstDay = new Date(year, month, 1).getDay();
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const cells = [...Array(firstDay).fill(null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)];
@@ -58,7 +60,7 @@ const MonthGrid = memo(function MonthGrid({ year, month, eventsByDate, nextEvent
   const eventStart = daysToNext != null && daysToNext > 0 ? todayStart + daysToNext * 86400000 : null;
 
   return (
-    <motion.div key={`grid-${month}-${year}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.15 }}
+    <motion.div key={`grid-${month}-${year}`} initial={{ opacity: 0, x: lado.current * 22 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
       className="grid grid-cols-7 gap-1 sm:gap-1.5 p-1.5 sm:p-3" data-testid="calendar-grid">
       {cells.map((day, i) => {
         const dayEvents = day ? (eventsByDate.get(`${year}-${pad2(month + 1)}-${pad2(day)}`) || NO_EVENTS) : NO_EVENTS;
@@ -327,16 +329,17 @@ export default function CalendarView() {
             <div className="flex items-center gap-1 glass rounded-full p-1" data-testid="calendar-view-toggle">
               {[{ id: "month", icon: LayoutGrid, label: es ? "Mes" : "Month" }, { id: "list", icon: List, label: es ? "Lista" : "List" }].map(v => (
                 <motion.button key={v.id} whileTap={{ scale: 0.94 }} onClick={() => setViewMode(v.id)} data-testid={`view-${v.id}-btn`}
-                  className={`flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold transition-all ${viewMode === v.id ? "btn-primary text-white shadow-sm" : "text-slate-500 hover:text-slate-700"}`}>
-                  <v.icon size={13} /> {v.label}
+                  className={`relative px-3.5 py-2 rounded-full text-xs font-bold transition-colors ${viewMode === v.id ? "text-white" : "text-slate-500 hover:text-slate-700"}`}>
+                  {viewMode === v.id && <motion.span layoutId="cal-vista" layoutDependency={viewMode} transition={{ type: "spring", duration: 0.4, bounce: 0.15 }} className="absolute inset-0 rounded-full btn-primary shadow-sm" />}
+                  <span className="relative flex items-center gap-1.5"><v.icon size={13} /> {v.label}</span>
                 </motion.button>
               ))}
             </div>
-            <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}
-              onClick={() => setViewMode(v => v === "list" ? "month" : "list")} data-testid="calendar-search-toggle"
-              className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-full text-xs font-bold transition-all ${viewMode === "list" ? "btn-primary text-white shadow-sm" : "glass text-slate-600 hover:bg-white/50"}`}>
+            {viewMode !== "list" && <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}
+              onClick={() => setViewMode("list")} data-testid="calendar-search-toggle"
+              className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-full text-xs font-bold transition-all glass text-slate-600 hover:bg-white/50">
               <Search size={14} /> {es ? "Buscar" : "Search"}
-            </motion.button>
+            </motion.button>}
             <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }} onClick={() => setFormDate("")} data-testid="new-event-btn"
               className="flex items-center gap-2 px-5 py-2.5 rounded-full btn-primary text-white text-sm font-bold">
               <Plus size={16} /> {tr.common.newReservation}
@@ -377,7 +380,7 @@ export default function CalendarView() {
                     {isToday ? (es ? "¡Atención! Evento HOY" : "Heads up! Event TODAY") : (es ? "¡Prepárate! Evento mañana" : "Get ready! Event tomorrow")}
                   </p>
                   <p className="text-sm font-black truncate leading-tight">
-                    {es ? "Oye, tienes un evento" : "Hey, you have an event"} · {getEventTypeName(nextEvent.event_type)} · {nextEvent.client_name}
+                    {getEventTypeName(nextEvent.event_type)} · {nextEvent.client_name}
                     {nextEvent.event_time ? ` · ${nextEvent.event_time}` : ""}
                   </p>
                 </div>
@@ -452,7 +455,7 @@ export default function CalendarView() {
                       style={{ color: c.fg }}
                     >
                       <PartyPopper size={12} strokeWidth={2.4} />
-                      {es ? "Prepárate para el próximo evento" : "Get ready for your next event"}
+                      {es ? "Próximo evento" : "Next event"}
                     </motion.p>
                     <h2
                       className="text-2xl sm:text-3xl font-black tracking-tight leading-tight text-slate-900"
@@ -460,7 +463,7 @@ export default function CalendarView() {
                     >
                       {getEventTypeName(nextEvent.event_type) || "Evento"}
                     </h2>
-                    <p className="text-sm text-slate-600 font-semibold mt-0.5 truncate">
+                    <p className="text-sm text-slate-600 font-semibold mt-0.5 sm:truncate">
                       {nextEvent.package_type ? `${nextEvent.package_type} · ` : ""}{nextEvent.client_name}
                       {nextEvent.venue ? ` · ${nextEvent.venue}` : ""}
                     </p>
@@ -527,11 +530,6 @@ export default function CalendarView() {
 
               {/* Barra de progreso del mes actual (sub-info) */}
               <div className="mt-5 pt-4 border-t border-white/60 flex items-center gap-4 flex-wrap text-xs">
-                <div className="flex items-center gap-1.5 text-slate-600 font-bold">
-                  <CalendarClock size={13} className="text-slate-400" />
-                  {monthEvents.length} {es ? (monthEvents.length === 1 ? "evento este mes" : "eventos este mes") : (monthEvents.length === 1 ? "event this month" : "events this month")}
-                </div>
-                <span className="text-slate-300">·</span>
                 <div className="flex items-center gap-1.5 text-slate-600 font-bold">
                   <Wallet size={13} className="text-slate-400" />
                   {formatCurrency(monthRevenue)}

@@ -388,7 +388,7 @@ function MonthCard({ month, data, type, index, formatCurrency, onSave, celebrate
                 {isPast ? "mes cerrado" : isCurrent ? "en curso" : "próximo"}
               </p>
             ) : (
-              <p className="text-[10px] text-slate-400 font-medium whitespace-nowrap tabular-nums"><CountUp value={pct} duration={700} render={(v) => Math.round(v)} />% completado</p>
+              <p className="text-[11px] text-slate-500 font-bold whitespace-nowrap tabular-nums"><CountUp value={pct} duration={700} render={(v) => Math.round(v)} />%</p>
             )}
           </div>
         </div>
@@ -402,16 +402,6 @@ function MonthCard({ month, data, type, index, formatCurrency, onSave, celebrate
             <Trophy size={10} className="text-emerald-700" />
             <span className="text-[9px] font-black text-emerald-700 uppercase tracking-wider">Meta!</span>
           </motion.div>
-        )}
-        {!isGastos && !reached && data.is_auto && (
-          <span className="text-[9px] font-black uppercase tracking-wider bg-slate-100 text-slate-500 rounded-full px-2 py-0.5" title="Meta derivada del objetivo anual / 12">
-            auto
-          </span>
-        )}
-        {!isGastos && data.is_custom && !reached && (
-          <span className="text-[9px] font-black uppercase tracking-wider bg-indigo-100 text-indigo-600 rounded-full px-2 py-0.5">
-            custom
-          </span>
         )}
       </div>
 
@@ -427,8 +417,8 @@ function MonthCard({ month, data, type, index, formatCurrency, onSave, celebrate
       ) : (
         <div className="relative h-2.5 bg-slate-200/60 rounded-full overflow-hidden mb-3">
           <div
-            className="absolute inset-y-0 left-0 rounded-full"
-            style={{ background: barColor, boxShadow: reached ? "0 0 12px rgba(52,211,153,0.6)" : "none", width: `${Math.min(100, pct)}%` }}
+            className="absolute inset-y-0 left-0 rounded-full mv-crece"
+            style={{ "--r": `${Math.min(index, 11) * 0.03 + 0.1}s`, background: barColor, boxShadow: reached ? "0 0 12px rgba(52,211,153,0.6)" : "none", width: `${Math.min(100, pct)}%` }}
           />
         </div>
       )}
@@ -442,7 +432,7 @@ function MonthCard({ month, data, type, index, formatCurrency, onSave, celebrate
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-2 mb-1">
+        <div className="grid grid-cols-2 gap-2 mb-1 items-end">
           <div>
             <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-0.5">Real</p>
             <p className={`text-sm font-black ${reached ? "text-emerald-600" : "text-slate-800"}`} style={{ fontFamily: "Cabinet Grotesk, sans-serif" }} data-testid={`meta-actual-${month}`}>
@@ -450,7 +440,7 @@ function MonthCard({ month, data, type, index, formatCurrency, onSave, celebrate
             </p>
           </div>
           <div className="text-right">
-            <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-0.5">Meta {data.is_auto ? "· auto" : data.is_custom ? "· custom" : ""}</p>
+            <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-0.5">Meta</p>
             {editing ? (
               <div className="flex items-center gap-1 justify-end">
                 <input
@@ -1640,7 +1630,7 @@ export default function Metas() {
       <motion.div
         initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.05, duration: 0.25 }}
-        className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6"
+        className="grid grid-cols-3 gap-2 sm:gap-3 mb-6"
       >
         {TYPES.map((t) => {
           const Icon = t.icon;
@@ -1649,10 +1639,10 @@ export default function Metas() {
             <motion.button
               key={t.key}
               onClick={() => setType(t.key)}
-              data-testid={`type-btn-${t.key}`}
+              data-testid={`type-btn-${t.key}`} title={t.desc}
               whileHover={{ y: -3 }} whileTap={{ scale: 0.97 }}
               transition={{ duration: 0.2 }}
-              className={`relative overflow-hidden glass rounded-3xl p-4 text-left transition-all ${isActive ? `ring-2 ${t.ring} shadow-lg` : "opacity-70 hover:opacity-100"}`}
+              className={`relative overflow-hidden glass rounded-3xl p-3 sm:p-4 text-left transition-all ${isActive ? `ring-2 ${t.ring} shadow-lg` : "opacity-70 hover:opacity-100"}`}
             >
               {isActive && (
                 <div
@@ -1662,20 +1652,19 @@ export default function Metas() {
                   <div className={`absolute inset-0 bg-linear-to-br ${t.grad} opacity-50`} />
                 </div>
               )}
-              <div className="relative flex items-center gap-3">
+              <div className="relative flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3">
                 <div
-                  className={`w-11 h-11 rounded-2xl bg-linear-to-br ${t.grad} flex items-center justify-center shadow-md`}
+                  className={`w-9 h-9 sm:w-11 sm:h-11 rounded-2xl bg-linear-to-br ${t.grad} flex items-center justify-center shadow-md`}
                 >
                   <Icon size={18} className="text-white" strokeWidth={2} />
                 </div>
                 <div className="flex-1">
-                  <p className="text-sm font-black text-slate-900">{t.label}</p>
-                  <p className="text-[11px] text-slate-500 font-medium">{t.desc}</p>
+                  <p className="text-[13px] sm:text-sm leading-tight font-black text-slate-900">{t.label}</p>
                 </div>
                 {isActive && (
                   <motion.div
                     initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }}
-                    className="w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.6)]"
+                    className="absolute sm:static top-1 right-1 w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.6)]"
                   />
                 )}
               </div>
@@ -1707,9 +1696,6 @@ export default function Metas() {
               <p className="text-xs font-black text-slate-500 uppercase tracking-widest mb-1">Gastos totales · {year}</p>
               <p className="text-5xl font-black text-slate-900 tracking-tight leading-none" style={{ fontFamily: "Cabinet Grotesk, sans-serif" }} data-testid="annual-actual">
                 <CountUp value={annualActual} duration={500} render={formatCurrency} />
-              </p>
-              <p className="text-xs text-slate-500 font-medium mt-2">
-                En este apartado solo se registra el proceso mensual. Los gastos no requieren meta.
               </p>
             </div>
           </div>
@@ -1754,7 +1740,7 @@ export default function Metas() {
               <div>
                 <Flame size={16} className="text-orange-500" />
               </div>
-              <p className="text-xs font-black text-slate-500 uppercase tracking-widest">Meta Anual · {year} · {typeCfg.label}</p>
+              <p className="text-xs font-black text-slate-500 uppercase tracking-widest">Meta de {year}</p>
             </div>
             <div className="flex items-baseline gap-3 flex-wrap">
               {/* el número cuenta hacia arriba: se reserva el ancho del valor final para que
@@ -1799,14 +1785,15 @@ export default function Metas() {
             <p className="text-xs text-slate-500 font-medium mt-2 flex items-center gap-2 flex-wrap">
               <span>
                 {data?.annual_reached
-                  ? "🏆 ¡Superaste tu meta anual! Eres imparable."
+                  ? "🏆 ¡Meta cumplida!"
                   : data?.annual_goal > 0
-                    ? `Te faltan ${formatCurrency(Math.max(0, (data.annual_goal - data.annual_actual)))} para alcanzar el sueño`
-                    : "Define tu meta anual y comienza a conquistarla"}
+                    ? `Faltan ${formatCurrency(Math.max(0, (data.annual_goal - data.annual_actual)))}`
+                    : "Pon tu meta del año"}
               </span>
               {data && (() => {
                 const streak = computeStreaks(data.months);
                 const badge = getBadgeForStreak(Math.max(streak.best, streak.current));
+                if (Math.max(streak.best, streak.current) < 2) return null;      // un mes solo no es una racha
                 return (
                   <span
                     data-testid="streak-chip"

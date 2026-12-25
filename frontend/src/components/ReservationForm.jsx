@@ -673,10 +673,6 @@ export default function ReservationForm({ reservation, initialDate = "", onClose
                     <span className="font-black">Incluye:</span> {pickedPackage.incluye.join(" · ")}
                   </p>
                 )}
-                <p className="mt-1.5 text-[11px] font-semibold text-slate-400">
-                  {compPackages.length > 0 ? "Incluye los paquetes de tu programa Comprobantes. " : ""}
-                  Crea o cambia tus paquetes y precios en <span className="font-black">Ajustes › Tipos de evento y paquetes</span>.
-                </p>
               </motion.div>
 
               {/* Equipo de trabajo */}
@@ -855,7 +851,7 @@ export default function ReservationForm({ reservation, initialDate = "", onClose
                     </span>
                   ))}
                 </div>
-                <motion.button type="button" onClick={handleSubmit} disabled={saving || done || (isEdit && dirtyFields.length === 0)} data-testid="submit-form-btn"
+                <motion.button type="button" onClick={handleSubmit} disabled={saving || done || (isEdit && dirtyFields.length === 0)} data-testid="submit-form-btn" title="Ctrl + Enter"
                   whileHover={{ y: -2 }} whileTap={{ scale: 0.97 }}
                   animate={{ boxShadow: allReady ? "0 14px 30px -10px rgba(139,92,246,0.65)" : "0 6px 16px -10px rgba(139,92,246,0.4)" }}
                   className={`w-full flex items-center justify-center gap-2 px-6 h-12 rounded-xl text-sm font-black text-white transition-[filter,opacity,background] hover:brightness-110 ${done ? "" : "disabled:opacity-50"} ${allReady && !saving && !done ? "cp-rf-shine" : ""}`}
@@ -875,9 +871,6 @@ export default function ReservationForm({ reservation, initialDate = "", onClose
                     )}
                   </AnimatePresence>
                 </motion.button>
-                <p className="text-[11px] text-slate-400 text-center mt-2 hidden sm:block">
-                  {allReady ? "Todo listo · Ctrl + Enter para guardar" : "Ctrl + Enter para guardar · Esc para cerrar"}
-                </p>
               </motion.div>
               </div>
             </motion.div>

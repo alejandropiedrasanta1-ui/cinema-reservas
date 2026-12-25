@@ -5,19 +5,15 @@ Una sección `## versión` y una línea `- **Título.** Detalle` por novedad.
 
 ## 1.21.9
 
-- **Cinco interfaces nuevas.** En Apariencia eliges entre Sala de edición, Bandas, Lente, La frase, Maqueta 3D y la clásica. Usan tus mismas reservas y puedes cambiar cuando quieras.
-- **Cuéntaselo a tu agenda.** En La frase escribes «Ana Lucía me pagó 3 mil» o una reserva completa, y la app la deja lista para que la confirmes.
-- **Instálala en el disco que quieras.** El instalador nuevo te deja elegir disco o carpeta, y todo se queda ahí: programa, reservas, copias y descargas. Si ya la tienes, la muda con tus datos.
-- **3 días de prueba gratis.** Quien instala la app por primera vez la usa 3 días antes de activar la licencia. Si ya tienes la tuya, no cambia nada.
-- **Menos texto, más movimiento.** Reservar, cobrar, copiar o sincronizar se ven con un dibujo animado. Las explicaciones siguen ahí, detrás de un «?».
-- **Tu licencia, desde la app.** La clave también se puede escribir en Ajustes › Licencia.
-- **Más rápida.** El Panel, el Calendario y la búsqueda responden antes, sobre todo en computadoras lentas.
-- **Quitar el fondo de una foto sin esperar.** Si tu computadora tiene una tarjeta gráfica compatible tarda un instante, y en las demás ya no congela la app.
-- **Lo que escribes no se pierde.** La pantalla ya no borra lo que estabas escribiendo en una reserva o en los lugares cuando se actualiza sola.
-- **Comprobantes no detiene la app.** Si Comprobantes está ocupado, tus reservas siguen respondiendo.
-- **Más ligera desde el teléfono.** Al abrirla en otro dispositivo se descarga mucho menos.
-- **Sin avisos falsos.** Sin internet ya no aparece «Reconectando con la app…» cuando todo está bien.
-- **Por dentro, todo al día.** Se actualizaron las librerías y los componentes de la app.
+- **Cinco interfaces nuevas.** Elígelas en Apariencia. Tus reservas son las mismas.
+- **Menos texto, más movimiento.** Reservar, cobrar o copiar se ven con un dibujo animado. El «?» explica lo demás.
+- **Cobrar, a la vista.** La ficha enseña en grande lo que te deben, con un botón para marcarlo pagado. En el teléfono sale primero.
+- **Instálala donde quieras.** Eliges disco o carpeta, y todo se queda ahí. Si ya la tienes, se muda con tus datos.
+- **3 días de prueba gratis.** Solo para quien la instala por primera vez. Tu licencia sigue igual.
+- **Cuéntaselo a tu agenda.** En La frase escribes «Ana Lucía me pagó 3 mil» y queda anotado.
+- **Más rápida.** Panel, calendario, búsqueda y fotos, también en el teléfono.
+- **Lo que escribes no se pierde.** La pantalla ya no lo borra al actualizarse sola.
+- **Sin avisos falsos.** Sin internet ya no aparece «Reconectando».
 
 ## 1.21.8
 

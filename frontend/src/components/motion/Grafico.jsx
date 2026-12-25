@@ -30,6 +30,7 @@ const DIBUJOS = {
   llave: <><circle cx="36" cy="62" r="18" {...T} /><g className="gr-entra"><path d="M49 49l31-31M68 30l10 10M58 40l7 7" {...T} /></g></>,
   error: <g className="gr-niega"><circle cx="50" cy="50" r="34" {...T} /><path d="M38 38l24 24M62 38L38 62" {...T} strokeWidth="7" /></g>,
   pregunta: <><circle cx="50" cy="50" r="34" {...T} /><Trazo d="M40 41a10.500 10.500 0 1 1 15 9.500c-3.500 1.800-5 3.700-5 7.500" r={0.15} /><circle cx="50" cy="69" r="4" className="gr-salta" fill="currentColor" style={{ "--r": ".45s" }} /></>,
+  buscar: <g className="gr-busca"><circle cx="44" cy="44" r="24" {...T} /><path d="M62 62l20 20" {...T} strokeWidth="8" /></g>,
   info: <><circle cx="50" cy="50" r="34" {...T} /><Trazo d="M50 48v20" r={0.2} strokeWidth="7" /><circle cx="50" cy="34" r="4.500" className="gr-salta" fill="currentColor" /></>,
 };
 

@@ -1,0 +1,25 @@
+/* Respuesta al pulsar, barras que crecen y el sello de «Pagado». */
+@layer base { button, [role="button"] { transition: scale .16s cubic-bezier(.23, 1, .32, 1); } }
+button.transition-colors { transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity, scale; }
+button:active:not(:disabled) { scale: .975; }
+
+/* una barra crece desde cero la primera vez que se ve; después solo se mueve si cambia */
+.mv-crece { transform-origin: 0 50%; animation: mv-crece .7s var(--r, 0s) cubic-bezier(.23, 1, .32, 1) both; transition: width .5s cubic-bezier(.23, 1, .32, 1); }
+@keyframes mv-crece { from { transform: scaleX(0); } }
+
+/* lo que acaba de cambiar de estado se estampa */
+.mv-sello { animation: mv-sello .34s cubic-bezier(.23, 1, .32, 1) both; }
+@keyframes mv-sello { from { transform: scale(1.7) rotate(-9deg); opacity: 0; } 60% { opacity: 1; } }
+
+/* Guardar → la palomita se dibuja dentro del botón */
+.mv-palomita path { stroke-dasharray: 1; animation: gr-traza .3s .05s cubic-bezier(.65, 0, .35, 1) both; }
+
+/* la zona de soltar archivos: la flecha sube cuando traes uno encima */
+.mv-suelta svg { transition: translate .25s cubic-bezier(.23, 1, .32, 1); } .mv-suelta[data-encima="true"] svg { translate: 0 -7px; }
+
+[data-animations="false"] :is(.mv-crece, .mv-sello, .mv-palomita path) { animation: none; }
+@media (prefers-reduced-motion: reduce) { .mv-crece, .mv-sello, .mv-palomita path { animation: none; } }
+
+@media (max-width: 767px) { .rd-hero .rd-avatar { display: none; } }
+/* ficha: la fecha en un solo renglón */
+.rd-info-tile .ultra-datetime-btn { white-space: nowrap; }

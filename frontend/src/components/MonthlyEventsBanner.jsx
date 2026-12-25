@@ -1,6 +1,6 @@
 import { memo, useEffect, useRef, useState, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { CalendarDays, Sparkles, Zap, ArrowRight, Flame, Plus, ChevronDown, CalendarClock } from "lucide-react";
+import { Sparkles, Zap, ArrowRight, Plus, ChevronDown, CalendarClock } from "lucide-react";
 import { getEventConfig, getEventTypeName } from "@/lib/eventConfig";
 import { localDate } from "@/lib/apiMsg";
 import { enUso } from "@/lib/enUso";
@@ -125,7 +125,7 @@ export default function MonthlyEventsBanner({
 }) {
   const monthCount = monthEvents.length;
   // primer evento del mes DE HOY EN ADELANTE (antes tomaba el primero del mes aunque ya
-  // hubiera pasado, y mostraba "Un evento es HOY")
+  // hubiera pasado, y mostraba "Uno es hoy")
   const todayStr = localDate();
   const nextEvent = monthEvents.find(e => (e.event_date || "") >= todayStr) || null; // ya vienen en orden
   const pendingCount = pendingEvents.length;
@@ -156,7 +156,7 @@ export default function MonthlyEventsBanner({
     daysToNext = Math.max(0, Math.round((ev - today) / 86400000));
   }
 
-  const isHot = monthCount >= 3;
+  const mes = monthName.toLowerCase();
 
   return (
     <motion.div
@@ -213,41 +213,8 @@ export default function MonthlyEventsBanner({
       <div className="relative z-10 grid grid-cols-1 lg:grid-cols-[1.4fr_1fr] gap-8 p-8 md:p-10">
         {/* LEFT — Big month number */}
         <div className="flex flex-col justify-between">
-          <div className="flex items-center gap-3 mb-6">
-            <div
-              className="w-11 h-11 rounded-2xl flex items-center justify-center"
-              style={{ background: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.25)" }}
-            >
-              <CalendarDays size={20} className="text-white" strokeWidth={2} />
-            </div>
-            <div>
-              <p className="text-[11px] uppercase tracking-[0.25em] text-white/70 font-black">
-                {language === "es" ? "Eventos de" : "Events in"} {monthName}
-              </p>
-              
-            </div>
-            {isHot && (
-              <motion.div
-                initial={{ opacity: 0, scale: 0.96 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ duration: 0.2, ease: "easeOut", delay: 0.2 }}
-                className="ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-wider"
-                style={{
-                  background: "linear-gradient(135deg,#f97316,#ec4899)",
-                  color: "white",
-                  boxShadow: "0 6px 20px -4px rgba(236,72,153,0.6)",
-                }}
-              >
-                <span>
-                  <Flame size={12} />
-                </span>
-                {language === "es" ? "Mes activo" : "Hot month"}
-              </motion.div>
-            )}
-          </div>
-
           {/* Giant number */}
-          <div className="flex items-end gap-6 flex-wrap">
+          <div className="flex items-center gap-7 flex-wrap mb-6">
             <motion.div
               initial={{ opacity: 0, scale: 0.96 }}
               animate={{ opacity: 1, scale: 1 }}
@@ -281,7 +248,7 @@ export default function MonthlyEventsBanner({
               </span>
             </motion.div>
 
-            <div className="pb-4 min-w-[220px] flex-1">
+            <div className="min-w-[220px] flex-1">
               <p
                 className="text-white font-black leading-[1.1] tracking-tight"
                 style={{
@@ -291,13 +258,10 @@ export default function MonthlyEventsBanner({
                 }}
                 data-testid="banner-month-label"
               >
-                {monthCount === 0
-                  ? (language === "es" ? "Sin eventos este mes" : "No events this month")
-                  : monthCount === 1
-                  ? (language === "es" ? "Reserva confirmada este mes" : "Reservation confirmed this month")
-                  : (language === "es" ? "Reservas confirmadas este mes" : "Reservations confirmed this month")}
+                {monthCount === 0 ? (language === "es" ? `Sin eventos en ${mes}` : `No events in ${monthName}`)
+                  : language === "es" ? `${monthCount === 1 ? "evento" : "eventos"} en ${mes}` : `${monthCount === 1 ? "event" : "events"} in ${monthName}`}
               </p>
-              {daysToNext !== null && nextEvent && (
+              {daysToNext > 3 && nextEvent && (              /* más cerca ya lo dice la franja de arriba */
                 <motion.p
                   initial={{ opacity: 0, x: -10 }}
                   animate={{ opacity: 1, x: 0 }}
@@ -306,10 +270,10 @@ export default function MonthlyEventsBanner({
                 >
                   <Zap size={16} className="text-yellow-300" />
                   {daysToNext === 0
-                    ? (language === "es" ? "Un evento es HOY" : "An event is TODAY")
+                    ? (language === "es" ? "Uno es hoy" : "An event is TODAY")
                     : daysToNext === 1
-                    ? (language === "es" ? "Próximo evento: mañana" : "Next event: tomorrow")
-                    : (language === "es" ? `Próximo evento en ${daysToNext} días` : `Next event in ${daysToNext} days`)}
+                    ? (language === "es" ? "El próximo, mañana" : "Next event: tomorrow")
+                    : (language === "es" ? `El próximo, en ${daysToNext} días` : `Next event in ${daysToNext} days`)}
                 </motion.p>
               )}
             </div>

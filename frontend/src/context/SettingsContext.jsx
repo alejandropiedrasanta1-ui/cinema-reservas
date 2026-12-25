@@ -106,9 +106,9 @@ const T = {
       eventInfo: "Información del Evento", eventDate: "Fecha del evento", time: "Hora",
       venue: "Lugar", guests: "Invitados", persons: "personas", phone: "Teléfono", email: "Email", notes: "Notas",
       receipts: "Comprobantes de Pago", uploading: "Subiendo...", uploadHint: "Arrastra o haz clic para subir", uploadSub: "JPG, PNG, PDF — máx 10MB",
-      paymentSummary: "Resumen de Pago", totalLabel: "Total", advancePaid: "Anticipo pagado",
+      paymentSummary: "Pago", totalLabel: "Total", advancePaid: "Anticipo pagado",
       pendingBalance: "Saldo pendiente", paid: "pagado", filesUploaded: "archivo(s) subido(s)", receiptsCount: "Comprobantes",
-      realEarnings: "Ganancia real", owedByClient: "Deben", allPaid: "Todo cobrado", ofTotal: "de",
+      realEarnings: "Te queda", owedByClient: "Te deben", allPaid: "Todo cobrado", ofTotal: "de",
       markPaid: "Marcar pagado", markedPaid: "Marcada como pagada",
     },
     settings: {
@@ -185,9 +185,9 @@ const T = {
       eventInfo: "Event Information", eventDate: "Event date", time: "Time",
       venue: "Venue", guests: "Guests", persons: "people", phone: "Phone", email: "Email", notes: "Notes",
       receipts: "Payment Receipts", uploading: "Uploading...", uploadHint: "Drag or click to upload", uploadSub: "JPG, PNG, PDF — max 10MB",
-      paymentSummary: "Payment Summary", totalLabel: "Total", advancePaid: "Deposit paid",
+      paymentSummary: "Payment", totalLabel: "Total", advancePaid: "Deposit paid",
       pendingBalance: "Pending balance", paid: "paid", filesUploaded: "file(s) uploaded", receiptsCount: "Receipts",
-      realEarnings: "Actual earnings", owedByClient: "Owed", allPaid: "Fully paid", ofTotal: "of",
+      realEarnings: "You keep", owedByClient: "Owed", allPaid: "Fully paid", ofTotal: "of",
       markPaid: "Mark as paid", markedPaid: "Marked as paid",
     },
     settings: {

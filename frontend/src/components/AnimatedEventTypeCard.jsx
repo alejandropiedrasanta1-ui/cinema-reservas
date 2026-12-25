@@ -150,16 +150,6 @@ export default function AnimatedEventTypeCard({ type, count, total, paidCount = 
           />
         </div>
 
-        {/* Subtitle */}
-        <p className="text-[11px] text-slate-500 font-semibold mt-2 uppercase tracking-wider flex items-center gap-1.5">
-          <span
-            className="inline-block w-1.5 h-1.5 rounded-full"
-            style={{ background: isAllPaid ? "#10b981" : cfg.fg }}
-          />
-          {language === "es"
-            ? `${paidCount} pagado${paidCount === 1 ? "" : "s"} de ${total}`
-            : `${paidCount} paid of ${total}`}
-        </p>
       </div>
     </motion.div>
   );
