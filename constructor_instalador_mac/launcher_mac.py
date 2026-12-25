@@ -332,6 +332,7 @@ class MacSetupApi:
     def __init__(self):
         self._win = None
         self._busy = False
+        self._abierta = False
         self._dest = install_target()
 
     def init(self):
@@ -375,6 +376,9 @@ class MacSetupApi:
         return True
 
     def open_app(self):
+        if self._abierta:                                 # la página y el temporizador pueden pedirlo a la vez
+            return
+        self._abierta = True
         relaunch_installed(self._dest)
         self._win.close()
 
@@ -403,7 +407,11 @@ def setup_gui() -> int | None:
     api._win = webui.Window(api, "setup", 1080, 640, "Instalar Cinema Reservas", fondo="#6b3bd1")
     api._win.can_close = lambda: not api._busy
     webui.start()
-    return 0
+    # ventana cerrada: terminar ya, sin esperar a ningún hilo (quien abre la app instalada espera a este proceso)
+    for salida in (sys.stdout, sys.stderr):
+        if salida:
+            salida.flush()
+    os._exit(0)
 
 
 def installtest(out_dir: str) -> int:

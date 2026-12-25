@@ -93,6 +93,7 @@ class Window:
         import webview
         self._lock = threading.Lock()
         self._last = 0.0
+        self._cerrando = False
         self.can_close = lambda: True
         self.w = webview.create_window(title, _page_url(view), js_api=api, width=width, height=height,
                                        resizable=False, frameless=True, easy_drag=False,
@@ -133,8 +134,12 @@ class Window:
         self.w.minimize()
 
     def close(self) -> None:
+        """Se cierra un instante después: casi siempre lo pide la propia página, y si la ventana desaparece antes de
+        que reciba la respuesta, en Mac pywebview la espera para siempre y el programa no termina nunca."""
         self.can_close = lambda: True
-        self.w.destroy()
+        if not self._cerrando:
+            self._cerrando = True
+            threading.Timer(0.2, self.w.destroy).start()
 
 
 # ── ventana de la app (normal, con barra de titulo del sistema) ─────────

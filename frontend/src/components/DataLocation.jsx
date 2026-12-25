@@ -5,16 +5,14 @@ import { useToast } from "@/hooks/use-toast";
 import { getDataLocation, chooseDataFolder, setDataLocation, openDataFolder } from "@/lib/api";
 import { apiMsg } from "@/lib/apiMsg";
 
-const SEEN_KEY = "cp_data_location_seen";
-
 function fmtSize(b) {
   if (!b) return "0 KB";
   return b > 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`;
 }
 
 /**
- * "¿Dónde guardamos tus datos?": tarjeta en Base de Datos + ventana emergente (se abre sola
- * la primera vez) para ver la carpeta y elegir otra. Por defecto, la carpeta del programa.
+ * "¿Dónde guardamos tus datos?": tarjeta en Base de Datos + ventana para ver la carpeta y elegir
+ * otra. Por defecto, la carpeta del programa, que el cliente ya eligió al instalar.
  */
 export default function DataLocation({ compact = false }) {
   const { toast } = useToast();
@@ -24,22 +22,11 @@ export default function DataLocation({ compact = false }) {
   const [pending, setPending] = useState(null);   // carpeta elegida que ya tiene datos
 
   const load = useCallback(() => getDataLocation().then(setLoc).catch(() => {}), []);
-  useEffect(() => {
-    load();
-    let seen = false;
-    try { seen = localStorage.getItem(SEEN_KEY) === "1"; } catch { /* ignore */ }
-    if (!seen) {
-      const t = setTimeout(() => setOpen(true), 450);
-      return () => clearTimeout(t);
-    }
-  }, [load]);
+  useEffect(() => { load(); }, [load]);
 
   const close = (v) => {
     setOpen(v);
-    if (!v) {
-      setPending(null);
-      try { localStorage.setItem(SEEN_KEY, "1"); } catch { /* ignore */ }
-    }
+    if (!v) setPending(null);
   };
 
   const apply = async (dir, mode) => {

@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, PartyPopper, Bell, Sparkles, ArrowRight, Clock, MapPin, Flame, CalendarDays } from "lucide-react";
 import { getEventConfig, getEventTypeName } from "@/lib/eventConfig";
+import { useSettings } from "@/context/SettingsContext";
 
 const phaseOf = (days) => (days == null || days < 0 || days > 3 ? null : days === 0 ? "today" : days === 1 ? "tomorrow" : "soon");
 const keyOf = (event, phase) => (event && phase ? `nextEventReminder_${event.id}_${event.event_date}_${phase}` : null);
@@ -25,7 +26,7 @@ export default function NextEventReminderPopup({
   language = "es",
   onView,
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(false), { showTour } = useSettings();
 
   const phase = phaseOf(daysToNext);
   const storageKey = keyOf(event, phase);
@@ -42,7 +43,7 @@ export default function NextEventReminderPopup({
     if (storageKey) localStorage.setItem(storageKey, "1");
   };
 
-  if (!event || !phase) return null;
+  if (!event || !phase || showTour) return null;      // durante el recorrido espera su turno
 
   const cfg = getEventConfig(event.event_type);
   const Icon = cfg.icon;
@@ -251,7 +252,7 @@ export default function NextEventReminderPopup({
                   data-testid="reminder-popup-view"
                   className="flex-1 flex items-center justify-center gap-2 rounded-2xl px-4 py-3.5 font-black text-sm text-orange-700 uppercase tracking-wider shadow-lg"
                   style={{
-                    background: "linear-gradient(135deg,#fff,#fed7aa)",
+                    background: "linear-gradient(135deg,#fff,#fed7aa)", color: "#c2410c",
                     boxShadow: "0 12px 30px -8px rgba(0,0,0,0.35)",
                   }}
                 >

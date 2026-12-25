@@ -20,6 +20,13 @@ export function cuandoTermina(fin, es, ahora = new Date()) {
   return `${dia} ${es ? (/^1:/.test(hora) ? "a la" : "a las") : "at"} ${hora}`.replace(/\.$/, "");      // «p. m.» ya trae el punto de la frase
 }
 
+/** Lo que queda, en dos palabras: «3 días», «5 h», «20 min». */
+export function queda(fin, es, ahora = Date.now()) {
+  const h = Math.max(0, fin - ahora) / 3600000, d = Math.ceil(h / 24 - 0.02);
+  if (h > 24) return `${d} ${es ? (d === 1 ? "día" : "días") : d === 1 ? "day" : "days"}`;
+  return h >= 1 ? `${Math.ceil(h)} h` : `${Math.max(1, Math.ceil(h * 60))} min`;
+}
+
 /** Campo para escribir la clave. Avisa con onActivada cuando el servidor de licencias la acepta. */
 export function LicenciaForm({ es, comprar, whatsapp, onActivada }) {
   const [clave, setClave] = useState(""), [ocupado, setOcupado] = useState(false), [error, setError] = useState("");
@@ -92,7 +99,7 @@ function Ventana({ datos, es, cerrar }) {
 }
 
 export default function Prueba() {
-  const es = useSettings().language !== "en";
+  const { language, showTour } = useSettings(), es = language !== "en";
   const [datos, setDatos] = useState(null), [aviso, setAviso] = useState(false), [abierta, setAbierta] = useState(false);
   const ultima = useRef(0);
   const mirar = useCallback(async () => {
@@ -130,11 +137,12 @@ export default function Prueba() {
 
   if (!datos) return null;
   if (datos.termino || abierta) return <Ventana key={datos.termino ? "fin" : "antes"} datos={datos} es={es} cerrar={() => { setAbierta(false); mirar(); }} />;
-  if (!aviso) return null;
+  if (!aviso || showTour) return null;
   return (
-    <div ref={pildora} role="status" data-testid="prueba-aviso" className="prueba-aviso fixed bottom-5 left-1/2 z-250 flex items-center gap-1 max-w-[calc(100vw-2rem)] rounded-2xl bg-slate-900 text-white py-2 pl-5 pr-2 text-sm">
-      <span className="mr-2">{es ? `Prueba gratis hasta ${cuandoTermina(fin, es)}` : `Free trial until ${cuandoTermina(fin, es)}`}</span>
-      <button type="button" data-testid="prueba-escribir" onClick={() => { setAviso(false); setAbierta(true); }} className="px-3 py-2 rounded-xl font-bold whitespace-nowrap hover:bg-white/15">{es ? "Activar licencia" : "Activate license"}</button>
+    <div ref={pildora} role="status" data-testid="prueba-aviso" className="prueba-aviso fixed bottom-5 left-1/2 z-250 flex items-center gap-1 w-max max-w-[calc(100vw-2rem)] rounded-2xl bg-slate-900 text-white py-2 pl-3 pr-2 text-sm">
+      <svg viewBox="0 0 36 36" className="prueba-anillo" aria-hidden="true"><circle cx="18" cy="18" r="14" /><circle cx="18" cy="18" r="14" pathLength="1" style={{ "--q": Math.min(1, Math.max(0.03, (fin - Date.now()) / 259200000)) }} /></svg>
+      <span className="mx-2 whitespace-nowrap" title={cuandoTermina(fin, es)}>{es ? "Prueba" : "Trial"} · <b>{queda(fin, es)}</b></span>
+      <button type="button" data-testid="prueba-escribir" onClick={() => { setAviso(false); setAbierta(true); }} className="px-3 py-2 rounded-xl font-bold whitespace-nowrap bg-white/15 hover:bg-white/25">{es ? "Activar" : "Activate"}</button>
       <button type="button" onClick={() => setAviso(false)} aria-label={es ? "Cerrar aviso" : "Dismiss"} className="p-2 rounded-xl hover:bg-white/15"><X size={18} /></button>
     </div>
   );

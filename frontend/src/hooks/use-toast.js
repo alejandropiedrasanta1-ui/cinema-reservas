@@ -124,7 +124,9 @@ function toast({
   if (momento) {
     window.dispatchEvent(new CustomEvent(MOMENTO, { detail: momento }))
     // sin nada que pulsar, el momento basta: el aviso queda solo para los lectores de pantalla
-    if (!props.action && document.documentElement.dataset.animations !== "false") props = { ...props, soloVoz: true, duration: 1700 }
+    // (con las animaciones apagadas, en la app o en Windows, el momento no se ve: entonces sale el aviso normal)
+    const quieto = document.documentElement.dataset.animations === "false" || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    if (!props.action && !quieto) props = { ...props, soloVoz: true, duration: 1700 }
   }
 
   dispatch({

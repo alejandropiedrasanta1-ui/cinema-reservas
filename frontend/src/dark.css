@@ -1,4 +1,4 @@
-/* Generado por plugins/gen_dark.mjs al compilar: no editar a mano. 339 reglas. */
+/* Generado por plugins/gen_dark.mjs al compilar: no editar a mano. 340 reglas. */
 [data-dark="true"] .bg-amber-100 { background-color: color-mix(in oklab, var(--color-amber-500) 22%, transparent) !important; }
 [data-dark="true"] .bg-amber-100\/40 { background-color: color-mix(in oklab, var(--color-amber-500) 15%, transparent) !important; }
 [data-dark="true"] .bg-amber-100\/80 { background-color: color-mix(in oklab, var(--color-amber-500) 20%, transparent) !important; }
@@ -214,6 +214,7 @@
 [data-dark="true"] .hover\:bg-white\/14:hover:not(.keep-light, .keep-light *, .absolute.rounded-full) { background-color: rgb(255 255 255 / 0.056) !important; }
 [data-dark="true"] .hover\:bg-white\/15:hover:not(.keep-light, .keep-light *, .absolute.rounded-full) { background-color: rgb(255 255 255 / 0.060) !important; }
 [data-dark="true"] .hover\:bg-white\/20:hover:not(.keep-light, .keep-light *, .absolute.rounded-full) { background-color: rgb(255 255 255 / 0.080) !important; }
+[data-dark="true"] .hover\:bg-white\/25:hover:not(.keep-light, .keep-light *, .absolute.rounded-full) { background-color: rgb(255 255 255 / 0.100) !important; }
 [data-dark="true"] .hover\:bg-white\/30:hover:not(.keep-light, .keep-light *, .absolute.rounded-full) { background-color: rgb(255 255 255 / 0.120) !important; }
 [data-dark="true"] .hover\:bg-white\/35:hover:not(.keep-light, .keep-light *, .absolute.rounded-full) { background-color: rgb(255 255 255 / 0.070) !important; }
 [data-dark="true"] .hover\:bg-white\/40:hover:not(.keep-light, .keep-light *, .absolute.rounded-full) { background-color: rgb(255 255 255 / 0.070) !important; }

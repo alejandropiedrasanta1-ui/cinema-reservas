@@ -2221,8 +2221,11 @@ html.cp-quiet .cal-cell-in { animation-play-state: running !important; }
 .prueba-ventana { box-shadow: 0 30px 80px rgb(15 23 42 / .35); }
 .prueba-ventana::backdrop { background: rgb(15 23 42 / .6); backdrop-filter: blur(10px); }
 @keyframes prueba-entra { from { opacity: 0; transform: translateY(16px); } }
+.prueba-anillo { width: 2.1rem; height: 2.1rem; flex: none; rotate: -90deg; fill: none; stroke-width: 5; stroke-linecap: round; stroke: rgb(255 255 255 / .2); }
+.prueba-anillo circle + circle { stroke: #ffc53d; stroke-dasharray: var(--q) 1; animation: prueba-anillo 1s .25s cubic-bezier(.65, 0, .35, 1) both; } @keyframes prueba-anillo { from { stroke-dasharray: 0 1; } }
 [data-animations="false"] .prueba-aviso { animation: none; }
-@media (prefers-reduced-motion: reduce) { .prueba-aviso { animation: none; } }
+[data-animations="false"] .prueba-anillo circle { animation: none; }
+@media (prefers-reduced-motion: reduce) { .prueba-aviso, .prueba-anillo circle { animation: none; } }
 @keyframes db-travel { 0% { transform: translateX(0); opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { transform: translateX(6.25rem); opacity: 0; } }   /* ancho de la pista (w-28) menos el punto (w-3) */
 .db-travel { animation: db-travel 1.5s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .db-float, .db-travel { animation: none; } }
