@@ -124,6 +124,7 @@ echo "[4/4] Creando el DMG…"
 mkdir -p "$OUT"
 cp "Detener Cinema Reservas.command" dist/ && chmod +x "dist/Detener Cinema Reservas.command"
 cp "Si no abre - LEEME.txt" dist/
+rm -rf dist/CinemaReservas        # PyInstaller deja aqui otra copia entera del programa: el .dmg pesaba el doble
 DMG="$OUT/CinemaReservas-$VER-$ARCH.dmg"
 rm -f "$DMG"
 create-dmg --volname "Cinema Reservas" --background dmg_background.png \
@@ -133,4 +134,5 @@ create-dmg --volname "Cinema Reservas" --background dmg_background.png \
   --icon "Si no abre - LEEME.txt" 520 320 \
   "$DMG" "dist/"
 if [ -n "${DEVELOPER_ID:-}" ]; then codesign --force --sign "$DEVELOPER_ID" --timestamp "$DMG"; fi
-echo "LISTO -> $DMG"
+MB=$(( $(wc -c < "$DMG") / 1048576 )); [ "$MB" -lt 230 ] || { echo "El .dmg pesa $MB MB: se colo algo que sobra"; exit 1; }
+echo "LISTO -> $DMG ($MB MB)"
