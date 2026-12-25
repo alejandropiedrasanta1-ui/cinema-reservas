@@ -8,6 +8,9 @@
 @import "tailwindcss/utilities.css" source("./");   /* solo src: sin respaldos ni compilaciones */
 @import "tw-animate-css";
 
+/* Mac (Safari) alinea arriba lo que va dentro de un botón y no lo estira; Chrome sí. Aquí, igual en los dos */
+:where(button) { align-items: normal; }
+
 /* Paleta en hexadecimal (la de v4 viene en oklch, más saturada, y no combina con los colores
    que la app pone a mano). El índigo y el violeta siguen al tema elegido: ver más abajo. */
 @theme {
